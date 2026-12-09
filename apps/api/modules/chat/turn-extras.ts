@@ -1,11 +1,11 @@
+import type { AppUIMessage } from '@tamery/ai/message'
+import { textFromMessage } from '@tamery/ai/message'
+import { logProviderError } from '@tamery/ai/provider-error'
 import {
   generateChatTitle,
   generateNextPrompt,
   titleFromPrompt,
-} from '@tamery/ai/features'
-import type { AppUIMessage } from '@tamery/ai/message'
-import { textFromMessage } from '@tamery/ai/message'
-import { logProviderError } from '@tamery/ai/provider-error'
+} from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { chats, chatsMessages } from '@tamery/db/schema'
 import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'

@@ -1,9 +1,9 @@
-import { afterCompaction, compactMessages } from '@tamery/ai/features'
 import type {
   AppUIMessage,
   ChatCompaction as Compaction,
 } from '@tamery/ai/message'
-import type { PayingKey } from '@tamery/ai/models'
+import { afterCompaction, compactMessages } from '@tamery/ai/server/features'
+import type { PayingKey } from '@tamery/ai/server/models'
 import { chats } from '@tamery/db/schema'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import type { TelemetryOptions } from 'ai'

@@ -1,5 +1,5 @@
-import { transcribe } from '@tamery/ai/features'
-import { dictationFor } from '@tamery/ai/models'
+import { transcribe } from '@tamery/ai/server/features'
+import { dictationFor } from '@tamery/ai/server/models'
 import { AiFeature } from '@tamery/ai/usage'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'

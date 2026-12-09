@@ -1,7 +1,7 @@
-import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { parseAttachmentRef } from '@tamery/shared/ai/attachments'

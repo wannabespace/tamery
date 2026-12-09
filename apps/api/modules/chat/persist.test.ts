@@ -83,7 +83,7 @@ const query = {
   }),
 }
 
-const { ChatStream } = await import('@tamery/ai/features')
+const { ChatStream } = await import('@tamery/ai/server/features')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
 const { SafeEntries } = await import('~/modules/safe-storage')

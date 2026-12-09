@@ -200,6 +200,9 @@ catalogs:
     '@clickhouse/client':
       specifier: ^1.25.0
       version: 1.25.0
+    '@clickhouse/client-web':
+      specifier: ^1.25.0
+      version: 1.25.0
     '@dagrejs/dagre':
       specifier: 3.1.4
       version: 3.1.4
@@ -1968,6 +1971,9 @@ importers:
       '@clickhouse/client':
         specifier: 'catalog:'
         version: 1.25.0
+      '@clickhouse/client-web':
+        specifier: 'catalog:'
+        version: 1.25.0
       '@mongodb-js/shell-bson-parser':
         specifier: 'catalog:'
         version: 1.6.3(bson@7.3.4)
@@ -3337,6 +3343,9 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
+
+  '@clickhouse/client-web@1.25.0':
+    resolution: {integrity: sha512-9XgfE82bp8yZBMHql2JrcQz3qnNIuyscChkaSeilXcPl14BCJPdBmuV7oY8AOev9K0LNbMGRD+5GNJAZVSlveg==}
 
   '@clickhouse/client@1.25.0':
     resolution: {integrity: sha512-sxoCDlA8iOEGpGrJzl9SeNvG7II6e5kSeo0JI4Mru2QhwhjydWuDEE55ryZg3vIJ0CSJ1bhn9+Xtnuvf1BZT/w==}
@@ -15373,6 +15382,8 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.0
+
+  '@clickhouse/client-web@1.25.0': {}
 
   '@clickhouse/client@1.25.0': {}
 

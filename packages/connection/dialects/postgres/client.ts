@@ -1,20 +1,16 @@
-import { createRequire } from 'node:module'
-
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { parseJson } from '@tamery/shared/format/value-text'
 import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect, Redacted } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
-import type * as PgModule from 'pg'
 
 import { toDriverError } from '../../errors/to-driver-error'
 import { forwarding } from '../../forwarding'
 import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
 import { readSSLFiles } from '../../read-ssl-files'
+import { pg } from './driver'
 import { defaultSSLConfig, parseSSLConfig } from './ssl'
-
-export const pg = createRequire(import.meta.url)('pg') as typeof PgModule
 
 const POINT_OID = 600
 // oxlint-disable-next-line ts/no-inferrable-types -- widened: `TypeId` rejects a literal OID missing from builtins

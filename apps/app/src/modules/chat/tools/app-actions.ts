@@ -4,6 +4,7 @@ import { getDialect } from '@tamery/shared/enums/connection-type'
 import { FILTERS_LIST } from '@tamery/shared/filters'
 import { downloadFile, toCSV } from '@tamery/shared/format/files'
 import { valueToText } from '@tamery/shared/format/value-text'
+import { Effect } from 'effect'
 
 import { resolveResource } from '~/core/agent/target'
 import { posthog } from '~/core/analytics/posthog'
@@ -27,11 +28,11 @@ const show = (resourceId: string, tabId: string) => {
   history.push(tabPath(resourceId, tabId))
 }
 
-export const openStatement = ({
+export const openStatement = Effect.fn(function* openStatement({
   statement,
   ...target
-}: Input<'open_query'>) => {
-  const { connection, resource } = resolveResource(target)
+}: Input<'open_query'>) {
+  const { connection, resource } = yield* resolveResource(target)
   const tabId = openRunnerTab(resource.id)
   setQuery(
     runnerPageStore({
@@ -42,18 +43,22 @@ export const openStatement = ({
     statement
   )
   show(resource.id, tabId)
-}
+})
 
 // WARN(security): None may save or change data: each only opens or exports something.
 export const appActions = {
-  createShare: ({ schema, table, ...target }: Input<'create_share'>) => {
-    const { resource } = resolveResource(target)
+  createShare: Effect.fn(function* createShare({
+    schema,
+    table,
+    ...target
+  }: Input<'create_share'>) {
+    const { resource } = yield* resolveResource(target)
     show(resource.id, tableTabId(schema, table))
     shareRequests.set(getShareRequestKey(resource.id, schema, table))
     posthog.capture('ai_chat_app_action', { action: 'create_share' })
     const { filters } = tablePageStore({ id: resource.id, schema, table }).get()
     return { filters: filters.length, opened: true }
-  },
+  }),
   exportResult: (
     messages: AppUIMessage[],
     { format, toolCallId }: Input<'export_result'>
@@ -79,19 +84,19 @@ export const appActions = {
     posthog.capture('ai_chat_app_action', { action: 'export_result', format })
     return { exported: records.length }
   },
-  openQuery: (input: Input<'open_query'>) => {
-    openStatement(input)
+  openQuery: Effect.fn(function* openQuery(input: Input<'open_query'>) {
+    yield* openStatement(input)
     posthog.capture('ai_chat_app_action', { action: 'open_query' })
     return { opened: true }
-  },
-  openTable: ({
+  }),
+  openTable: Effect.fn(function* openTable({
     filters,
     orderBy,
     schema,
     table,
     ...target
-  }: Input<'open_table'>) => {
-    const { resource } = resolveResource(target)
+  }: Input<'open_table'>) {
+    const { resource } = yield* resolveResource(target)
     tablePageStore({ id: resource.id, schema, table }).set((state) => ({
       ...state,
       filters: filters.flatMap(({ column, operator, values }) => {
@@ -108,5 +113,5 @@ export const appActions = {
       filters: filters.length,
     })
     return { opened: true }
-  },
+  }),
 }

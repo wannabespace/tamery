@@ -35,6 +35,7 @@ Object.defineProperty(globalThis.navigator, 'onLine', {
 
 const { diagnoseProxyFailure, diagnosisQueryOptions, reportConnectionFailure } =
   await import('./diagnosis')
+const { ProxyUnreachable } = await import('~/core/api/errors')
 const { failedAttempt } = await import('~/core/api/failed-attempt')
 const { queryClient } = await import('~/core/api/query-client')
 
@@ -169,7 +170,9 @@ test('a rejection that is not an Error keeps its reason', async () => {
 
 test('titles a cloud proxy failure by the network it failed on', () => {
   network.online = false
-  const error = new Error(PROXY_ERROR_MESSAGE)
+  const error = new ProxyUnreachable({
+    cause: new TypeError('Failed to fetch'),
+  })
   failedAttempt(error)
 
   expect(diagnoseProxyFailure(error, false)?.title).toBe("You're offline")
@@ -177,5 +180,7 @@ test('titles a cloud proxy failure by the network it failed on', () => {
     'This failed while you were offline'
   )
   network.online = true
-  expect(diagnoseProxyFailure(new Error(PROXY_ERROR_MESSAGE), true)).toBeNull()
+  expect(
+    diagnoseProxyFailure(new ProxyUnreachable({ cause: null }), true)
+  ).toBeNull()
 })

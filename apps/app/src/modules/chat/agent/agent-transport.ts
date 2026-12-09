@@ -14,6 +14,7 @@ import { runtime } from '~/core/runtime/runtime'
 
 import { chatProviderPinsValue } from '../stores'
 import { createAcpChunks } from './acp-chunks'
+import { AgentUnanswered } from './errors'
 
 interface AgentProvider {
   agentId: string
@@ -103,10 +104,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
   }
   const acp = window.electron?.acp
   if (!acp) {
-    return yield* fallBack(new Error('This window cannot start agents.'), {
-      ...answering,
-      status: 'unavailable',
-    })
+    return yield* Effect.die('This window cannot start agents.')
   }
   const chunks = createAcpChunks()
   let live = true
@@ -197,14 +195,18 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
               stopListening?.()
               cancels.set(turn.chatId, acp.cancel(turn.chatId).catch(noop))
               return Effect.fail(
-                new Error(`${provider.name} sent nothing in time.`)
+                new AgentUnanswered({
+                  message: `${provider.name} sent nothing in time.`,
+                })
               )
             })
           )
         )
         if (!answered) {
           return yield* Effect.fail(
-            new Error(`${provider.name} sent no answer.`)
+            new AgentUnanswered({
+              message: `${provider.name} sent no answer.`,
+            })
           )
         }
         push([

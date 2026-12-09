@@ -13,6 +13,7 @@ import { useSubscription } from 'seitu/react'
 
 import { Link } from '~/components/link'
 import { posthog } from '~/core/analytics/posthog'
+import { getRpcFailure } from '~/core/api/errors'
 import {
   getChatBlock,
   isChatBlockError,
@@ -28,14 +29,12 @@ import {
 } from '../stores'
 import { ChatBlocked, forgetCheckout, useChatAccess } from './chat-blocked'
 
-const FETCH_FAILURES = new Set([
-  'Failed to fetch',
-  'Load failed',
-  'NetworkError when attempting to fetch resource.',
-])
-
 const ChatErrorText = ({ error }: { error: Error }) => {
-  if (error instanceof TypeError && FETCH_FAILURES.has(error.message)) {
+  const failure = getRpcFailure(error)
+  if (
+    failure === 'unreached' ||
+    (failure === 'answered' && !navigator.onLine)
+  ) {
     return (
       <>
         <AlertTitle>Couldn’t reach Tamery</AlertTitle>

@@ -8,6 +8,7 @@ import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { getColumnUiType, isNumericColumn } from '~/core/table/cell/utils'
 
+import { ToolCallRefused } from './errors'
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
 
@@ -20,16 +21,17 @@ export const columnValues = Effect.fn(function* columnValues({
   table,
   ...target
 }: AgentTarget & { column: string; schema: string; table: string }) {
-  const { connection, resource: connectionResource } = resolveResource(target)
+  const { connection, resource: connectionResource } =
+    yield* resolveResource(target)
   const columns = yield* fetchForAgent(
     resourceTableColumnsQueryOptions({ connectionResource, schema, table })
   )
   const found = columns.find(({ id }) => id === column)
   if (!found) {
     return yield* Effect.fail(
-      new Error(
-        `No column "${column}" in "${schema}"."${table}". Call describe_table for its columns.`
-      )
+      new ToolCallRefused({
+        message: `No column "${column}" in "${schema}"."${table}". Call describe_table for its columns.`,
+      })
     )
   }
   const uiType = getColumnUiType(getDialect(connection.type), found)

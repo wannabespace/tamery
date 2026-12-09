@@ -1,6 +1,8 @@
 import { toError } from '@tamery/shared/utils'
 import { Cause, Effect } from 'effect'
 
+import { STOPPED } from '~/core/agent/errors'
+
 // WARN(engine): Interrupts, never fails: a run stopped this way shows the same error as one `runPromise` stopped through its signal.
 export const untilAborted = (signal: AbortSignal) =>
   Effect.callback<never>((resume) => {
@@ -14,5 +16,5 @@ export const untilAborted = (signal: AbortSignal) =>
 
 export const failureMessage = (cause: Cause.Cause<unknown>) =>
   Cause.hasInterruptsOnly(cause)
-    ? 'Stopped by the user.'
+    ? STOPPED
     : toError(Cause.squash(cause)).message

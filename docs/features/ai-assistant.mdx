@@ -102,11 +102,13 @@ Point at a model, or highlight it with the arrow keys, to open its options. **Ri
 | **Fast mode** | Sends the model to its fastest providers, which can cost more. |
 | **Provider** | Which of [your providers](/account/ai-providers) answers, shown when more than one runs the model. **Automatic**, the default, falls back to the next provider when one fails. Picking a provider keeps this chat on it with no fallback. |
 
-A chat kept on a provider that can't answer refuses the message and offers **Use any provider**. A coding agent kept this way answers only typed messages in the desktop app it runs on. **Auto** and a custom endpoint can't be kept on one provider.
+A chat kept on a provider that can't answer refuses the message, says why, and offers **Use any provider**, **AI settings** and **Change model**. A coding agent kept this way answers only typed messages in the desktop app it runs on. **Auto** and a custom endpoint can't be kept on one provider.
 
 The model and its options apply to every chat on this device; the provider belongs to one chat. When Tamery moves a model to a newer version, your pick follows it. When a model is gone or none of your providers runs it, the menu reads **Model unavailable**, with **Change model**.
 
 When a provider fails before it answers, the next one answers, and a line names it and why, like **Switched to OpenRouter: Claude Code hit its limit**. On **Auto** that can be another company's model; a model you picked moves only to a provider that runs it. A retry carries on from the last step, so nothing runs twice.
+
+When your internet connection drops, the chat reads **Couldn’t reach Tamery** instead of a server error; reconnect, then retry.
 
 In the desktop app, a chat can also run on a coding agent you already use, such as Claude Code. See [Your own agent](/features/your-own-agent).
 

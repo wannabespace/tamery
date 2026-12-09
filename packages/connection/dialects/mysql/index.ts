@@ -9,7 +9,8 @@ import { driverCall } from '../../queries/driver'
 import { Executor } from '../../queries/executor'
 import type { TxHandle } from '../../queries/transactions'
 import { Transactions } from '../../queries/transactions'
-import { makePools, mysql2 } from './client'
+import { makePools } from './client'
+import { mysql2 } from './driver'
 import { runOn } from './run'
 
 const SERVER_STATUS_IN_TRANS = 1

@@ -1,6 +1,6 @@
-import type { ChatProvider } from '@tamery/ai/models'
-import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
+import type { ChatProvider } from '@tamery/ai/server/models'
+import { TAMERY_ACCOUNT } from '@tamery/ai/server/models'
 import type { AiUsageScope, PricedUsage } from '@tamery/ai/usage'
 import type { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import type { TelemetryOptions } from 'ai'

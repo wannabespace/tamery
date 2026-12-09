@@ -1,11 +1,12 @@
 import { SKIPPED } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 
+import { DECLINED } from '~/core/agent/errors'
 import { useCollections } from '~/core/collections'
 
 import { askToRun } from '../open-chat'
 import type { ChatToolPart } from './chat-tool-types'
-import { DECLINED, READ_ONLY } from './chat-tools'
+import { READ_ONLY } from './chat-tools'
 
 const isDeclined = (part: ChatToolPart) =>
   part.state === 'output-error' && part.errorText === DECLINED

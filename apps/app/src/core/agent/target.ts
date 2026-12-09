@@ -14,6 +14,8 @@ import {
   getMachineRoute,
 } from '~/core/runtime/machine/pairing'
 
+import { ToolCallRefused } from './errors'
+
 const AGENT_STALE_TIME = 5000
 
 export const OWN_DATABASE = null
@@ -55,10 +57,10 @@ const openResources = (connection: Connection) => {
     : `Ask the user to open one of its resources in Tamery.`
 }
 
-export const resolveTarget = ({
+export const resolveTarget = Effect.fn(function* resolveTarget({
   connectionId,
   resource: resourceName,
-}: AgentTarget) => {
+}: AgentTarget) {
   const {
     connectionStringsCollection,
     connectionsCollection,
@@ -66,8 +68,10 @@ export const resolveTarget = ({
   } = getCollections()
   const connection = connectionsCollection.get(connectionId)
   if (!connection) {
-    throw new Error(
-      `Connection "${connectionId}" not found. Call list_connections for valid ids.`
+    return yield* Effect.fail(
+      new ToolCallRefused({
+        message: `Connection "${connectionId}" not found. Call list_connections for valid ids.`,
+      })
     )
   }
 
@@ -78,10 +82,12 @@ export const resolveTarget = ({
     connectionString,
   })
   if (!canSend) {
-    throw new Error(
-      reason
-        ? `Open "${connection.name}" in Tamery. ${reason}`
-        : `Open "${connection.name}" in Tamery first.`
+    return yield* Effect.fail(
+      new ToolCallRefused({
+        message: reason
+          ? `Open "${connection.name}" in Tamery. ${reason}`
+          : `Open "${connection.name}" in Tamery first.`,
+      })
     )
   }
 
@@ -93,20 +99,26 @@ export const resolveTarget = ({
     (item) => item.connectionId === connectionId && item.name === name
   )
   if (resourceName && !resource) {
-    throw new Error(
-      `"${connection.name}" has no open resource "${resourceName}". ${openResources(connection)} The user can open another in Tamery.`
+    return yield* Effect.fail(
+      new ToolCallRefused({
+        message: `"${connection.name}" has no open resource "${resourceName}". ${openResources(connection)} The user can open another in Tamery.`,
+      })
     )
   }
 
   return { connection, resource }
-}
+})
 
-export const resolveResource = (target: AgentTarget) => {
-  const { connection, resource } = resolveTarget(target)
+export const resolveResource = Effect.fn(function* resolveResource(
+  target: AgentTarget
+) {
+  const { connection, resource } = yield* resolveTarget(target)
   if (!resource) {
-    throw new Error(
-      `Pass a resource for "${connection.name}". ${openResources(connection)}`
+    return yield* Effect.fail(
+      new ToolCallRefused({
+        message: `Pass a resource for "${connection.name}". ${openResources(connection)}`,
+      })
     )
   }
   return { connection, resource }
-}
+})

@@ -12,6 +12,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 import { Effect, Redacted } from 'effect'
 
 import { posthog } from '~/core/analytics/posthog'
+import { ProxyUnreachable } from '~/core/api/errors'
 import { failedAttempt } from '~/core/api/failed-attempt'
 import { getCollections } from '~/core/collections'
 import { runtime } from '~/core/runtime/runtime'
@@ -98,6 +99,6 @@ export const useDiagnosis = (connectionId: string, error: Error) => {
 }
 
 export const diagnoseProxyFailure = (error: Error, online: boolean) =>
-  isProxyFailure(error.message) && !failedAttempt(error).online
+  error instanceof ProxyUnreachable && !failedAttempt(error).online
     ? adviseRetry(OFFLINE_DIAGNOSIS, online)
     : null

@@ -1,6 +1,6 @@
-import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isLeadTurn, isMcpToolPart } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Conflict, NotFound } from '@tamery/shared/errors/http'

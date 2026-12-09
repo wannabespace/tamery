@@ -6,6 +6,7 @@ import { noop } from '@tamery/shared/utils'
 import { Deferred, Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
+import { StoppedByUser, ToolCallRefused } from '~/core/agent/errors'
 import { getCollections } from '~/core/collections'
 
 import { getChatInstance, onChatFinish } from '../session/chat-instance'
@@ -36,11 +37,15 @@ export const messageChat = Effect.fn(function* messageChat({
     !connectionsResourcesCollection.has(target.connectionResourceId)
   ) {
     return yield* Effect.fail(
-      new Error(`No chat has the id "${input.chatId}".`)
+      new ToolCallRefused({
+        message: `No chat has the id "${input.chatId}".`,
+      })
     )
   }
   if (target.id === sender.id) {
-    return yield* Effect.fail(new Error('A chat cannot message itself.'))
+    return yield* Effect.fail(
+      new ToolCallRefused({ message: 'A chat cannot message itself.' })
+    )
   }
   const sent = sender.messages
     .slice(sender.messages.findLastIndex(({ role }) => role === 'user') + 1)
@@ -48,17 +53,17 @@ export const messageChat = Effect.fn(function* messageChat({
     .filter((part) => part.type === 'tool-message_chat').length
   if (sent > MAX_MESSAGES_PER_TURN) {
     return yield* Effect.fail(
-      new Error(
-        `At most ${MAX_MESSAGES_PER_TURN} messages to other chats per answer.`
-      )
+      new ToolCallRefused({
+        message: `At most ${MAX_MESSAGES_PER_TURN} messages to other chats per answer.`,
+      })
     )
   }
   const status = yield* readChatStatus(target)
   if (status === 'running' || status === 'waiting') {
     return yield* Effect.fail(
-      new Error(
-        `That chat is ${status === 'running' ? 'working' : 'waiting for the user'}, so it cannot take a message now.`
-      )
+      new ToolCallRefused({
+        message: `That chat is ${status === 'running' ? 'working' : 'waiting for the user'}, so it cannot take a message now.`,
+      })
     )
   }
 
@@ -67,7 +72,7 @@ export const messageChat = Effect.fn(function* messageChat({
     chatId,
     connectionResourceId: target.connectionResourceId,
   })
-  const answered = yield* Deferred.make<Output, Error>()
+  const answered = yield* Deferred.make<Output, StoppedByUser>()
   const messageId = SecureRandom.uuidV7Unsafe()
   // WARN(race): Another sender may message this chat at once, so only the turn that asked our message answers us.
   const isOurs = (messages: AppUIMessage[]) =>
@@ -110,26 +115,27 @@ export const messageChat = Effect.fn(function* messageChat({
       report('waiting', message)
     }
   })
-  void instance.sendMessage({
-    id: messageId,
-    parts: [
-      {
-        data: {
-          chatId: sender.id,
-          title: chatsCollection.get(sender.id)?.title ?? null,
-        },
-        type: 'data-sender',
-      },
-      { text: input.message, type: 'text' },
-    ],
-    role: 'user',
-  })
   const abort = () =>
-    Deferred.doneUnsafe(
-      answered,
-      Effect.fail(new Error('Stopped by the user.'))
-    )
+    Deferred.doneUnsafe(answered, Effect.fail(new StoppedByUser()))
   signal.addEventListener('abort', abort, { once: true })
+  if (signal.aborted) {
+    abort()
+  } else {
+    void instance.sendMessage({
+      id: messageId,
+      parts: [
+        {
+          data: {
+            chatId: sender.id,
+            title: chatsCollection.get(sender.id)?.title ?? null,
+          },
+          type: 'data-sender',
+        },
+        { text: input.message, type: 'text' },
+      ],
+      role: 'user',
+    })
+  }
   return yield* Deferred.await(answered).pipe(
     Effect.ensuring(
       Effect.sync(() => {

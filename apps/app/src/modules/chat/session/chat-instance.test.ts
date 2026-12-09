@@ -311,7 +311,10 @@ test('an agent the chat is pinned to keeps its own error instead of falling back
     )
   )
 
-  expect(outcome).toBe(failure)
+  expect(outcome).toMatchObject({
+    _tag: 'PinnedProviderUnavailable',
+    message: failure.message,
+  })
   expect(streamed).toHaveLength(0)
 })
 
@@ -529,6 +532,11 @@ test('a pinned agent that cannot take the turn says why here instead of asking t
       messages: [asked],
       trigger: 'submit-message',
     })
-  ).rejects.toThrow('Claude Code is not set up on this computer')
+  ).rejects.toMatchObject({
+    _tag: 'PinnedProviderUnavailable',
+    message: expect.stringContaining(
+      'Claude Code is not set up on this computer'
+    ),
+  })
   expect(streamed).toHaveLength(before)
 })

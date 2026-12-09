@@ -17,7 +17,7 @@ let stored: unknown[] = []
 let askedStopped = false
 const recorded: [string, unknown][] = []
 let onRecorded = () => {}
-mock.module('@tamery/ai/features', () => ({
+mock.module('@tamery/ai/server/features', () => ({
   afterCompaction: (history: unknown) => history,
   ChatStream: Context.Service<never, never>()('ai/ChatStream'),
   compactMessages: mock(),
@@ -32,7 +32,7 @@ const hold = mock(() => Effect.sync(() => streamFree))
 const releaseSlot = mock(() => Effect.void)
 const markStopped = mock(() => Effect.void)
 
-const { ChatStream } = await import('@tamery/ai/features')
+const { ChatStream } = await import('@tamery/ai/server/features')
 const { AiProviders, Credits } = await import('~/modules/billing')
 const { McpServers } = await import('~/modules/mcp-servers')
 const { BackgroundWork } = await import('~/platform/background')
