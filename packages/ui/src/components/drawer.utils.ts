@@ -22,7 +22,7 @@ export const drawerFooterVariants = cva('mt-auto flex shrink-0 gap-2', {
   variants: {
     size: {
       default: 'flex-col p-4 pt-0',
-      sm: 'flex-row items-center border-t p-3',
+      sm: 'flex-row flex-wrap items-center justify-end border-t p-3',
     },
   },
 })

@@ -23,7 +23,6 @@ import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { useWindowFocusObserver } from '~/hooks/use-window-focus-observer'
 import { useWindowFullscreenObserver } from '~/hooks/use-window-fullscreen-observer'
 import { UpdatesObserver } from '~/modules/updates/updates-observer'
-import { WindowTooSmall } from '~/modules/window-too-small/window-too-small'
 
 const isElectron = !!window.electron
 
@@ -79,7 +78,6 @@ const RootDocument = () => {
           )}
         </QueryClientProvider>
         <UpdatesObserver />
-        <WindowTooSmall />
         <Toaster />
       </TooltipProvider>
     </>

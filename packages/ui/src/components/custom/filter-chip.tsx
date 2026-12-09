@@ -7,7 +7,7 @@ import { chipSegmentVariants } from './filter-chip.utils'
 export const Chip = (props: ComponentProps<'div'>) => (
   <div
     {...props}
-    className="ring-foreground/4 bg-chip flex h-5 shrink-0 items-stretch overflow-hidden rounded-md shadow-2xs ring"
+    className="ring-foreground/4 bg-chip flex h-5 max-w-full shrink-0 items-stretch overflow-hidden rounded-md shadow-2xs ring"
   />
 )
 

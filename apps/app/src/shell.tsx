@@ -30,7 +30,7 @@ export const settingsPageClassName = 'flex min-h-0 flex-1 p-2 outline-none'
 
 // WARN(sync): Keep w-70 equal to navigatorPanel's defaultSize (modules/navigator/panel.ts), or the panel edge jumps entering Settings.
 export const settingsSidebarClassName =
-  'flex w-70 shrink-0 flex-col gap-4 pt-0.5 pr-1.5 pl-2'
+  'flex w-70 shrink-0 flex-col gap-4 pt-0.5 pr-1.5 pl-2 max-md:flex-1'
 
 const ShellFrame = ({
   children,
@@ -109,7 +109,7 @@ const DashboardShell = () => (
 const SettingsShell = () => (
   <ShellFrame id="shell-settings">
     <div className={settingsPageClassName}>
-      <div className={settingsSidebarClassName} />
+      <div className={cn(settingsSidebarClassName, 'max-md:hidden')} />
       <div className={resourcePanelClassName} />
     </div>
   </ShellFrame>

@@ -177,7 +177,7 @@ const ConnectionsDropdown = ({
             variant="ghost"
             size="sm"
             // oxlint-disable-next-line shadcn/no-restyle -- title-bar pickers sit tighter than a toolbar button
-            className="max-w-64 gap-1.5 px-2"
+            className="max-w-64 min-w-0 shrink gap-1.5 px-2"
           />
         }
       >
@@ -293,7 +293,7 @@ const ResourcesDropdown = ({
           size="sm"
           aria-label="Switch database"
           // oxlint-disable-next-line shadcn/no-restyle -- title-bar pickers sit tighter than a toolbar button
-          className="max-w-64 gap-1.5 px-2"
+          className="max-w-64 min-w-0 shrink gap-1.5 px-2"
         />
       }
     >
@@ -406,6 +406,7 @@ const ConnectionsBreadcrumb = ({
 export const ProtectedTitleBar = () => {
   const removeDialogRef =
     useRef<ComponentRef<typeof RemoveConnectionDialog>>(null)
+  const { resourceId } = useParams({ strict: false })
 
   return (
     <div className="flex shrink-0 flex-col">
@@ -420,13 +421,20 @@ export const ProtectedTitleBar = () => {
             >
               <AppLogo className="text-primary size-4" />
             </Link>
-            <HugeiconsIcon
-              icon={ArrowRight01Icon}
-              strokeWidth={2}
-              aria-hidden
-              className="text-muted-foreground/40 size-3.5 shrink-0"
-            />
-            <WorkspaceSwitcher />
+            <div
+              className={cn(
+                'flex shrink-0 items-center',
+                resourceId && 'max-md:hidden'
+              )}
+            >
+              <HugeiconsIcon
+                icon={ArrowRight01Icon}
+                strokeWidth={2}
+                aria-hidden
+                className="text-muted-foreground/40 size-3.5 shrink-0"
+              />
+              <WorkspaceSwitcher />
+            </div>
             <HugeiconsIcon
               icon={ArrowRight01Icon}
               strokeWidth={2}
@@ -440,7 +448,7 @@ export const ProtectedTitleBar = () => {
             />
           </div>
           <CommandPaletteButton />
-          <div className="flex h-full min-w-0 flex-1 basis-0 items-center justify-end gap-1">
+          <div className="flex h-full min-w-0 items-center justify-end gap-1 lg:flex-1 lg:basis-0">
             <VersionButton />
             <UpdateButton />
             <RunsOn />

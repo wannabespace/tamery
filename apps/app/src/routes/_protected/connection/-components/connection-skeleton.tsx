@@ -20,7 +20,7 @@ export const ConnectionSkeleton = () => {
     <div aria-hidden className="flex min-h-0 flex-1 p-2">
       {navigatorOpen && (
         <div
-          className="h-full w-(--size) shrink-0"
+          className="h-full w-(--size) shrink-0 max-md:hidden"
           style={{ '--size': `${navigatorSize}px` } as CSSProperties}
         />
       )}

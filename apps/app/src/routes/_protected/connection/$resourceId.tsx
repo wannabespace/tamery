@@ -33,6 +33,7 @@ import {
 import { useConnectionContext } from '~/core/connection/route'
 import { useShortcut, useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { useMachineRoute } from '~/core/runtime/machine/pairing'
+import { mobileLayoutQuery } from '~/core/shell/media'
 import type { Panel } from '~/core/shell/panels'
 import { panelSize, useShellLayout } from '~/core/shell/panels'
 import { workspaceSelection } from '~/core/workspace/utils'
@@ -50,6 +51,7 @@ import { resourcePanelClassName } from '~/shell'
 
 import { ConnectionError } from './-components/connection-error'
 import { ConnectionSkeleton } from './-components/connection-skeleton'
+import { MobileResourceLayout } from './-components/mobile-resource-layout'
 import { UnlockForm } from './-components/unlock-form'
 
 const REGION_MOTION = {
@@ -136,6 +138,7 @@ const ResourcePage = () => {
   const machineRoute = useMachineRoute(connection.id)
   const needsDetails = fetching.type === 'waiting-for-details'
   const locked = fetching.type === 'waiting-for-password' || needsDetails
+  const isMobile = useSubscription(mobileLayoutQuery)
 
   useShortcut('toggleNavigator', toggleNavigator, { enabled: !locked })
   useShortcut('queryLogger', () => toggleLogger(connectionResource.id), {
@@ -180,6 +183,10 @@ const ResourcePage = () => {
         </IconEmpty>
       </div>
     )
+  }
+
+  if (isMobile) {
+    return <MobileResourceLayout resourceId={connectionResource.id} />
   }
 
   return (

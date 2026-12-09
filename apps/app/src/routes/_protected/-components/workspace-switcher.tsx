@@ -77,12 +77,14 @@ export const WorkspaceSwitcher = () => {
           {activeWorkspace ? (
             <>
               <NameGlyph name={activeWorkspace.name} />
-              <span data-mask className="truncate">
+              <span data-mask className="truncate max-md:hidden">
                 {activeWorkspace.name}
               </span>
             </>
           ) : (
-            <span className="text-muted-foreground truncate">Workspace</span>
+            <span className="text-muted-foreground truncate max-md:hidden">
+              Workspace
+            </span>
           )}
           {invitations.length > 0 && (
             <span

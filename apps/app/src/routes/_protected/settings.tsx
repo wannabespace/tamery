@@ -2,6 +2,7 @@ import { ArrowLeft01Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { title } from '@tamery/shared/format/title'
 import { matchesSearch } from '@tamery/shared/utils'
+import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { SearchInput } from '@tamery/ui/components/custom/search-input'
@@ -19,7 +20,12 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/utils/cn'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { createFileRoute, Outlet, useParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  Outlet,
+  useNavigate,
+  useParams,
+} from '@tanstack/react-router'
 import { Fragment, useRef, useState } from 'react'
 
 import { Link } from '~/components/link'
@@ -52,13 +58,16 @@ const SettingsPage = () => {
     })
 
   const leave = useGoBack()
+  const navigate = useNavigate()
 
   // WARN(engine): Scoped to the page so Escape in a portalled popup closes only the popup.
   useHotkey('Escape', leave, { ignoreInputs: true, target: pageRef })
 
   return (
     <div ref={pageRef} tabIndex={-1} className={settingsPageClassName}>
-      <aside className={settingsSidebarClassName}>
+      <aside
+        className={cn(settingsSidebarClassName, section && 'max-md:hidden')}
+      >
         <Tooltip shortcut={<ShortcutKbd shortcut="stepBack" />}>
           <TooltipTrigger
             render={<SidebarMenuButton {...pressNavProps(leave)} />}
@@ -149,15 +158,25 @@ const SettingsPage = () => {
           </SidebarMenu>
         </ScrollArea>
       </aside>
-      <div className={resourcePanelClassName}>
+      <div className={cn(resourcePanelClassName, !section && 'max-md:hidden')}>
         <ScrollArea className="min-h-0 flex-1">
           {/* WARN(sync): Sync the tables' outer cell padding with `smallItemInsetClassName`. */}
-          <section className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-8 py-10 [&_:is(th,td):first-child]:pl-3.5 [&_:is(th,td):last-child]:pr-3.5">
-            <h1
-              className={cn(smallItemInsetClassName, 'text-xl font-semibold')}
-            >
-              {settingsSections.find(({ slug }) => slug === section)?.label}
-            </h1>
+          <section className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-8 py-10 max-md:px-3 max-md:py-6 [&_:is(th,td):first-child]:pl-3.5 [&_:is(th,td):last-child]:pr-3.5">
+            <div className="flex items-center gap-1">
+              <IconButton
+                variant="ghost"
+                size="icon-sm"
+                icon={ArrowLeft01Icon}
+                label="All settings"
+                className="md:hidden"
+                {...pressNavProps(() => navigate({ to: '/settings' }))}
+              />
+              <h1
+                className={cn(smallItemInsetClassName, 'text-xl font-semibold')}
+              >
+                {settingsSections.find(({ slug }) => slug === section)?.label}
+              </h1>
+            </div>
             <Outlet />
           </section>
         </ScrollArea>

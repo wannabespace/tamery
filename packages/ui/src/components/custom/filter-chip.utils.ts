@@ -9,7 +9,7 @@ export const chipSegmentVariants = cva(
         column: 'font-medium',
         icon: 'text-muted-foreground px-1',
         operator: 'text-muted-foreground',
-        value: 'max-w-40 font-mono',
+        value: 'max-w-40 min-w-0 font-mono',
       },
     },
   }
