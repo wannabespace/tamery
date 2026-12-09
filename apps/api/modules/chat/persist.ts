@@ -96,19 +96,18 @@ const make = Effect.gen(function* makeChatPersist() {
   })
 
   // WARN(sync): Message and part changes go out only through here, or the chat list keeps a stale order and status.
-  const publishChanges = (
-    data: { chatId: string; userId: string },
-    changes: {
-      messages?: Parameters<typeof messageEvents.publish>[1][]
-      parts?: Parameters<typeof partEvents.publish>[1][]
-    }
-  ) =>
+  const publishChanges = (data: {
+    chatId: string
+    messages?: Parameters<typeof messageEvents.publish>[1][]
+    parts?: Parameters<typeof partEvents.publish>[1][]
+    userId: string
+  }) =>
     Effect.all(
       [
-        ...(changes.messages ?? []).map((change) =>
+        ...(data.messages ?? []).map((change) =>
           messageEvents.publish(data.userId, change)
         ),
-        ...(changes.parts ?? []).map((change) =>
+        ...(data.parts ?? []).map((change) =>
           partEvents.publish(data.userId, change)
         ),
         refreshActivity(data),
@@ -143,10 +142,11 @@ const make = Effect.gen(function* makeChatPersist() {
       })
     )
     if (updated) {
-      yield* publishChanges(
-        { chatId: updated.chatId, userId: data.userId },
-        { messages: [{ type: 'update', value: updated }] }
-      )
+      yield* publishChanges({
+        chatId: updated.chatId,
+        messages: [{ type: 'update', value: updated }],
+        userId: data.userId,
+      })
     }
     return updated
   })
@@ -196,7 +196,8 @@ const make = Effect.gen(function* makeChatPersist() {
         : Effect.void
       return Effect.all(
         [
-          publishChanges(data, {
+          publishChanges({
+            ...data,
             messages: deleted.map((key) => ({ key, type: 'delete' })),
             parts: parts.map(({ id }) => ({ key: id, type: 'delete' })),
           }),
@@ -374,7 +375,11 @@ const make = Effect.gen(function* makeChatPersist() {
         })
       )
 
-      return publishChanges(data, { messages: message ? [message] : [], parts })
+      return publishChanges({
+        ...data,
+        messages: message ? [message] : [],
+        parts,
+      })
     }),
     isStopped: (chatId: string) =>
       db.query.chatsMessages
@@ -457,7 +462,8 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
       )
-      yield* publishChanges(data, {
+      yield* publishChanges({
+        ...data,
         parts: updated.flat().map((value) => ({ type: 'update', value })),
       })
       // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
