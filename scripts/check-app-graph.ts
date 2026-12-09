@@ -14,8 +14,7 @@ const LOCAL_IMPORT = /^(?:\.|~\/|@tamery\/)/u
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const SERVER_PACKAGE = /^@tamery\/(?:api|db)(?:\/|$)/u
-const PHONE_FORBIDDEN_PACKAGE =
-  /^@tamery\/(?:api|db|monaco|proxy|query-proxy|table|ui)(?:\/|$)/u
+const PHONE_FORBIDDEN_PACKAGE = /^@tamery\/(?:api|db|monaco|table|ui)(?:\/|$)/u
 const TYPE_KEYS = new Set([
   'returnType',
   'superTypeArguments',

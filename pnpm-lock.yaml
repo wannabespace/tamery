@@ -1603,18 +1603,30 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@clickhouse/client-web':
+        specifier: 'catalog:'
+        version: 1.25.0
       '@expo-google-fonts/geist':
         specifier: ^0.4.2
         version: 0.4.2
+      '@libsql/client':
+        specifier: 'catalog:'
+        version: 0.18.0
       '@tamery/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
       '@tamery/connection':
         specifier: workspace:*
         version: link:../../packages/connection
+      '@tamery/proxy':
+        specifier: workspace:*
+        version: link:../proxy
       '@tamery/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@tamery/sql':
+        specifier: workspace:*
+        version: link:../../packages/sql
       '@tanstack/db-sqlite-persistence-core':
         specifier: 'catalog:'
         version: 0.4.12(typescript@7.0.2)
@@ -1693,9 +1705,15 @@ importers:
       expo-web-browser:
         specifier: ~58.1.0
         version: 58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))
+      mysql2:
+        specifier: 'catalog:'
+        version: 3.26.1(@types/node@26.1.1)
       path-browserify:
         specifier: ^1.0.1
         version: 1.0.1
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
       posthog-react-native:
         specifier: 4.90.1
         version: 4.90.1(expo-application@58.1.2(expo@58.1.1))(expo-device@58.0.5(expo@58.1.1))(expo-file-system@58.0.16(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0)))(expo-localization@58.0.5(expo@58.1.1)(react@19.3.0))(react-native-safe-area-context@5.11.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))

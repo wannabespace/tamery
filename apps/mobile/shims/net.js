@@ -1,6 +1,8 @@
 const { NativeModules } = require('react-native')
 const TcpSocket = require('react-native-tcp-socket')
 
+const { toNodeError } = require('./native-error')
+
 class Socket extends TcpSocket.Socket {
   connect(...args) {
     let [options, host, callback] = args
@@ -16,7 +18,7 @@ class Socket extends TcpSocket.Socket {
 
   emit(event, ...args) {
     if (event === 'error' && !(args[0] instanceof Error)) {
-      args[0] = new Error(String(args[0]))
+      args[0] = toNodeError(args[0])
     }
     const handled = super.emit(event, ...args)
     if (event === 'data' && !this._upgraded) {

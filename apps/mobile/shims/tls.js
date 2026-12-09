@@ -1,6 +1,8 @@
 const { NativeModules } = require('react-native')
 const TcpSocket = require('react-native-tcp-socket')
 
+const { toNodeError } = require('./native-error')
+
 const OPTION_KEYS = [
   'ca',
   'cert',
@@ -21,7 +23,14 @@ const nativeOptions = (options) =>
 
 const pullReads = (socket) => {
   const emit = socket.emit.bind(socket)
+  socket.isSessionReused = () => false
   socket.emit = (event, ...args) => {
+    if (event === 'error') {
+      socket.failed = true
+      if (!(args[0] instanceof Error)) {
+        args[0] = toNodeError(args[0])
+      }
+    }
     const handled = emit(event, ...args)
     if (event === 'data') {
       NativeModules.TcpSockets.readNext(socket._id)
@@ -48,7 +57,11 @@ const connect = (options, onSecureConnect) => {
   if (onSecureConnect) {
     socket.once('secureConnect', onSecureConnect)
   }
-  setTimeout(() => socket.emit('secureConnect'), 0)
+  setTimeout(() => {
+    if (!socket.failed) {
+      socket.emit('secureConnect')
+    }
+  }, 0)
   return socket
 }
 

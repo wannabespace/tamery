@@ -18,6 +18,7 @@ const connection = (
 const string = (
   overrides: Partial<NonNullable<Parameters<typeof getAvailability>[1]>> = {}
 ) => ({
+  isInternal: false,
   isPasswordPopulated: true,
   missingSecrets: [],
   usesSsh: false,
@@ -32,6 +33,28 @@ test('engines the phone does not open are unsupported', () => {
   expect(
     getAvailability(connection({ type: ConnectionType.MongoDB }), string())
   ).toEqual({ reason: 'engine', status: 'unsupported' })
+})
+
+const mongo = (
+  overrides: Partial<Parameters<typeof getAvailability>[0]> = {}
+) =>
+  connection({
+    syncType: SyncType.Cloud,
+    type: ConnectionType.MongoDB,
+    ...overrides,
+  })
+
+test('a Full connection to an engine the phone does not open goes through the cloud proxy', () => {
+  expect(getAvailability(mongo(), string())).toEqual({ status: 'ready' })
+  expect(getAvailability(mongo(), string({ isInternal: true }))).toEqual({
+    reason: 'private-host',
+    status: 'unsupported',
+  })
+  expect(getAvailability(mongo(), string({ usesSsh: true }))).toEqual({
+    reason: 'ssh',
+    status: 'unsupported',
+  })
+  expect(getAvailability(mongo(), null)).toEqual({ status: 'resolving' })
 })
 
 test('SQLite is a file on the computer unless a remote provider hosts it', () => {

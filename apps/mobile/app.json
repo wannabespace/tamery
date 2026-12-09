@@ -9,7 +9,13 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.wannabespace.tamery.mobile",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSLocalNetworkUsageDescription": "Tamery connects to databases on your local network."
+      }
     },
     "plugins": [
       "expo-router",

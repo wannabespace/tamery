@@ -5,7 +5,7 @@
 | API layer | Effect RPC, not REST or tRPC (`api.md`). |
 | Effect | All non-UI logic, app included (`effect.md`). |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
-| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (a second pool). It is published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
+| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (2nd pool). Published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |
 | Schemas | zod, except Effect code (Effect Schema). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
@@ -15,13 +15,13 @@
 ## Collections and sync
 
 - Online-only: auth, workspace creation, AI; all other data syncs.
-- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back (a retry would block the FIFO outbox). Every error retries except a tagged one with `static status` under 500, which rolls back.
+- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back (a retry blocks the FIFO outbox). Every error retries except a tagged one with `static status` under 500, which rolls back.
 - Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response retries forever or rolls back. A `create` whose unique key holds another row returns it.
-- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs, older included.
-- `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (else an unsent edit is overwritten).
-- Only the Web Locks leader window persists the outbox.
-- In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", never a negative answer.
-- A collection joins the `_protected` readiness await only if something reads it synchronously.
+- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs.
+- `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (or an unsent edit is overwritten).
+- Only the Web Locks leader persists the outbox.
+- In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", not a negative answer.
+- A collection joins the `_protected` readiness await only if read synchronously.
 - **Only `fullSignOut` may call `cleanCollections()`**, or route context and `getCollections()` split.
 - `persistedCollectionOptions` takes `schemaVersion: PERSISTED_SCHEMA_VERSION`, never a literal (mixed versions reset each other's tables).
 - A row field is never optional: a value or `null`. A new field needs no bump and no read default; rows from earlier builds are unsupported.
@@ -124,7 +124,8 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ## Mobile (`apps/mobile`)
 
-- `index.ts` loads `src/polyfills.ts` first (Hermes gaps, Buffer, crypto): `core-js` only as `core-js/modules/*`. A package's phone seam is `<name>.mobile.ts`.
+- `index.ts` loads `src/polyfills.ts` first (Hermes gaps): `core-js` only as `core-js/modules/*`. A package's phone seam is `<name>.mobile.ts`.
+- ATS: `NSAllowsArbitraryLoads` alone; `NSAllowsLocalNetworking` voids it.
 - Sign-in is the CLI's challenge flow; `x-app-version` stays >= 1.0.0, or the API answers legacy oRPC.
 
 ## Desktop processes
