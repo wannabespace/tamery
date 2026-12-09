@@ -1,8 +1,8 @@
 import type { AppUIMessage } from '@tamery/ai/message'
+import { awaitsUser } from '@tamery/ai/message'
 import { isToolUIPart } from 'ai'
 
 import type { ChatToolPart } from '../tools/chat-tool-types'
-import { awaitsUser } from '../tools/chat-tool-types'
 import { toolCallClaims } from '../tools/tool-call-claim'
 
 export const isTurnStopped = (transcript: AppUIMessage[], isHalted: boolean) =>
