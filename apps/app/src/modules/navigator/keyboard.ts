@@ -13,6 +13,8 @@ export const revealNavigatorSearch = () => {
   mountedSearch?.input.focus()
 }
 
+export const navigatorSearchInput = () => mountedSearch?.input
+
 export const focusSearchAfter = (update: () => void) => {
   flushSync(update)
   mountedSearch?.input.focus()
