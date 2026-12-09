@@ -1,5 +1,6 @@
 {
-  "extends": "@tamery/configs/ts/base.json",
+  // WARN(engine): A path, not @tamery/configs: drizzle-kit's jiti reads this root tsconfig, and the api image has no root node_modules.
+  "extends": "./packages/configs/ts/base.json",
   "compilerOptions": {
     "noEmit": true,
     "strictNullChecks": true
