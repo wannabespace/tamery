@@ -73,7 +73,7 @@ export const useRunsOnOptions = (
         ]
       : []),
   ]
-  return options.length > 1 ? options : []
+  return window.electron && options.length < 2 ? [] : options
 }
 
 export const useConnectionRunsOnOptions = (connectionId: string | null) =>
