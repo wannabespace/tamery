@@ -11,13 +11,9 @@ export const CommandPaletteButton = () => (
     size="sm"
     variant="outline-muted"
     aria-label="Search"
-    className="md:w-48 md:justify-start"
     onClick={() => actionCenterOpen.set(true)}
   >
     <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
-    <span className="hidden flex-1 text-left md:inline">Search</span>
-    <span className="hidden md:inline-flex">
-      <ShortcutKbd shortcut="commandPalette" />
-    </span>
+    <ShortcutKbd shortcut="commandPalette" />
   </Button>
 )
