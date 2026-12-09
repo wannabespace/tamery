@@ -210,13 +210,7 @@ export const settingsSections = [
     group: 'App',
     icon: PaintBoardIcon,
     label: 'Appearance',
-    keywords: [
-      'Theme',
-      'Dark mode',
-      'Light mode',
-      'Transparent background',
-      'App icon',
-    ],
+    keywords: ['Theme', 'Dark mode', 'Light mode', 'Transparent background'],
     slug: 'appearance',
   },
   {

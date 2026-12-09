@@ -22,7 +22,6 @@ import { machineFetch } from '../processes/machine-fetch'
 import { MachineHost } from '../processes/machine-host'
 import { QueryProcess } from '../processes/query-process'
 import { runtime } from '../runtime'
-import { appIcon } from '../windows/app-icon'
 import { popupNativeContextMenu } from '../windows/context-menu'
 import { connectionLinks } from '../windows/deep-link'
 import { notifyUnfocused } from '../windows/notify'
@@ -101,7 +100,6 @@ const makeElectron = Effect.gen(function* makeElectron() {
       },
     },
     agentActivity: omit(yield* AgentActivity, ['recordMcp']),
-    appIcon,
     connectionLinks,
     copyDatabase: {
       cancel: queryProcess.cancelCopy,

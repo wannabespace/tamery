@@ -15,7 +15,6 @@ import { Mcp } from './mcp/mcp'
 import { MachineHost } from './processes/machine-host'
 import { QueryProcess } from './processes/query-process'
 import { runtime } from './runtime'
-import { restoreDockIcon, windowIcon } from './windows/app-icon'
 import { backgroundWindow } from './windows/background-window'
 import { capture } from './windows/capture'
 import { setupProtocolHandler } from './windows/deep-link'
@@ -131,7 +130,6 @@ export const createWindow = (route?: string, { show = true } = {}) => {
   const win = new BrowserWindow({
     focusable: true,
     height,
-    icon: windowIcon(),
     minHeight: MIN_WINDOW_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
     show,
@@ -295,7 +293,6 @@ export const createWindow = (route?: string, { show = true } = {}) => {
 
 app.on('ready', () => {
   restrictPermissions()
-  restoreDockIcon()
   createWindow()
 
   registerHandlers(
