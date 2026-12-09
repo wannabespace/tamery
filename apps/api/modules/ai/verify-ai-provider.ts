@@ -1,10 +1,10 @@
-import type { AiKey } from '@tamery/ai/models'
+import { logProviderError } from '@tamery/ai/provider-error'
+import type { AiKey } from '@tamery/ai/server/models'
 import {
   isPublicEndpoint,
   PRIVATE_ENDPOINT_MESSAGE,
   verifyAiKey,
-} from '@tamery/ai/models'
-import { logProviderError } from '@tamery/ai/provider-error'
+} from '@tamery/ai/server/models'
 import {
   AiEndpointRejected,
   AiKeyRefused,

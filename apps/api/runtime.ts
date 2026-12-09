@@ -1,6 +1,6 @@
 import { NodeRedis } from '@effect/platform-node'
-import { ChatStream } from '@tamery/ai/features'
-import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
+import { ChatStream } from '@tamery/ai/server/features'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env-node'
 import { jsonLogger } from '@tamery/shared/telemetry/sanitize-log'
 import {
   Config,

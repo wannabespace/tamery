@@ -1,4 +1,4 @@
-import { ChatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { chats } from '@tamery/db/schema'

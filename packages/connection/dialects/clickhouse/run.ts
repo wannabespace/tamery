@@ -8,7 +8,7 @@ import type { RunOptions } from '../../queries'
 import { NO_ROW_COUNT, resultSet } from '../../queries'
 import type { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
-import { parseError } from './client'
+import { parseError } from './driver'
 
 // WARN(engine): `client.query` appends a FORMAT clause, which only a row-returning statement accepts.
 const ROW_RETURNING_COMMANDS = new Set([

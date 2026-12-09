@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import { ProviderFailure } from '@tamery/ai/errors'
-import { ChatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'

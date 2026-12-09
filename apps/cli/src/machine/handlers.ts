@@ -3,7 +3,7 @@ import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { forwarding } from '@tamery/connection/forwarding'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { queryHandlers, toDriverFailed } from '@tamery/query-proxy'
-import { localSkills } from '@tamery/shared/ai/local-skills'
+import { localSkills } from '@tamery/shared/ai/local-skills-node'
 import { challenge } from '@tamery/shared/auth/challenge'
 import { BadRequest } from '@tamery/shared/errors/http'
 import {

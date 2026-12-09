@@ -9,7 +9,7 @@ import type { RunOptions, TransactionStatus } from '../../queries'
 import { NO_ROW_COUNT, resultSet } from '../../queries'
 import type { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
-import { pg } from './client'
+import { pg } from './driver'
 
 export const TRANSACTION_STATUS = {
   E: 'failed',

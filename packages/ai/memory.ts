@@ -1,4 +1,4 @@
-import { section } from './features/prompt'
+import { section } from './prompt'
 
 export const AI_MEMORY_LIMIT = 3000
 

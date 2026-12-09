@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { ChatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime } from 'effect'

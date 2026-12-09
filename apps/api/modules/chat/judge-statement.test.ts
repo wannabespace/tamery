@@ -1,6 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import * as features from '@tamery/ai/features'
+import * as features from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime, Option } from 'effect'
@@ -20,7 +20,7 @@ import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 
 const judge = mock(() => Effect.succeed({ approve: true }))
-mock.module('@tamery/ai/features', () => ({
+mock.module('@tamery/ai/server/features', () => ({
   ...features,
   judgeStatement: judge,
 }))

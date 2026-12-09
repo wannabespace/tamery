@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 
-import { ChatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'

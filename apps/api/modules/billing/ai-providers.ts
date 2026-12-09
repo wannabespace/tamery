@@ -1,5 +1,5 @@
-import type { AiKey, ChatProvider } from '@tamery/ai/models'
-import { TAMERY_ACCOUNT } from '@tamery/ai/models'
+import type { AiKey, ChatProvider } from '@tamery/ai/server/models'
+import { TAMERY_ACCOUNT } from '@tamery/ai/server/models'
 import { aiProviders, users } from '@tamery/db/schema'
 import type {
   AiProviderKind,

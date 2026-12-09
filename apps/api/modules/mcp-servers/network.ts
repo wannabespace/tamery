@@ -1,4 +1,4 @@
-import { isPublicEndpoint, publicFetch } from '@tamery/ai/models'
+import { isPublicEndpoint, publicFetch } from '@tamery/ai/server/models'
 import type { McpFetch } from '@tamery/shared/ai/mcp-servers'
 import { Context, Layer } from 'effect'
 import type { Effect } from 'effect'

@@ -1,7 +1,7 @@
 import mdx from '@mdx-js/rollup'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env-node'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { physical, rootRoute } from '@tanstack/virtual-file-routes'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'

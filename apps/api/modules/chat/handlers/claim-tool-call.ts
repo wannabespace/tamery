@@ -1,5 +1,5 @@
-import { ChatStream } from '@tamery/ai/features'
 import { waitsForUser } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'

@@ -1,7 +1,6 @@
 import type { Chat } from '@ai-sdk/react'
-import type { StatementVerdict } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
-import type { ChatTools } from '@tamery/ai/tools'
+import type { StatementVerdict, ChatTools } from '@tamery/ai/tools'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { omit } from '@tamery/shared/utils'

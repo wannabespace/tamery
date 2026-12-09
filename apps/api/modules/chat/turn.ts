@@ -1,16 +1,17 @@
+import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
+import { isLeadTurn } from '@tamery/ai/message'
+import type { ChatEffort } from '@tamery/ai/models'
+import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
+import { logProviderError } from '@tamery/ai/provider-error'
 import {
   afterCompaction,
   ChatStream,
   getCandidatesContext,
   needsCompaction,
   pickChatModel,
-} from '@tamery/ai/features'
-import type { ChatCandidate } from '@tamery/ai/features'
-import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
-import { isLeadTurn } from '@tamery/ai/message'
-import type { ChatEffort, ChatProvider } from '@tamery/ai/models'
-import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
-import { logProviderError } from '@tamery/ai/provider-error'
+} from '@tamery/ai/server/features'
+import type { ChatCandidate } from '@tamery/ai/server/features'
+import type { ChatProvider } from '@tamery/ai/server/models'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
