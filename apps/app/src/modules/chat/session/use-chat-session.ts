@@ -1,6 +1,7 @@
 import { useChat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
+  awaitsUser,
   mergeMessages,
   messagesFromPartRows,
   textFromMessage,
@@ -26,7 +27,6 @@ import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
-import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
 import { getChatInstance } from './chat-instance'
