@@ -1,3 +1,4 @@
+import { ApiClient } from '@tamery/api-contract/client'
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
@@ -10,7 +11,6 @@ import { fetch as streamingFetch } from 'expo/fetch'
 import { bearerToken } from '../auth/token'
 import { updateRequired } from '../auth/update-required'
 import { env } from '../env'
-import { ApiClient } from './api'
 
 export const LiveApi = Layer.effect(ApiClient, RpcClient.make(ApiRpcs)).pipe(
   Layer.provide(

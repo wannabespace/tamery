@@ -1,11 +1,11 @@
 import { AiNetworkIcon, SidebarRightIcon } from '@hugeicons/core-free-icons'
+import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { useSubscription } from 'seitu/react'
 
 import { useConnectionContext } from '~/core/connection/route'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
-import type { ChatToolPart } from '../tools/chat-tool-types'
 import { STATUS } from './subagent-status'
 import type { SubagentStatus } from './subagents-store'
 import { openSubagent, subagentsStore } from './subagents-store'

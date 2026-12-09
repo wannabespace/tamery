@@ -3,13 +3,12 @@ import { expect, mock, test } from 'bun:test'
 import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { SKIPPED } from '@tamery/ai/tools'
+import { ToolCallRefused } from '@tamery/chat/errors'
 import type { AgentCallInput } from '@tamery/shared/ai/agent-activity'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-
-import { ToolCallRefused } from '~/core/agent/errors'
 
 const write = mock(() =>
   Promise.resolve([
@@ -122,12 +121,12 @@ mock.module('./reachability', () => ({
 }))
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { DECLINED } = await import('~/core/agent/errors')
+const { DECLINED } = await import('@tamery/chat/errors')
 const { chatToolRuns, READ_ONLY, RELAYED_OWN_ONLY } =
   await import('./chat-tools')
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
-  await import('../session/pending-calls')
+  await import('@tamery/chat/pending-calls')
 const {
   decidedElsewhereStore,
   heldToolCallsStore,
@@ -761,6 +760,7 @@ test('a takeover of one read keeps retrying the read another window still holds'
   const resumeAll = async () => {
     const { orphaned } = getPendingCalls({
       held: {},
+      isDecided: toolCallClaims.isDecided,
       isStopped: false,
       status: 'ready',
       transcript: chat.messages.length > 0 ? chat.messages : transcript,
@@ -802,6 +802,7 @@ test('a reopened turn the user stopped never starts its pending reads', () => {
   expect(
     getPendingCalls({
       held: {},
+      isDecided: toolCallClaims.isDecided,
       isStopped: isTurnStopped(reopened, false),
       status: 'ready',
       transcript: reopened,

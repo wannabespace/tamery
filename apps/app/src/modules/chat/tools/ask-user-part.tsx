@@ -1,6 +1,7 @@
 import { HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
+import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
   Questionnaire,
@@ -25,7 +26,7 @@ import { posthog } from '~/core/analytics/posthog'
 import { plural } from '~/utils/plural'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
-import type { ChatToolPart, ToolPartActions } from './chat-tool-types'
+import type { ToolPartActions } from './chat-tool-types'
 import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 

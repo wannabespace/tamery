@@ -1126,6 +1126,9 @@ importers:
       '@tamery/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@tamery/chat':
+        specifier: workspace:*
+        version: link:../../packages/chat
       '@tamery/cli':
         specifier: workspace:*
         version: link:../cli
@@ -2028,6 +2031,46 @@ importers:
       ua-parser-js:
         specifier: 'catalog:'
         version: 2.0.10
+
+  packages/chat:
+    dependencies:
+      '@ai-sdk/react':
+        specifier: 'catalog:'
+        version: 4.0.194(react@19.3.1)(zod@4.6.7)
+      '@tamery/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@tamery/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
+      '@tamery/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@tanstack/react-db':
+        specifier: 'catalog:'
+        version: 0.5.12(react@19.3.1)(typescript@7.0.2)
+      ai:
+        specifier: 'catalog:'
+        version: 7.0.189(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.0
+      seitu:
+        specifier: 'catalog:'
+        version: 1.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+    devDependencies:
+      '@tamery/configs':
+        specifier: workspace:*
+        version: link:../configs
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/configs:
     devDependencies:

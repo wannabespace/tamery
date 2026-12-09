@@ -1,3 +1,4 @@
+import { ToolCallRefused } from '@tamery/chat/errors'
 import { MCP_MAX_ROWS } from '@tamery/shared/ai/mcp'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import { toToolOutput } from '@tamery/shared/ai/tool-output'
@@ -22,7 +23,6 @@ import { workspaceSelection } from '~/core/workspace/utils'
 
 import { columnValues } from './column-values'
 import { describeTable } from './describe-table'
-import { ToolCallRefused } from './errors'
 import { safeEntries } from './safe-entries'
 import { safeRuns } from './safe-runs'
 import { searchSavedQueries } from './saved-queries'

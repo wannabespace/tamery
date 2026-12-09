@@ -1,3 +1,4 @@
+import { ToolCallRefused } from '@tamery/chat/errors'
 import { toToolOutput } from '@tamery/shared/ai/tool-output'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Effect } from 'effect'
@@ -8,7 +9,6 @@ import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { getColumnUiType, isNumericColumn } from '~/core/table/cell/utils'
 
-import { ToolCallRefused } from './errors'
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
 

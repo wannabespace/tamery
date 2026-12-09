@@ -9,6 +9,7 @@ import {
   ServerStack01Icon,
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
+import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 import { Response } from '@tamery/ui/components/response'
 
@@ -22,7 +23,7 @@ import { StatementCard } from '../results/statement-card'
 import { ExplainPlan, StatementPart } from '../results/statement-part'
 import { SubagentPart } from '../subagents/subagent-part'
 import { AskUserPart } from './ask-user-part'
-import type { ChatToolPart, ToolPartActions } from './chat-tool-types'
+import type { ToolPartActions } from './chat-tool-types'
 import { getLookupDetail } from './lookup-detail'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
 import { getOwnField } from './utils'

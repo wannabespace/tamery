@@ -1,10 +1,10 @@
 import type { AppMessagePart } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import { ToolCallRefused } from '@tamery/chat/errors'
 import { MCP_RESULT_BYTES } from '@tamery/shared/ai/mcp'
 import { matchesSearch } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
-import { ToolCallRefused } from '~/core/agent/errors'
 import { getCollections } from '~/core/collections'
 
 import {

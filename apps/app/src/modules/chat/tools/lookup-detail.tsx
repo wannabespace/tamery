@@ -1,5 +1,6 @@
 import { Key01Icon, Link01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { valueToText } from '@tamery/shared/format/value-text'
 import { Item } from '@tamery/ui/components/item'
 import { Effect } from 'effect'
@@ -13,8 +14,6 @@ import type { TableType } from '~/core/catalog/table-type'
 import { tableTypeIcon } from '~/core/catalog/table-type'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath, tableTabId } from '~/core/tabs/ids'
-
-import type { ChatToolPart } from './chat-tool-types'
 
 const describedTable = z.object({
   columns: z

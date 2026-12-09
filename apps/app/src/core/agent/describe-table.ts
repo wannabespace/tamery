@@ -1,3 +1,4 @@
+import { ToolCallRefused } from '@tamery/chat/errors'
 import { Effect } from 'effect'
 
 import { resourceConstraintsQueryOptions } from '~/core/queries/constraints/list'
@@ -6,7 +7,6 @@ import { resourceIndexesQueryOptions } from '~/core/queries/indexes/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 
-import { ToolCallRefused } from './errors'
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
 

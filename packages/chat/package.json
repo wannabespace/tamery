@@ -1,0 +1,28 @@
+{
+  "name": "@tamery/chat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "bun check",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ai-sdk/react": "catalog:",
+    "@tamery/ai": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
+    "@tamery/shared": "workspace:*",
+    "@tanstack/react-db": "catalog:",
+    "ai": "catalog:",
+    "effect": "catalog:",
+    "seitu": "catalog:"
+  },
+  "devDependencies": {
+    "@tamery/configs": "workspace:*",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "*"
+  }
+}
