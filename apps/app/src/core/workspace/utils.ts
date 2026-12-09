@@ -1,7 +1,4 @@
-import {
-  EDITOR_ROLES,
-  isDefaultWorkspaceMetadata,
-} from '@tamery/shared/workspace'
+import { EDITOR_ROLES, resolveActiveWorkspace } from '@tamery/shared/workspace'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
@@ -22,13 +19,7 @@ export const workspaceSelection = {
     schema: z.string().nullable(),
     type: 'localStorage',
   }),
-  resolve: (workspaces: Workspace[], activeId: string | null) =>
-    workspaces.find((workspace) => workspace.id === activeId) ??
-    workspaces.find((workspace) =>
-      isDefaultWorkspaceMetadata(workspace.metadata)
-    ) ??
-    workspaces.at(0) ??
-    null,
+  resolve: resolveActiveWorkspace,
   target: (workspaces: Workspace[]) => {
     const current = workspaceSelection.current(workspaces)
 

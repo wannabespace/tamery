@@ -5,11 +5,11 @@
 | API layer | Effect RPC, not REST or tRPC (`api.md`). |
 | Effect | All non-UI logic, app included (`effect.md`). |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
-| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (a second pool). It is published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
+| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (2nd pool). Published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |
 | Schemas | zod, except Effect code (Effect Schema). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
-| Geo-IP | DB-IP Lite in-process; user IPs never go to a lookup service. Not GeoLite2 (EULA demands deleting old copies). CC BY 4.0: UI showing a result links to DB-IP. |
+| Geo-IP | DB-IP Lite in-process, never GeoLite2 (EULA); user IPs never reach a lookup service. CC BY 4.0: UI showing a result links to DB-IP. |
 | Table page state | Selection and drafts live in `tableSessionStore`, never `tablePageStore` (every cell subscribes). |
 
 ## Collections and sync
@@ -17,27 +17,27 @@
 - Online-only: auth, workspace creation, AI; all other data syncs.
 - Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back (a retry blocks the FIFO outbox). Every error retries except a tagged one with `static status` under 500, which rolls back.
 - Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response retries forever or rolls back. A `create` whose unique key holds another row returns it.
-- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs, older included.
-- `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (else an unsent edit is overwritten).
-- Only the Web Locks leader window persists the outbox.
-- In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", never a negative answer.
-- A collection joins the `_protected` readiness await only if something reads it synchronously.
+- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs.
+- `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (or an unsent edit is overwritten).
+- Only the Web Locks leader persists the outbox.
+- In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", not a negative answer.
+- A collection joins the `_protected` readiness await only if read synchronously.
 - **Only `fullSignOut` may call `cleanCollections()`**, or route context and `getCollections()` split.
-- `persistedCollectionOptions` takes `schemaVersion: PERSISTED_SCHEMA_VERSION`, never a literal (mixed versions reset tables).
+- `persistedCollectionOptions` takes `schemaVersion: PERSISTED_SCHEMA_VERSION`, never a literal (mixed versions reset each other's tables).
 - A row field is never optional: a value or `null`. A new field needs no bump and no read default; rows from earlier builds are unsupported.
 
 ## Workspaces
 
 Better Auth's `organization` plugin is remapped to `workspace`. Roles: `security.md` → Workspaces and roles.
 
-- Scope connections inside each `useLiveQuery`, never a later `.filter()`.
+- Scope connections inside each `useLiveQuery`, never a post-query `.filter()`.
 - The active workspace is per-device `localStorage`, never on the session; pass its id to Better Auth explicitly.
-- A workspace row's `updatedAt` is the later of the workspace's and the membership's, so a role change reaches offline devices.
+- A workspace row's `updatedAt` is the later of the workspace's and the membership's, so a role change reaches an offline device.
 - A confirmed connection delete wipes its local string, so `connections.move` sends a member of both workspaces only an upsert.
 
 ## Deleted records
 
-Hard deletes only: no `deleted_at`, no read filters; `deleted_records` copies are restored by hand and purged after 90 days.
+Hard deletes only: no `deleted_at`, no read filters; `deleted_records` copies are restored by manual SQL and purged after 90 days.
 
 ## Permissions
 
@@ -55,13 +55,13 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 ## Memoization
 
 - React Compiler skips a `use*` function calling no hooks: mark it `'use memo'` when its results feed props or context.
-- A literal default on a hook result (`data: rows = []`) defeats memoization: hot ones use a module constant.
+- A literal default on a hook result (`data: rows = []`) defeats memoization; hot components default to a module constant.
 
 ## Analytics
 
 - A user-facing `useMutation` names its event in `meta: { event: 'object_verb' }`; other actions call `posthog.capture`.
-- **Properties carry enums and counts only**, never SQL, names, values or error messages (privacy policy). Personal data: only email and name via `identify`.
-- An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. A cloud proxy failure while online stays an `$exception`; all pass `sanitizeLogData`.
+- **Properties carry enums and counts only**, never SQL, names, values or error messages (privacy policy). Personal data is only email and name via `identify`.
+- An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. A cloud proxy failure while online stays an `$exception`. Other exceptions pass `sanitizeLogData`.
 - Replays never record network payloads (decrypted strings); huge DOM regions carry `ph-no-capture`; autocapture masks text.
 - `signed_up` comes only from the API.
 - **Share usage analytics** off: posthog-js never loads, even after sign-out or **Clear cache**; per device and app, so server events and the CLI are outside it.
@@ -81,7 +81,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - **No registries**: whoever renders or runs a feature imports it from its module file, never a slot array (hides wiring from find-references).
 - **Import where the chunk loads**: wire a feature from the layout that shows it.
 - A module owns its state under its own storage key; the resource store keeps only `activeTabId`, `tabs`, `showSystem`.
-- `apps/main` is SSR: the `loader` awaits `context.queryClient.query({ ...options, staleTime: 'static' })` for every query it renders (no first-paint spinner). Auth guards in `beforeLoad`, never `loader` (runs in parallel). No `.lazy.tsx`.
+- `apps/main` is SSR: the `loader` awaits `context.queryClient.query({ ...options, staleTime: 'static' })` for every query it renders (no loading state on first paint). Auth guards in `beforeLoad`, never `loader` (runs in parallel). No `.lazy.tsx`.
 
 ### API modules
 
@@ -100,7 +100,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`.
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
-- One browser runtime (`core/runtime/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`: a cancel interrupts it.
+- One browser runtime (`core/runtime/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it.
 
 ## Connection routes
 
@@ -113,20 +113,20 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ## Connection introspection queries
 
-- `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects; one `<verb><Subject>Query` per file, one statement, a `createQuery` per dialect (`dialects.md`). Subject folders never import each other; features sequence saves.
+- `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects; one `<verb><Subject>Query` per file, one statement, a `createQuery` over every dialect (`dialects.md`). Subject folders never import each other; the feature sequences saves.
 - Run a query as `runOn(connectionResource)`, `run(queryParams)` only with params in hand. Diagnosis reads a `DriverError`'s code before its text.
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
-- A `memoize`d query factory takes what its SQL reads, not the whole `ConnectionResource`.
-- Build API queries from `rpc` (`core/api/rpc.ts`), not hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
-- Diagnose errors with `failedAttempt(error).online`, not `useIsOnline()`.
-- Where `keepPreviousData` would show another connection's data, keep it only for the same resource id.
+- A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).
+- Build API queries from `rpc` (`core/api/rpc.ts`), never hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
+- Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
+- Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
 
 ## Mobile (`apps/mobile`)
 
-- Routes in `src/app`, kit in `src/ui`, features in `src/modules/<name>`.
 - `index.ts` loads `src/polyfills.ts` first (Hermes gaps): `core-js` only as `core-js/modules/*`. A package's phone seam is `<name>.mobile.ts`.
-- Queries go through `core/engine`, never falling back between device and proxy. ATS: `NSAllowsArbitraryLoads` alone (`NSAllowsLocalNetworking` voids it).
+- ATS: `NSAllowsArbitraryLoads` alone; `NSAllowsLocalNetworking` voids it.
+- Sign-in is the CLI's challenge flow; `x-app-version` stays >= 1.0.0, or the API answers legacy oRPC.
 
 ## Desktop processes
 
@@ -142,7 +142,7 @@ Security: `security.md` → Desktop, MCP server.
 
 ## Reach for the library before writing machinery
 
-If a dependency owns the concern (retry, queueing, ordering, ids, streams), use it; a well-known format or algorithm goes to a small maintained package, proposed to the user. Unsupported: drop it or ask, never hand-roll.
+If a dependency owns the concern (retry, queueing, ordering, ids, streaming state), use it; a well-known format or algorithm goes to a small maintained package, proposed to the user. Unsupported: drop the feature or ask; never hand-roll a wrapper.
 
 | Hand-rolled | Owner |
 | --- | --- |

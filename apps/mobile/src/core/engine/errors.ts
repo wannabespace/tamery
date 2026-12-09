@@ -26,3 +26,11 @@ export class ProxyRefused extends Schema.TaggedError<ProxyRefused>()(
   'ProxyRefused',
   { message: Schema.String, reason: Schema.String }
 ) {}
+
+export const REFUSALS = {
+  file: 'A database file only opens on your computer.',
+  notSynced:
+    'Only the name of this connection syncs, so the cloud cannot open it. Open it on your computer.',
+  privateHost:
+    'Tamery Cloud cannot reach a host on a private network. Open this connection on your computer.',
+}

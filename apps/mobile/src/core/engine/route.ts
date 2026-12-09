@@ -6,20 +6,9 @@ import { Dialect, getDialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Effect } from 'effect'
 
-import { NotOnPhone } from './errors'
-
-// WARN(sync): Same list as `loaders.mobile.ts`, `mobile` in `capabilities.ts` and `PHONE_DIALECTS` in `core/connection/availability.ts`.
-const DEVICE_DIALECTS = new Set([
-  Dialect.ClickHouse,
-  Dialect.MySQL,
-  Dialect.Postgres,
-  Dialect.SQLite,
-] as const)
-
-type DeviceDialect = typeof DEVICE_DIALECTS extends Set<infer D> ? D : never
-
-const isDeviceDialect = (dialect: Dialect): dialect is DeviceDialect =>
-  (DEVICE_DIALECTS as Set<Dialect>).has(dialect)
+import { isPhoneDialect } from '../connection/availability'
+import type { PhoneDialect } from '../connection/availability'
+import { NotOnPhone, REFUSALS } from './errors'
 
 const FILE_DIALECTS: ReadonlySet<Dialect> = new Set([
   Dialect.DuckDB,
@@ -34,15 +23,7 @@ export interface RouteInput {
 
 export type Route =
   | { dialect: Dialect; kind: 'cloud-proxy' }
-  | { dialect: DeviceDialect; kind: 'device' }
-
-const REFUSALS = {
-  file: 'A database file only opens on your computer.',
-  notSynced:
-    'Only the name of this connection syncs, so the cloud cannot open it. Open it on your computer.',
-  privateHost:
-    'Tamery Cloud cannot reach a host on a private network. Open this connection on your computer.',
-}
+  | { dialect: PhoneDialect; kind: 'device' }
 
 const refuse = (reason: NotOnPhone['reason'], message: string) =>
   Effect.fail(new NotOnPhone({ message, reason }))
@@ -62,7 +43,7 @@ export const getRoute = Effect.fn(function* getRoute({
   if (!host && FILE_DIALECTS.has(dialect)) {
     return yield* refuse('file', REFUSALS.file)
   }
-  if (isDeviceDialect(dialect)) {
+  if (isPhoneDialect(dialect)) {
     return { dialect, kind: 'device' } satisfies Route
   }
   if (syncType !== SyncType.Cloud) {

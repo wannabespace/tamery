@@ -22,6 +22,7 @@ const { useRouteContext, useSearch } = getRouteApi('/deep/sign-in')
 const CLIENT_NAMES = {
   cli: 'the Tamery CLI',
   desktop: 'the Tamery desktop app',
+  mobile: 'the Tamery iPhone app',
 }
 
 const deviceQueryOptions = (codeChallenge: string) =>
@@ -84,7 +85,7 @@ export const Route = createFileRoute('/deep/sign-in')({
   component: ConfirmSignIn,
   validateSearch: z.object({
     codeChallenge: z.string(),
-    type: z.enum(['web', 'desktop', 'cli']).default('desktop'),
+    type: z.enum(['web', 'desktop', 'cli', 'mobile']).default('desktop'),
   }),
   beforeLoad: ({ context, search }) => {
     if (!context.session) {
