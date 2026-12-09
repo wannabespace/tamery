@@ -1,9 +1,11 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { updateRequired } from '~/core/auth/update-required'
+import { queryClient } from '~/core/query-client'
 import { useSessionBoundary } from '~/modules/session/session-boundary'
 import { SessionFailed } from '~/modules/session/session-failed'
 import { fonts, useTheme } from '~/ui/theme'
@@ -61,7 +63,7 @@ export default function RootLayout() {
       }}
     >
       <StatusBar style="auto" />
-      {content}
+      <QueryClientProvider client={queryClient}>{content}</QueryClientProvider>
     </ThemeProvider>
   )
 }

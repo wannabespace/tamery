@@ -43,7 +43,10 @@ export const ConnectionListRow = ({
     onPress={() =>
       router.push({
         params: { id: connection.id },
-        pathname: '/connection/[id]',
+        pathname:
+          availability.status === 'ready'
+            ? '/connection/[id]'
+            : '/connection/[id]/details',
       })
     }
     separated={separated}

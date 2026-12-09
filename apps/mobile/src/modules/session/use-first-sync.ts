@@ -6,25 +6,34 @@ import { runtime } from '~/core/runtime'
 
 const FIRST_SYNC_PATIENCE = '5 seconds'
 
-export const useFirstSync = () => {
+type SyncedCollection =
+  | 'connectionsCollection'
+  | 'connectionsResourcesCollection'
+  | 'savedQueriesCollection'
+  | 'workspacesCollection'
+
+const CONNECTIONS: readonly SyncedCollection[] = [
+  'connectionsCollection',
+  'workspacesCollection',
+]
+
+export const useFirstSync = (names = CONNECTIONS) => {
   const [synced, setSynced] = useState(false)
 
   useEffect(() => {
-    const { connectionsCollection, workspacesCollection } = getCollections()
+    const collections = getCollections()
     const fiber = runtime.runFork(
-      Effect.all(
-        [
-          Effect.promise(() => connectionsCollection.utils.whenSynced()),
-          Effect.promise(() => workspacesCollection.utils.whenSynced()),
-        ],
-        { discard: true }
+      Effect.forEach(
+        names,
+        (name) => Effect.promise(() => collections[name].utils.whenSynced()),
+        { concurrency: 'unbounded', discard: true }
       ).pipe(
         Effect.timeoutOption(FIRST_SYNC_PATIENCE),
         Effect.andThen(() => Effect.sync(() => setSynced(true)))
       )
     )
     return () => fiber.interruptUnsafe()
-  }, [])
+  }, [names])
 
   return synced
 }

@@ -54,6 +54,7 @@ export const space = (steps: number) => steps * 4
 // WARN(engine): Embedded fonts register under their PostScript names, not the file names `expo-font` lists in app.json.
 export const fonts = {
   medium: 'Geist-Medium',
+  mono: 'Menlo',
   regular: 'Geist-Regular',
   semibold: 'Geist-SemiBold',
 }
