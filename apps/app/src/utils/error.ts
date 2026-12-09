@@ -5,6 +5,7 @@ import {
 } from '@tamery/shared/constants'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import { Predicate, Schema } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
 import { fullSignOut } from '~/core/auth/auth'
@@ -23,6 +24,11 @@ const isTransportFailure = (error: unknown) =>
   Predicate.isTagged(error, 'RpcClientError') &&
   Predicate.hasProperty(error, 'reason') &&
   !Predicate.isTagged(error.reason, 'RpcClientDefect')
+
+export const isUnreachable = (error: unknown) =>
+  error instanceof RpcClientError.RpcClientError &&
+  error.reason._tag === 'HttpError' &&
+  error.reason.kind === 'TransportError'
 
 /** WARN(contract): A failure the rpc declares is answered with its own message, whatever its status; only an undeclared one is the server's fault. */
 export const isServerError = (error: unknown) =>

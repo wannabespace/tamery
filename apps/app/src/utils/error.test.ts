@@ -3,6 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { InternalError } from '@tamery/shared/errors/http'
+import { HttpClientError } from 'effect/http'
 import { RpcClientError } from 'effect/rpc'
 
 Object.assign(globalThis, { window: {} })
@@ -12,7 +13,7 @@ mock.module('~/core/auth/last-location', () => ({
   isAuthLocation: () => false,
 }))
 
-const { isServerError } = await import('./error')
+const { isServerError, isUnreachable } = await import('./error')
 
 test('a declared error answered with 429 is not a server error', () => {
   expect(isServerError(new AiBudgetSpent())).toBe(false)
@@ -60,4 +61,29 @@ test('an error with no response is a server error', () => {
       })
     )
   ).toBe(true)
+})
+
+test('a request that never reached the api is unreachable', () => {
+  expect(
+    isUnreachable(
+      new RpcClientError.RpcClientError({
+        reason: new HttpClientError.HttpClientErrorSchema({
+          kind: 'TransportError',
+        }),
+      })
+    )
+  ).toBe(true)
+})
+
+test('an undeclared failure on the server is reachable', () => {
+  expect(
+    isUnreachable(
+      new RpcClientError.RpcClientError({
+        reason: new RpcClientError.RpcClientDefect({
+          cause: null,
+          message: 'No response',
+        }),
+      })
+    )
+  ).toBe(false)
 })

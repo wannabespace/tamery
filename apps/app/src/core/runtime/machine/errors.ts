@@ -34,6 +34,17 @@ export class MachineUnreachable extends Data.TaggedError('MachineUnreachable')<{
   message: string
 }> {}
 
+export class MachineForgotten extends Data.TaggedError('MachineForgotten')<{
+  message: string
+}> {}
+
+export class FoundPasswordNotKept extends Data.TaggedError(
+  'FoundPasswordNotKept'
+) {
+  override readonly message =
+    "The machine couldn't keep this database's saved password. Enter it in the connection."
+}
+
 export class PairingFailed extends Data.TaggedError('PairingFailed')<{
   message: string
 }> {}

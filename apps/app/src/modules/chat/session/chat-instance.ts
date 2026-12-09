@@ -1,6 +1,7 @@
 import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
+import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Option, Stream } from 'effect'
@@ -80,7 +81,9 @@ const leadingAgents = Effect.fn(function* leadingAgents(
   const pinned = getPinnedProvider(providers, chatId)
   const unreached = (reason: string) =>
     pinned?.kind === 'agent'
-      ? Effect.fail(new Error(`${pinned.name} ${reason}`))
+      ? Effect.fail(
+          new PinnedProviderUnavailable({ message: `${pinned.name} ${reason}` })
+        )
       : Effect.succeed([])
   if (!window.electron) {
     return yield* unreached('runs only in the desktop app where you added it.')

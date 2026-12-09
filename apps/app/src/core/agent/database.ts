@@ -22,6 +22,7 @@ import { workspaceSelection } from '~/core/workspace/utils'
 
 import { columnValues } from './column-values'
 import { describeTable } from './describe-table'
+import { StatementRefused, ToolCallRefused } from './errors'
 import { safeEntries } from './safe-entries'
 import { safeRuns } from './safe-runs'
 import { searchSavedQueries } from './saved-queries'
@@ -76,16 +77,18 @@ const checkWrite = Effect.fn(function* checkWrite(
   const language = getQueryLanguage(dialect)
   if (language.split(sql).length !== 1) {
     return yield* Effect.fail(
-      new Error(
-        'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).'
-      )
+      new StatementRefused({
+        message:
+          'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).',
+      })
     )
   }
   if (safeEntries.inText(sql, dialect)) {
     return yield* Effect.fail(
-      new Error(
-        "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}})."
-      )
+      new StatementRefused({
+        message:
+          "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}}).",
+      })
     )
   }
   return { dialect, language }
@@ -127,16 +130,18 @@ export const agentDatabase = {
     const { connection, resource } = resolveTarget(target)
     if (safeStorage.names(sql).length > 0) {
       return yield* Effect.fail(
-        new Error(
-          'A statement using a safe storage entry runs only through execute, which waits for the user to press Run.'
-        )
+        new StatementRefused({
+          message:
+            'A statement using a safe storage entry runs only through execute, which waits for the user to press Run.',
+        })
       )
     }
     if (!getQueryLanguage(getDialect(connection.type)).readsOnly(sql)) {
       return yield* Effect.fail(
-        new Error(
-          'Only one read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN, or a MongoDB find, aggregate, count or distinct) runs at a time.'
-        )
+        new StatementRefused({
+          message:
+            'Only one read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN, or a MongoDB find, aggregate, count or distinct) runs at a time.',
+        })
       )
     }
     const params = yield* getQueryParams(connection, resource)
@@ -227,16 +232,18 @@ export const agentDatabase = {
       !EXPLAINED_COMMANDS.has(statement.tokens[0]?.text.toUpperCase() ?? '')
     ) {
       return yield* Effect.fail(
-        new Error(
-          'Explain one SQL statement that starts with SELECT, WITH, INSERT, UPDATE, DELETE or MERGE.'
-        )
+        new StatementRefused({
+          message:
+            'Explain one SQL statement that starts with SELECT, WITH, INSERT, UPDATE, DELETE or MERGE.',
+        })
       )
     }
     if (analyze && !getQueryLanguage(dialect).readsOnly(sql)) {
       return yield* Effect.fail(
-        new Error(
-          'analyze runs the statement, so only a read takes it. Explain this one without analyze.'
-        )
+        new StatementRefused({
+          message:
+            'analyze runs the statement, so only a read takes it. Explain this one without analyze.',
+        })
       )
     }
     const params = yield* getQueryParams(connection, resource)
@@ -258,9 +265,9 @@ export const agentDatabase = {
     const match = schemas.filter(({ name }) => name === schema)
     if (match.length === 0) {
       return yield* Effect.fail(
-        new Error(
-          `No schema "${schema}". Call list_tables without schema for the schemas.`
-        )
+        new ToolCallRefused({
+          message: `No schema "${schema}". Call list_tables without schema for the schemas.`,
+        })
       )
     }
     return { connection, schemas: match }

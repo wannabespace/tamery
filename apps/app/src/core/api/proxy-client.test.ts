@@ -3,6 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Effect } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 
 Object.assign(globalThis, { window: {} })
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
@@ -36,5 +37,20 @@ test('a gateway answering for a dead proxy reads as the proxy being unreachable'
         )
       ).pipe(Effect.provide(ProxyClient.layer))
     )
-  ).rejects.toThrow(PROXY_ERROR_MESSAGE)
+  ).rejects.toMatchObject({
+    _tag: 'ProxyUnreachable',
+    message: PROXY_ERROR_MESSAGE,
+  })
+})
+
+test('an undeclared failure on the proxy is not read as the proxy being unreachable', async () => {
+  const defect = new RpcClientError.RpcClientError({
+    reason: new RpcClientError.RpcClientDefect({
+      cause: null,
+      message: 'proxy.GetTransactionStatus failed unexpectedly',
+    }),
+  })
+  await expect(
+    Effect.runPromise(catchProxyUnreachable(Effect.fail(defect)))
+  ).rejects.toBe(defect)
 })

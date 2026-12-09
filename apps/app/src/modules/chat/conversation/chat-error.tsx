@@ -18,7 +18,7 @@ import {
   isChatBlockError,
   useAiProviders,
 } from '~/core/user/ai-providers'
-import { isServerError } from '~/utils/error'
+import { isServerError, isUnreachable } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'
 import {
@@ -28,14 +28,8 @@ import {
 } from '../stores'
 import { ChatBlocked, forgetCheckout, useChatAccess } from './chat-blocked'
 
-const FETCH_FAILURES = new Set([
-  'Failed to fetch',
-  'Load failed',
-  'NetworkError when attempting to fetch resource.',
-])
-
 const ChatErrorText = ({ error }: { error: Error }) => {
-  if (error instanceof TypeError && FETCH_FAILURES.has(error.message)) {
+  if (isUnreachable(error)) {
     return (
       <>
         <AlertTitle>Couldn’t reach Tamery</AlertTitle>
