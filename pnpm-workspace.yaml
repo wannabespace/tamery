@@ -144,6 +144,7 @@ catalog:
   portless: ^0.19.0
   posthog-js: ^1.457.5
   posthog-node: ^6.4.2
+  # WARN(sync): apps/mobile pins react 19.3.0 outside the catalog: React Native's renderer throws unless react matches its own version exactly.
   react: ^19.3.1
   react-day-picker: ^10.0.2
   react-dom: ^19.3.1
@@ -221,3 +222,6 @@ overrides:
   '@types/ssh2>@types/node': ^24.13.3
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
   esbuild: ^0.28.2
+# WARN(engine): Pull-mode reads: the native loop re-arms a read before JS can start TLS, which swallows the handshake bytes and hangs STARTTLS (Postgres, MySQL).
+patchedDependencies:
+  react-native-tcp-socket@6.4.3: patches/react-native-tcp-socket@6.4.3.patch

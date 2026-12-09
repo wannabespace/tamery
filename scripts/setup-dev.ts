@@ -11,7 +11,7 @@ const findEnvExampleFiles = (dir: string, r: string[] = []) => {
   const items = fs.readdirSync(dir)
 
   for (const item of items) {
-    if (['node_modules'].includes(item)) {
+    if (['android', 'ios', 'node_modules'].includes(item)) {
       continue
     }
 

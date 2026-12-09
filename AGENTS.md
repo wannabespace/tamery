@@ -8,7 +8,7 @@ Index only: rules live in `.agents/rules/`. Read the rule files a task touches b
 | --- | --- |
 | [domain.md](.agents/rules/domain.md) | Naming anything user-facing; domain terms and their avoided synonyms |
 | [monorepo.md](.agents/rules/monorepo.md) | Adding, moving or renaming an app or package; commands, local URLs, services, browser workflow |
-| [architecture.md](.agents/rules/architecture.md) | Library choice, modules, core layout, startup graph, collections and sync, workspaces, permissions, auth, queries, tabs and routes, analytics, desktop processes |
+| [architecture.md](.agents/rules/architecture.md) | Library choice, modules, core layout, startup graph, collections and sync, workspaces, permissions, auth, queries, tabs and routes, analytics, desktop processes, mobile |
 | [api.md](.agents/rules/api.md) | API procedures, contracts, RPC errors, background work |
 | [effect.md](.agents/rules/effect.md) | Any Effect code (API, packages, CLI, app): services, layers, database, failures, RPC handlers, tests |
 | [security.md](.agents/rules/security.md) | Connection strings, TLS, SSH, Machine, desktop main and Electron, MCP server, device key, sign-in, proxy API, secrets and env vars, shares, workspace roles |
@@ -16,7 +16,7 @@ Index only: rules live in `.agents/rules/`. Read the rule files a task touches b
 | [dialects.md](.agents/rules/dialects.md) | Anything per database engine: `createQuery`, capability gates, per-dialect options, catalog columns |
 | [code-style.md](.agents/rules/code-style.md) | Non-trivial code; comments; lint/format failures |
 | [documentation.md](.agents/rules/documentation.md) | Finishing user-visible changes, public APIs, terminology; doc locations, nav |
-| [tamery-ui skill](.agents/skills/tamery-ui/SKILL.md) | Any UI: load it before the first className and read the topic files the task touches; its hard rules are review blockers |
+| [tamery-ui skill](.agents/skills/tamery-ui/SKILL.md) | Any UI (web, desktop, mobile): load it before the first className and read the topic files the task touches; its hard rules are review blockers |
 
 A new rule file gets an H1 and a row here; this table is the only when-to-read.
 

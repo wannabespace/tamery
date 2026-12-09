@@ -153,6 +153,22 @@ export default defineConfig({
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },
     {
+      files: ['apps/mobile/**'],
+      rules: {
+        // WARN(engine): React Native styles are objects and `StatusBar` takes a string `style`; neither is a Tailwind or DOM style.
+        'react/style-prop-object': 'off',
+        'shadcn/no-inline-styles': 'off',
+      },
+    },
+    {
+      files: ['apps/mobile/*.js', 'apps/mobile/shims/**'],
+      rules: {
+        // WARN(engine): Metro and Babel load these configs and shims with `require`, never as ES modules.
+        'unicorn/no-anonymous-default-export': 'off',
+        'unicorn/prefer-module': 'off',
+      },
+    },
+    {
       files: ['packages/ui/src/components/**'],
       rules: {
         'shadcn/no-arbitrary-values': 'off',

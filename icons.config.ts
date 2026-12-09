@@ -29,6 +29,7 @@ export default defineConfig({
         'icon.png': { size: 1024 },
       },
       'apps/docs/public': web,
+      'apps/mobile/assets': { 'icon.png': { size: 1024 } },
       'apps/main/public': web,
       'apps/share/public': web,
       'brand/cyan': kit,

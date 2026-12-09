@@ -1,0 +1,48 @@
+diff --git a/ios/TcpSocketClient.h b/ios/TcpSocketClient.h
+index ab17fc96b9876788b21bd844af845925d0815564..8718f38123da694630d0976cec222c8cad8575b2 100644
+--- a/ios/TcpSocketClient.h
++++ b/ios/TcpSocketClient.h
+@@ -128,6 +128,8 @@ typedef enum RCTTCPError RCTTCPError;
+ 
+ - (void)resume;
+ 
++- (void)readNext;
++
+ + (BOOL)hasIdentity:(NSDictionary *)aliases;
+ 
+ /**
+diff --git a/ios/TcpSocketClient.m b/ios/TcpSocketClient.m
+index 7490ec4b118100ced160216893e6fe80feb20700..52ae0f2480c81f03d1191f90498895c0eec7d8e4 100644
+--- a/ios/TcpSocketClient.m
++++ b/ios/TcpSocketClient.m
+@@ -461,8 +461,11 @@ NSString *const RCTTCPErrorDomain = @"RCTTCPErrorDomain";
+     }
+ 
+     [_clientDelegate onData:@(tag) data:data];
++}
++
++- (void)readNext {
+     if (!_paused) {
+-        [sock readDataWithTimeout:-1 tag:tag];
++        [_tcpSocket readDataWithTimeout:-1 tag:_id.longValue];
+     }
+ }
+ 
+diff --git a/ios/TcpSockets.m b/ios/TcpSockets.m
+index a5553c66c659a8f582e1e7b1aded0fad87e399c5..6cedcb6f52cd2f4515c3fa8d5892a603f21d91c5 100644
+--- a/ios/TcpSockets.m
++++ b/ios/TcpSockets.m
+@@ -159,6 +159,13 @@ RCT_EXPORT_METHOD(setKeepAlive
+     [client setKeepAlive:enable initialDelay:initialDelay];
+ }
+ 
++RCT_EXPORT_METHOD(readNext : (nonnull NSNumber *)cId) {
++    TcpSocketClient *client = [self findClient:cId];
++    if (!client)
++        return;
++    [client readNext];
++}
++
+ RCT_EXPORT_METHOD(pause : (nonnull NSNumber *)cId) {
+     TcpSocketClient *client = [self findClient:cId];
+     if (!client)

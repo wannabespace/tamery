@@ -81,6 +81,9 @@ jobs:
       - name: Type-check
         run: pnpm run check-types
 
+      - name: Bundle the mobile app
+        run: pnpm --filter @tamery/mobile run bundle
+
       - name: Test
         run: pnpm run test
 
