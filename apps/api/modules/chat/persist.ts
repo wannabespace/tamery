@@ -54,42 +54,6 @@ const make = Effect.gen(function* makeChatPersist() {
   const safeEntries = yield* SafeEntries
   const chatStream = yield* ChatStream
 
-  // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
-  const patchMetadata = Effect.fn(function* patchMetadata(data: {
-    patch: Partial<AppMessageMetadata>
-    userId: string
-    where: SQL | undefined
-  }) {
-    const updated = yield* db.transaction(() =>
-      Effect.gen(function* lockAndMerge() {
-        const [current] = yield* db
-          .select({ id: chatsMessages.id, metadata: chatsMessages.metadata })
-          .from(chatsMessages)
-          .where(data.where)
-          .orderBy(desc(chatsMessages.createdAt))
-          .limit(1)
-          .for('update')
-        if (!current) {
-          return null
-        }
-        const [value] = yield* db
-          .update(chatsMessages)
-          .set({ metadata: { ...current.metadata, ...data.patch } })
-          .where(eq(chatsMessages.id, current.id))
-          .returning()
-        return value ?? null
-      })
-    )
-    if (updated) {
-      yield* messageEvents.publish(data.userId, {
-        type: 'update',
-        value: updated,
-      })
-    }
-    return updated
-  })
-
-  // WARN(sync): Every write to a chat's messages or parts ends here, or the chat list keeps a stale order and status.
   const refreshActivity = Effect.fn(function* refreshActivity(data: {
     chatId: string
     userId: string
@@ -129,6 +93,62 @@ const make = Effect.gen(function* makeChatPersist() {
     if (updated) {
       yield* chatEvents.publish(data.userId, { type: 'update', value: updated })
     }
+  })
+
+  // WARN(sync): Message and part changes go out only through here, or the chat list keeps a stale order and status.
+  const publishChanges = (
+    data: { chatId: string; userId: string },
+    changes: {
+      messages?: Parameters<typeof messageEvents.publish>[1][]
+      parts?: Parameters<typeof partEvents.publish>[1][]
+    }
+  ) =>
+    Effect.all(
+      [
+        ...(changes.messages ?? []).map((change) =>
+          messageEvents.publish(data.userId, change)
+        ),
+        ...(changes.parts ?? []).map((change) =>
+          partEvents.publish(data.userId, change)
+        ),
+        refreshActivity(data),
+      ],
+      { discard: true }
+    )
+
+  // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
+  const patchMetadata = Effect.fn(function* patchMetadata(data: {
+    patch: Partial<AppMessageMetadata>
+    userId: string
+    where: SQL | undefined
+  }) {
+    const updated = yield* db.transaction(() =>
+      Effect.gen(function* lockAndMerge() {
+        const [current] = yield* db
+          .select({ id: chatsMessages.id, metadata: chatsMessages.metadata })
+          .from(chatsMessages)
+          .where(data.where)
+          .orderBy(desc(chatsMessages.createdAt))
+          .limit(1)
+          .for('update')
+        if (!current) {
+          return null
+        }
+        const [value] = yield* db
+          .update(chatsMessages)
+          .set({ metadata: { ...current.metadata, ...data.patch } })
+          .where(eq(chatsMessages.id, current.id))
+          .returning()
+        return value ?? null
+      })
+    )
+    if (updated) {
+      yield* publishChanges(
+        { chatId: updated.chatId, userId: data.userId },
+        { messages: [{ type: 'update', value: updated }] }
+      )
+    }
+    return updated
   })
 
   // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
@@ -176,14 +196,11 @@ const make = Effect.gen(function* makeChatPersist() {
         : Effect.void
       return Effect.all(
         [
-          ...parts.map(({ id }) =>
-            partEvents.publish(data.userId, { key: id, type: 'delete' })
-          ),
-          ...deleted.map((id) =>
-            messageEvents.publish(data.userId, { key: id, type: 'delete' })
-          ),
+          publishChanges(data, {
+            messages: deleted.map((key) => ({ key, type: 'delete' })),
+            parts: parts.map(({ id }) => ({ key: id, type: 'delete' })),
+          }),
           cleared,
-          refreshActivity(data),
         ],
         { discard: true }
       )
@@ -357,14 +374,7 @@ const make = Effect.gen(function* makeChatPersist() {
         })
       )
 
-      return Effect.all(
-        [
-          ...(message ? [messageEvents.publish(data.userId, message)] : []),
-          ...parts.map((part) => partEvents.publish(data.userId, part)),
-          refreshActivity(data),
-        ],
-        { discard: true }
-      )
+      return publishChanges(data, { messages: message ? [message] : [], parts })
     }),
     isStopped: (chatId: string) =>
       db.query.chatsMessages
@@ -447,12 +457,9 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
       )
-      yield* Effect.forEach(
-        updated.flat(),
-        (value) => partEvents.publish(data.userId, { type: 'update', value }),
-        { discard: true }
-      )
-      yield* refreshActivity(data)
+      yield* publishChanges(data, {
+        parts: updated.flat().map((value) => ({ type: 'update', value })),
+      })
       // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
       if (
         (yield* chatStream.resumesStop(
