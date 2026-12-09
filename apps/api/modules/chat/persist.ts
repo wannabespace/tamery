@@ -54,13 +54,16 @@ const make = Effect.gen(function* makeChatPersist() {
   const safeEntries = yield* SafeEntries
   const chatStream = yield* ChatStream
 
-  const refreshActivity = Effect.fn(function* refreshActivity(data: {
+  const refreshActivity = Effect.fn(function* refreshActivity({
+    chatId,
+    userId,
+  }: {
     chatId: string
     userId: string
   }) {
     const chat = yield* db.query.chats.findFirst({
       columns: { lastMessageAt: true, status: true },
-      where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
+      where: { id: { eq: chatId }, userId: { eq: userId } },
       with: {
         messages: {
           columns: { createdAt: true },
@@ -88,15 +91,20 @@ const make = Effect.gen(function* makeChatPersist() {
     const [updated] = yield* db
       .update(chats)
       .set({ lastMessageAt, status })
-      .where(eq(chats.id, data.chatId))
+      .where(eq(chats.id, chatId))
       .returning()
     if (updated) {
-      yield* chatEvents.publish(data.userId, { type: 'update', value: updated })
+      yield* chatEvents.publish(userId, { type: 'update', value: updated })
     }
   })
 
   // WARN(sync): Message and part changes go out only through here, or the chat list keeps a stale order and status.
-  const publishChanges = (data: {
+  const publishChanges = ({
+    chatId,
+    messages = [],
+    parts = [],
+    userId,
+  }: {
     chatId: string
     messages?: Parameters<typeof messageEvents.publish>[1][]
     parts?: Parameters<typeof partEvents.publish>[1][]
@@ -104,13 +112,9 @@ const make = Effect.gen(function* makeChatPersist() {
   }) =>
     Effect.all(
       [
-        ...(data.messages ?? []).map((change) =>
-          messageEvents.publish(data.userId, change)
-        ),
-        ...(data.parts ?? []).map((change) =>
-          partEvents.publish(data.userId, change)
-        ),
-        refreshActivity(data),
+        ...messages.map((change) => messageEvents.publish(userId, change)),
+        ...parts.map((change) => partEvents.publish(userId, change)),
+        refreshActivity({ chatId, userId }),
       ],
       { discard: true }
     )
