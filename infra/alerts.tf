@@ -53,7 +53,7 @@ locals {
   job_last_completion_at = {
     for result in ["failed", "succeeded"] :
     result => format(
-      "max by (job_name, location) (max_over_time((timestamp(run_googleapis_com:job_completed_execution_count{monitored_resource=\"cloud_run_job\",result=\"%s\"} > 0))[7d:1m]))",
+      "max by (project_id, job_name, location) (max_over_time((timestamp(run_googleapis_com:job_completed_execution_count{monitored_resource=\"cloud_run_job\",result=\"%s\"} > 0))[30d:1m]))",
       result,
     )
   }
@@ -143,7 +143,7 @@ resource "google_monitoring_alert_policy" "metric" {
   }
 }
 
-# WARN(engine): PromQL ignores auto_close; past 8d a 5m evaluation is rejected, and a failure older than 7d ages out.
+# WARN(engine): PromQL ignores auto_close; past 32d a 2h evaluation is rejected, and a failure older than 30d ages out.
 resource "google_monitoring_alert_policy" "job_failed" {
   display_name          = "Job failed"
   combiner              = "OR"
@@ -154,9 +154,14 @@ resource "google_monitoring_alert_policy" "job_failed" {
 
     condition_prometheus_query_language {
       duration            = "0s"
-      evaluation_interval = "300s"
-      query               = "((${local.job_last_completion_at.failed}) > (${local.job_last_completion_at.succeeded})) or ((${local.job_last_completion_at.failed}) unless (${local.job_last_completion_at.succeeded}))"
+      evaluation_interval = "7200s"
+      query               = "(${local.job_last_completion_at.failed}) unless ((${local.job_last_completion_at.succeeded}) > (${local.job_last_completion_at.failed}))"
     }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "The value is the Unix time of the job's latest failed execution. Only a later successful execution of that job, or the failure turning 30 days old, closes this incident. Closing it by hand reopens it with a new email within 2 hours; a snooze silences it for every job."
   }
 }
 
