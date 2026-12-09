@@ -30,7 +30,6 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { runtime } from '~/core/runtime/runtime'
-import { schemaNotes } from '~/core/schema-notes/notes'
 import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
 import { appStore } from '~/store'
 
@@ -118,12 +117,9 @@ const querySourceFor = (
     catalog,
     complete: (input, signal) =>
       runtime.runPromise(
-        schemaNotes.inContext(input.context, connectionResource.id).pipe(
-          Effect.andThen((context) =>
-            Effect.andThen(ApiClient, (api) =>
-              api.CompleteQuery({ ...input, context, type: connectionType })
-            )
-          ),
+        Effect.andThen(ApiClient, (api) =>
+          api.CompleteQuery({ ...input, type: connectionType })
+        ).pipe(
           Effect.tapError((failure) => {
             if (
               !Predicate.isTagged(failure, 'AiBudgetSpent') &&

@@ -62,7 +62,9 @@ Query history and the query logger stay in the app that sent the queries, also w
 
 AI requests go through our servers to external model providers, except a coding agent's. The [AI chat](/features/ai-assistant) sends your messages, your schema and schema notes, and the rows of the read-only queries it runs on its own: at most 200 rows and about 60 KB per query. Those rows are also stored with the chat, encrypted. Depending on what you ask, it also sends the SQL of saved queries, your connections' names and engines, other chats, a column's most frequent values, query plans, results of changes you run, rows from your other connections and the instructions of a local skill you invoke. A long chat is summarized, which sends its earlier messages again. **Edit with AI**, **Fix with AI** and completions send the editor's text, your request, attached screenshots and the schema; **Fix with AI** also sends the database's error message, which can contain row values. AI filters send the table's columns. The chat agent never sees the values of [safe storage](/account/safe-storage) entries it uses, only their names. Tamery does not train AI models on your data.
 
-Who receives a request depends on who answers it:
+- **[AI chat](/features/ai-assistant):** your messages, schema and [memory](/features/ai-assistant#memory), and the rows of read-only queries it runs on its own (at most 200 rows and about 60 KB per query, also stored encrypted with the chat). Depending on your request, also saved query SQL, connection names and engines, other chats, a column's most frequent values, query plans, results of changes you run, rows from your other connections and a local skill's instructions. A long chat is summarized, resending earlier messages. It sees only the names of [safe storage](/account/safe-storage) entries, never their values.
+- **Edit with AI**, **Fix with AI** and completions: the editor's text, your request, attached screenshots and the schema. **Fix with AI** also sends the database's error, which can contain row values.
+- **AI filters:** the table's columns.
 
 | Answered by | Where the request goes |
 | --- | --- |

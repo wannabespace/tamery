@@ -1,14 +1,8 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
-import { Schema } from 'effect'
 
 import type { ChatEffort, ChatModelTier } from './settings'
-import {
-  CHAT_EFFORTS,
-  COMPACT_SHARE,
-  DEFAULT_CHAT_EFFORT,
-  MIN_COMPACT_AT,
-} from './settings'
+import { CHAT_EFFORTS, DEFAULT_CHAT_EFFORT } from './settings'
 
 interface ChatModel {
   cheap?: true
@@ -286,16 +280,6 @@ export const chatModelVariations = (id: ChatModelId) => {
     efforts: model.efforts ?? CHAT_EFFORTS,
   }
 }
-
-export const MAX_COMPACT_AT = Math.floor(
-  Math.max(...chatModels.map(({ context }) => context)) * COMPACT_SHARE
-)
-
-export const compactAt = Schema.toStandardSchemaV1(
-  Schema.Int.check(
-    Schema.isBetween({ maximum: MAX_COMPACT_AT, minimum: MIN_COMPACT_AT })
-  )
-)
 
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)

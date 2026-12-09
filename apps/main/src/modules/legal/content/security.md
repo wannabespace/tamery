@@ -45,7 +45,7 @@ The desktop app runs every window in a sandbox, blocks remote debugging and navi
 ## 8. Our Infrastructure
 
 - **Hosting.** Our servers run on Google Cloud in Frankfurt, Germany (`europe-west3`). Cloudflare sits in front of them and handles every request on its way in.
-- **Encryption at rest.** Chat messages, saved SQL, schema notes, attached files and other sensitive data are encrypted on our servers with keys Tamery holds. Those keys are stored in Google Secret Manager and Cloud KMS.
+- **Encryption at rest.** Chat messages, saved SQL, AI memory, attached files and other sensitive data are encrypted on our servers with keys Tamery holds. Those keys are stored in Google Secret Manager and Cloud KMS.
 - **Logs without secrets.** Application logs are filtered to remove connection strings, passwords and other secrets before they are written. Our hosting's request log keeps the temporary links AI providers use to fetch chat attachments until they expire.
 - **Access to your data.** Data encrypted with Tamery's keys can be decrypted only by our servers and by the people who run them, and only to operate the service or answer your request.
 - **Deletion.** Deleted data is kept for 90 days in case it was removed by mistake, then erased permanently. Our database backups hold it for up to two more weeks.

@@ -1,35 +1,31 @@
 ---
 title: 'Schema visualizer'
-description: 'A diagram of your tables and foreign keys. Change the structure there and review the SQL before it runs.'
+description: 'A diagram of your tables and foreign keys that you can edit.'
 keywords: ['erd', 'entity relationship diagram', 'er diagram']
 ---
 
-Open **Schema → Visualizer** in the Navigator.
-
-Each card is a table or view. Lines connect foreign keys to the keys they point at. Click a card to see its columns, notes, relations, indexes, triggers, and policies. **Notes** holds what the AI should know about the table or its columns; see [Schema notes](/features/ai-assistant#schema-notes).
+Open **Schema → Visualizer** in the Navigator. Each card is a table or view, and lines connect foreign keys to their targets. Click a card for its columns, relations, indexes, triggers, and policies.
 
 ## Explore
 
-Drag the background to pan and zoom to see more or less. **Cmd+F** (**Ctrl+F**) finds a table or column. Pick another schema in the toolbar to see its tables.
+Drag the background to pan, and zoom in or out. **Cmd+F** (**Ctrl+F**) finds a table or column. Pick another schema in the toolbar.
 
-Drag tables wherever they make sense to you. Tamery remembers the layout on this device. **Arrange tables automatically** tidies everything up when it gets out of hand.
+Drag tables anywhere; the layout is remembered on this device. **Arrange tables automatically** tidies it.
 
 ## Make changes
 
 - **+ Table** creates a table.
-- Right-click a table to rename it, add a column, open it, or drop it. On PostgreSQL, **Drop Table with Dependents** also removes what depends on it.
+- Right-click a table to rename, add a column, open, or drop it. On PostgreSQL, **Drop Table with Dependents** also removes what depends on it.
 - Right-click a column to edit or drop it, or flip **Allow NULL** and **Require a Value**.
-- To add a foreign key, drag a column's edge handle onto a primary or unique key. Or right-click the column and use **Reference**.
+- To add a foreign key, drag a column's edge handle onto a primary or unique key, or right-click the column and use **Reference**. Works on PostgreSQL, MySQL, MariaDB, and SQL Server.
 - To remove a foreign key, select the line and press **Delete**, or right-click it and choose **Drop Foreign Key**.
 
-Foreign keys can be added on PostgreSQL, MySQL, MariaDB, and SQL Server. Views are read-only in the diagram.
+Views are read-only.
 
 ## Review and apply
 
-Changes stay as drafts until you click **Apply**, or press **Cmd+S** (**Ctrl+S**). The button counts them.
+Changes stay as drafts until you click **Apply** or press **Cmd+S** (**Ctrl+S**). Drafts live in this window only; reloading discards them.
 
-The eye button next to it shows each change with its exact SQL, and lets you discard any of them. Changed your mind about one table, column, or foreign key? Right-click it and choose **Restore Table**, **Restore Column**, or **Restore Foreign Key**. Dropping anything opens the review first, so nothing disappears by a misclick.
+The eye button shows each change's SQL and lets you discard it. To undo one, right-click it and choose **Restore Table**, **Restore Column**, or **Restore Foreign Key**. Drops always open the review first.
 
-Drafts live in this window only. Reloading throws them away.
-
-PostgreSQL, SQL Server, SQLite, Turso, D1, DuckDB, and MotherDuck apply all changes in one transaction: either everything lands or nothing does. MySQL, MariaDB, Oracle, and ClickHouse apply schema changes one by one, so an error can leave some of them already applied. Check what is left in the review before you try again.
+PostgreSQL, SQL Server, SQLite, Turso, D1, DuckDB, and MotherDuck apply all changes in one transaction. MySQL, MariaDB, Oracle, and ClickHouse apply them one by one, so an error can leave some applied: check the review before retrying.
