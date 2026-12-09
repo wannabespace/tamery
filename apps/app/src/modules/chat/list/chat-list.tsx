@@ -100,8 +100,8 @@ export const ChatList = () => {
       tabId ? chatTab.match(tabId, connectionResource.id)?.chatId : undefined,
   })
   const [search, setSearch] = useState('')
-  const { data: transcriptText = [] } = useLiveQuery(
-    (q) =>
+  const { data: transcriptText = [] } = useLiveQuery({
+    query: (q) =>
       search.trim()
         ? q
             .from({ parts: chatsMessagesPartsCollection })
@@ -114,8 +114,7 @@ export const ChatList = () => {
               part: parts.part,
             }))
         : undefined,
-    [search]
-  )
+  })
   const [deleting, setDeleting] = useState<ChatRow | null>(null)
   const [renaming, setRenaming] = useState<ChatRow | null>(null)
   const drafts = useSubscription(chatDraftsValue)
