@@ -27,7 +27,7 @@
     "expo-system-ui": "~58.0.7",
     "path-browserify": "^1.0.1",
     "process": "^0.11.10",
-    "react": "19.3.0",
+    "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-quick-crypto": "^1.1.10",
@@ -40,7 +40,7 @@
     "util": "^0.12.5"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
+    "@babel/core": "^8.1.5",
     "@types/react": "catalog:",
     "typescript": "catalog:"
   }
