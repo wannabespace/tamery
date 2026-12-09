@@ -1603,15 +1603,36 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@clickhouse/client-web':
+        specifier: 'catalog:'
+        version: 1.25.0
       '@expo-google-fonts/geist':
         specifier: ^0.4.2
         version: 0.4.2
+      '@libsql/client':
+        specifier: 'catalog:'
+        version: 0.18.0
+      '@tamery/connection':
+        specifier: workspace:*
+        version: link:../../packages/connection
+      '@tamery/proxy':
+        specifier: workspace:*
+        version: link:../proxy
+      '@tamery/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@tamery/sql':
+        specifier: workspace:*
+        version: link:../../packages/sql
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
       core-js:
         specifier: ^3.51.0
         version: 3.51.0
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.0
       events:
         specifier: ^3.3.0
         version: 3.3.0
@@ -1651,9 +1672,15 @@ importers:
       expo-system-ui:
         specifier: ~58.0.7
         version: 58.0.7(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(supports-color@7.2.0)
+      mysql2:
+        specifier: 'catalog:'
+        version: 3.26.1(@types/node@26.1.1)
       path-browserify:
         specifier: ^1.0.1
         version: 1.0.1
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
       process:
         specifier: ^0.11.10
         version: 0.11.10
@@ -1694,6 +1721,9 @@ importers:
       '@babel/core':
         specifier: ^7.29.0
         version: 7.29.7(supports-color@7.2.0)
+      '@types/bun':
+        specifier: 'catalog:'
+        version: 1.4.5
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
