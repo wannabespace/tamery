@@ -39,6 +39,15 @@ test('the first answer and answers by the same provider say nothing', () => {
   ).toEqual(new Map())
 })
 
+test('another provider row of the same name, such as Claude Code on another device, says nothing', () => {
+  expect(
+    getProviderSwitches([
+      answered('a1', { provider: claudeCode }),
+      answered('a2', { provider: { ...claudeCode, id: 'claude-code-2' } }),
+    ])
+  ).toEqual(new Map())
+})
+
 test('an answer by another provider than the one before names both, as after a pin or a reorder', () => {
   expect(
     getProviderSwitches([
