@@ -147,18 +147,6 @@ export const AuthForm = () => {
         <p className="text-muted-foreground text-sm">
           New here? The same email creates your account.
         </p>
-        <p className="text-muted-foreground text-sm">
-          Conar is still available at{' '}
-          <a
-            href="https://conar.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => posthog.capture('legacy_app_opened')}
-          >
-            conar.app
-          </a>
-          .
-        </p>
       </div>
       <Form form={form}>
         <FieldSet className="w-full">
