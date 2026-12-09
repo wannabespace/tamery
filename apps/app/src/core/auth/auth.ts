@@ -130,7 +130,7 @@ export const useIsSignedIn = () =>
 
 export const isSignedIn = async () => !!(await getSessionUser())
 
-export const fullSignOut = async () => {
+export const fullSignOut = async (returnTo?: string) => {
   const [
     { cleanCollections },
     { clearDb },
@@ -159,7 +159,11 @@ export const fullSignOut = async () => {
   await authClient.signOut()
   bearerToken.clear()
   sessionCache.clear()
-  lastLocationStorageValue.clear()
+  if (returnTo) {
+    lastLocationStorageValue.set(returnTo)
+  } else {
+    lastLocationStorageValue.clear()
+  }
 
   if (!isAuthLocation()) {
     history.push('/auth')
