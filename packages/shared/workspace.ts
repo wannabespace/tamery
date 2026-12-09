@@ -19,6 +19,19 @@ export const isDefaultWorkspaceMetadata = (metadata: string | null) =>
     (parsed) => parsed.default === true
   )
 
+export const resolveActiveWorkspace = <
+  T extends { id: string; metadata: string | null },
+>(
+  workspaces: readonly T[],
+  activeId: string | null
+) =>
+  workspaces.find((workspace) => workspace.id === activeId) ??
+  workspaces.find((workspace) =>
+    isDefaultWorkspaceMetadata(workspace.metadata)
+  ) ??
+  workspaces.at(0) ??
+  null
+
 export const INVITABLE_ROLES = ['admin', 'editor', 'viewer'] as const
 
 export const invitableRole = z.enum(INVITABLE_ROLES)

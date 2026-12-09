@@ -1,0 +1,79 @@
+import { expect, test } from 'bun:test'
+
+import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
+import { SyncType } from '@tamery/shared/enums/sync-type'
+
+import { getAvailability } from './availability'
+
+const connection = (
+  overrides: Partial<Parameters<typeof getAvailability>[0]> = {}
+) => ({
+  isPasswordExists: false,
+  provider: null,
+  syncType: SyncType.CloudWithoutSecrets,
+  type: ConnectionType.Postgres,
+  ...overrides,
+})
+
+const string = (
+  overrides: Partial<NonNullable<Parameters<typeof getAvailability>[1]>> = {}
+) => ({
+  isPasswordPopulated: true,
+  missingSecrets: [],
+  usesSsh: false,
+  ...overrides,
+})
+
+test('a full string on a phone engine is ready', () => {
+  expect(getAvailability(connection(), string())).toEqual({ status: 'ready' })
+})
+
+test('engines the phone does not open are unsupported', () => {
+  expect(
+    getAvailability(connection({ type: ConnectionType.MongoDB }), string())
+  ).toEqual({ reason: 'engine', status: 'unsupported' })
+})
+
+test('SQLite is a file on the computer unless a remote provider hosts it', () => {
+  expect(
+    getAvailability(connection({ type: ConnectionType.SQLite }), string())
+  ).toEqual({ reason: 'file', status: 'unsupported' })
+  expect(
+    getAvailability(
+      connection({ provider: Provider.Turso, type: ConnectionType.SQLite }),
+      string()
+    )
+  ).toEqual({ status: 'ready' })
+})
+
+test('SSH tunnels never open on the phone', () => {
+  expect(getAvailability(connection(), string({ usesSsh: true }))).toEqual({
+    reason: 'ssh',
+    status: 'unsupported',
+  })
+})
+
+test('without a local string it resolves, or asks for one when none syncs', () => {
+  expect(getAvailability(connection(), null)).toEqual({ status: 'resolving' })
+  expect(
+    getAvailability(
+      connection({ syncType: SyncType.CloudWithoutConnectionString }),
+      null
+    )
+  ).toEqual({ status: 'needs-string' })
+})
+
+test('a password that exists but is not on this phone must be entered', () => {
+  expect(
+    getAvailability(
+      connection({ isPasswordExists: true }),
+      string({ isPasswordPopulated: false })
+    )
+  ).toEqual({ status: 'needs-password' })
+})
+
+test('a string missing secrets must be entered in full', () => {
+  expect(
+    getAvailability(connection(), string({ missingSecrets: ['access_token'] }))
+  ).toEqual({ status: 'needs-string' })
+})
