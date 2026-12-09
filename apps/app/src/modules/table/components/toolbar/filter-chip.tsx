@@ -92,7 +92,10 @@ export const FilterChip = ({
       </Tooltip>
       <ChipDivider />
       <div
-        className={cn('flex items-stretch', filter.disabled && 'opacity-45')}
+        className={cn(
+          'flex min-w-0 items-stretch',
+          filter.disabled && 'opacity-45'
+        )}
       >
         {isSql ? (
           <span className={chipSegmentVariants({ part: 'column' })}>SQL</span>

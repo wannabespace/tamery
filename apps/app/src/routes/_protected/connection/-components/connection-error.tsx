@@ -23,7 +23,10 @@ export const ConnectionError = (props: ErrorComponentProps) => {
     queryErrors.reset()
     props.reset()
   }
-  useRetryOnRouteChange(retry)
+  useRetryOnRouteChange(
+    retry,
+    props.error instanceof MachineNotPairedError ? props.error.route : null
+  )
   if (props.error instanceof MachineError) {
     return <MachineFailure error={props.error} retry={retry} />
   }

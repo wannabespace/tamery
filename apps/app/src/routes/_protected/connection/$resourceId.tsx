@@ -8,12 +8,14 @@ import {
   ResizableSeparator,
   ResizablePanel,
 } from '@tamery/ui/components/custom/resizable'
+import { cn } from '@tamery/ui/utils/cn'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import {
   createFileRoute,
   Outlet,
   redirect,
   useNavigate,
+  useRouter,
 } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
@@ -33,16 +35,18 @@ import {
 import { useConnectionContext } from '~/core/connection/route'
 import { useShortcut, useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { useMachineRoute } from '~/core/runtime/machine/pairing'
+import { mobileLayoutQuery } from '~/core/shell/media'
 import type { Panel } from '~/core/shell/panels'
 import { panelSize, useShellLayout } from '~/core/shell/panels'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { useGoBack } from '~/hooks/use-go-back'
 import { MachineNotPaired } from '~/modules/machine/machine-not-paired'
 import { useEscapeToNavigator } from '~/modules/navigator/keyboard'
+import { Navigator } from '~/modules/navigator/navigator'
 import { showNavigatorSection } from '~/modules/navigator/navigator-header'
 import { navigatorPanel } from '~/modules/navigator/panel'
 import type { NavigatorMode } from '~/modules/navigator/stores'
-import { toggleNavigator } from '~/modules/navigator/stores'
+import { navigatorOpenValue, toggleNavigator } from '~/modules/navigator/stores'
 import { toggleLogger } from '~/modules/query-logger/logger-open'
 import { queryLoggerPanel } from '~/modules/query-logger/panel'
 import { TabBar } from '~/modules/tab-bar/tab-bar'
@@ -136,6 +140,25 @@ const ResourcePage = () => {
   const machineRoute = useMachineRoute(connection.id)
   const needsDetails = fetching.type === 'waiting-for-details'
   const locked = fetching.type === 'waiting-for-password' || needsDetails
+  const isMobile = useSubscription(mobileLayoutQuery)
+  const navigatorOpen = useSubscription(navigatorOpenValue)
+  const showsNavigatorOnly = isMobile && navigatorOpen
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!isMobile) {
+      return
+    }
+    const showNavigatorWithoutTab = () =>
+      navigatorOpenValue.set(
+        !router.state.matches.some(
+          ({ routeId }) =>
+            routeId === '/_protected/connection/$resourceId/$tabId'
+        )
+      )
+    showNavigatorWithoutTab()
+    return router.subscribe('onResolved', showNavigatorWithoutTab)
+  }, [isMobile, router])
 
   useShortcut('toggleNavigator', toggleNavigator, { enabled: !locked })
   useShortcut('queryLogger', () => toggleLogger(connectionResource.id), {
@@ -184,13 +207,25 @@ const ResourcePage = () => {
 
   return (
     <ResizableGroup orientation="horizontal" className="p-2">
-      <RegionPanel panel={navigatorPanel} resourceId={connectionResource.id} />
+      {!isMobile && (
+        <RegionPanel
+          panel={navigatorPanel}
+          resourceId={connectionResource.id}
+        />
+      )}
       <ResizablePanel className="flex flex-col">
         <ResizableGroup orientation="vertical">
           <ResizablePanel className="flex flex-col">
             <div className={resourcePanelClassName}>
               <TabBar />
-              <Outlet />
+              {showsNavigatorOnly && (
+                <div className="flex min-h-0 flex-1 flex-col pt-1.5 pl-1.5">
+                  <Navigator />
+                </div>
+              )}
+              <div className={cn('contents', showsNavigatorOnly && 'hidden')}>
+                <Outlet />
+              </div>
             </div>
           </ResizablePanel>
           <RegionPanel

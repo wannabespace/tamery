@@ -56,7 +56,7 @@ const UnpairedStatus = ({
   if (code) {
     return (
       <>
-        Allow this browser on that computer only if it shows{' '}
+        Allow this app on that computer only if it shows{' '}
         <InlineCode>{code}</InlineCode>.
       </>
     )
@@ -167,7 +167,7 @@ export const MachineRow = ({
       <RemoveDialog
         open={isConfirming}
         title={<>Remove {name}</>}
-        description="It leaves your account, and this browser and your other devices disconnect from it. A machine that still runs shows up again."
+        description="It leaves your account, and this app and your other devices disconnect from it. A machine that still runs shows up again."
         onClose={() => setIsConfirming(false)}
         onRemove={remove}
       />

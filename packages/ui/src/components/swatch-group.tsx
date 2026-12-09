@@ -9,7 +9,7 @@ const SwatchGroup = <Value extends string>({
   <ToggleGroupPrimitive
     data-slot="swatch-group"
     className={cn(
-      'has-aria-invalid:invalid-ring inline-flex w-fit items-center gap-2.5',
+      'has-aria-invalid:invalid-ring inline-flex w-fit flex-wrap items-center gap-2.5',
       className
     )}
     {...props}

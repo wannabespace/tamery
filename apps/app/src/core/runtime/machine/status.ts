@@ -79,7 +79,7 @@ const toUnreachable = Effect.fn(function* toUnreachable(
 })
 
 export const forget = (pairing: MachinePairing) => {
-  const message = `The machine on ${pairing.name} no longer knows this browser. Connect again from Settings → Machines.`
+  const message = `The machine on ${pairing.name} no longer knows this app. Connect again from Settings → Machines.`
   // WARN(race): A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)

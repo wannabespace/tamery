@@ -336,7 +336,7 @@ export const Runner = () => {
     <RunnerActionsContext value={actions}>
       <ResizableGroup orientation="vertical">
         <ResizablePanel className="flex min-h-0 flex-col">
-          <div className="flex shrink-0 items-center gap-2 px-3 py-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
             {running ? (
               <Button
                 size="sm"

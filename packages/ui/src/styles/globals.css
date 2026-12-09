@@ -272,6 +272,12 @@
   width: var(--shell-left-size);
 }
 
+@media (width < 48rem) {
+  .shell-left [data-shell-left] {
+    display: none;
+  }
+}
+
 .shell-bottom [data-shell-bottom] {
   display: revert-layer;
   height: var(--shell-bottom-size);

@@ -15,11 +15,13 @@ import { useRouter } from '@tanstack/react-router'
 import { Reorder } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { useSubscription } from 'seitu/react'
 
 import { AppContextMenu } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
+import { coarsePointerQuery } from '~/core/shell/media'
 import { openTab, renameTab } from '~/core/tabs/actions'
 import { resolveTab } from '~/core/tabs/kinds'
 import type { ConnectionTab } from '~/core/tabs/types'
@@ -53,6 +55,7 @@ export const Tab = ({
   const router = useRouter()
   const ref = useRef<HTMLDivElement>(null)
   const [contextMenuOpen, setContextMenuOpen] = useState(false)
+  const isCoarsePointer = useSubscription(coarsePointerQuery)
   const [draft, setDraft] = useState<string | null>(null)
   const renameRef = useRef<HTMLInputElement>(null)
   const resolved = resolveTab(tab.id, connectionResource.id)
@@ -199,6 +202,7 @@ export const Tab = ({
       value={tab}
       as="div"
       ref={ref}
+      drag={!isCoarsePointer && 'x'}
       layout="position"
       transition={{ layout: isDragging ? REORDER_TRANSITION : { duration: 0 } }}
       onDragStart={() => onDragStateChange(true)}

@@ -216,7 +216,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
         render={
           <InputGroupButton
             variant="ghost-muted"
-            className="min-w-0"
+            className="min-w-0 shrink"
             disabled={!data}
           />
         }

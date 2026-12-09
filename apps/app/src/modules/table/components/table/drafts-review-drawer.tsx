@@ -128,7 +128,7 @@ export const DraftsReviewDrawer = ({
         tooltip: 'Save in one transaction',
       }}
       contentProps={{
-        className: 'w-lg',
+        className: 'sm:[--drawer-content-width:32rem]!',
         finalFocus: () => {
           const target = jumpTarget.current
           jumpTarget.current = null
