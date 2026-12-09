@@ -2,7 +2,6 @@ import { compileSpecStream, defineCatalog } from '@json-render/core'
 import type { Spec } from '@json-render/core'
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react'
 import { schema } from '@json-render/react/schema'
-import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Badge } from '@tamery/ui/components/badge'
 import { Progress } from '@tamery/ui/components/progress'
 import { ResponseCodeBlock } from '@tamery/ui/components/response'
@@ -11,9 +10,8 @@ import { cn } from '@tamery/ui/utils/cn'
 import { z } from 'zod'
 
 import { LazyResultsChart } from '~/core/table/lazy-results-chart'
-import { resultGrid } from '~/core/table/result-grid'
 
-import { ResultGrid } from '../results/result-grid'
+import { TextTable } from '../results/text-table'
 import { ToolCard, ToolCardHeader } from '../tools/tool-card'
 
 // WARN(sync): Keep in sync with SPEC_INSTRUCTION (packages/ai/server/features/chat-step.ts): the model learns these props only from there.
@@ -165,21 +163,7 @@ const { registry } = defineRegistry(catalog, {
       </div>
     ),
     Table: ({ props }) => (
-      <ToolCard>
-        <ResultGrid
-          chart={null}
-          dialect={Dialect.SQLite}
-          grid={resultGrid(
-            {
-              affectedRows: null,
-              columns: props.columns,
-              rows: props.rows,
-              truncated: false,
-            },
-            ''
-          )}
-        />
-      </ToolCard>
+      <TextTable columns={props.columns} rows={props.rows} />
     ),
     Text: ({ props }) => (
       <p className={cn(props.muted && 'text-muted-foreground')}>{props.text}</p>

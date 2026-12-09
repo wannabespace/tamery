@@ -1,15 +1,12 @@
-import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { ResponseSlots } from '@tamery/ui/components/response'
 import { useQuery } from '@tanstack/react-query'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { resultGrid } from '~/core/table/result-grid'
 
-import { ResultGrid } from '../results/result-grid'
 import { TablePeek } from '../results/table-peek'
-import { ToolCard } from '../tools/tool-card'
+import { TextTable } from '../results/text-table'
 import { SpecView } from './spec-view'
 
 const unquote = (name: string) => name.replaceAll(/["`[\]]/gu, '')
@@ -38,19 +35,7 @@ export const useResponseSlots = (): ResponseSlots => {
   return {
     linkPreview: true,
     spec: (code) => <SpecView code={code} />,
-    table: ({ aligns, columns, rows }) => (
-      <ToolCard>
-        <ResultGrid
-          aligns={aligns}
-          chart={null}
-          dialect={Dialect.SQLite}
-          grid={resultGrid(
-            { affectedRows: null, columns, rows, truncated: false },
-            ''
-          )}
-        />
-      </ToolCard>
-    ),
+    table: (table) => <TextTable {...table} />,
     inlineCodeAction: (text) => {
       const target = findTable(text)
       return (
