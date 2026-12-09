@@ -27,7 +27,7 @@
 - Scroll-edge cues are `scroll-fade`/`scroll-fade-x` (on `ScrollArea` via `viewportClassName`), never scroll listeners.
 - **Changed cells flash** `bg-primary/20` once, re-keyed per change.
 - **Unknown-length work**: `Progress value={null}`, only for long, rare waits (else `Spinner`); it settles to `success`, the one place a finished run turns green.
-- **Refetching values pulse** (gate on `isFetching`); only first load gets a skeleton.
+- **Refetching values pulse** (gate on `isFetching`); only a first remote load gets a skeleton, local collections await in the route loader.
 - **Marketing** (`apps/main`): motion shows the feature doing its job in under two seconds, never a plain fade; pictures play once in view and replay on click or a real mouse hover, rewinding via `REWIND`.
 
 ## Pane folds

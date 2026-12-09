@@ -39,7 +39,8 @@ const prefetch = async (
 export const tableView: TabView<TableParams> = {
   Content: TableTab,
   Refresh: TableRefresh,
-  load: ({ connectionResource, params }) =>
-    prefetch(connectionResource, params),
+  load: ({ connectionResource, params }) => {
+    void prefetch(connectionResource, params)
+  },
   prefetch,
 }

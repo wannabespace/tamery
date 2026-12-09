@@ -34,7 +34,10 @@ export interface TabContext {
 
 export interface TabView<Params = unknown> {
   Content(props: { id: string; params: Params }): ReactNode
-  load?(context: TabContext & { params: Params; search: TabSearch }): void
+  // WARN(contract): The route awaits a returned promise behind a spinner: return one only for local data, never a database query.
+  load?(
+    context: TabContext & { params: Params; search: TabSearch }
+  ): Promise<void> | void
   prefetch?(connectionResource: ConnectionResource, params: Params): void
   Refresh?(props: { params: Params }): ReactNode
   renameTitle?(params: Params, title: string): boolean

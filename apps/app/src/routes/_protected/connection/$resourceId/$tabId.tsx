@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AnimateView } from 'motion/react-animate-view'
 import { useDeferredValue, useEffect } from 'react'
 
+import { ROUTE_PENDING_MS, RoutePending } from '~/components/route-pending'
 import { prefetchConnectionResourceCore } from '~/core/connection/fetching'
 import { useTabContext } from '~/core/connection/route'
 import { ensureTab, setActiveTab } from '~/core/tabs/actions'
@@ -43,6 +44,8 @@ export const Route = createFileRoute(
 )({
   component: TabPage,
   errorComponent: TabError,
+  pendingComponent: RoutePending,
+  pendingMs: ROUTE_PENDING_MS,
   validateSearch: tabSearchType,
   beforeLoad: ({ context, params }) => {
     const resolved = resolveTab(params.tabId, params.resourceId)
@@ -60,11 +63,11 @@ export const Route = createFileRoute(
     return { tab: { id: params.tabId, ...resolved } }
   },
   loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) => {
+  loader: async ({ context, deps }) => {
     const { connection, connectionResource, tab } = context
 
     prefetchConnectionResourceCore(connectionResource)
-    tabViews[tab.kind.type]?.load?.({
+    await tabViews[tab.kind.type]?.load?.({
       connection,
       connectionResource,
       params: tab.params,

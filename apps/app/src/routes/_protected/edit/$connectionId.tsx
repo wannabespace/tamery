@@ -2,12 +2,12 @@ import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { title } from '@tamery/shared/format/title'
 import { EDITOR_ROLES } from '@tamery/shared/workspace'
-import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 import { Cause, Effect, Exit, Redacted } from 'effect'
 import { toast } from 'sonner'
 
+import { ROUTE_PENDING_MS, RoutePending } from '~/components/route-pending'
 import type { ConnectionDetails } from '~/core/connection/save'
 import { updateConnection } from '~/core/connection/save'
 import { runtime } from '~/core/runtime/runtime'
@@ -76,12 +76,8 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
   component: EditConnectionPage,
   // WARN(engine): The form reads its values once, so a cached match would reopen it on pre-save values.
   gcTime: 0,
-  pendingComponent: () => (
-    <div className="text-muted-foreground flex h-full items-center justify-center">
-      <Spinner />
-    </div>
-  ),
-  pendingMs: 150,
+  pendingComponent: RoutePending,
+  pendingMs: ROUTE_PENDING_MS,
   head: () => ({
     meta: [{ title: title('Edit connection') }],
   }),

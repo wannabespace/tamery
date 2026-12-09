@@ -19,6 +19,7 @@ import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { ROUTE_PENDING_MS } from '~/components/route-pending'
 import { getDefaultSchema } from '~/core/catalog/capabilities'
 import {
   prefetchConnectionResourceCore,
@@ -48,6 +49,7 @@ import { TabBar } from '~/modules/tab-bar/tab-bar'
 import { resourcePanelClassName } from '~/shell'
 
 import { ConnectionError } from './-components/connection-error'
+import { ConnectionSkeleton } from './-components/connection-skeleton'
 import { UnlockForm } from './-components/unlock-form'
 
 const REGION_MOTION = {
@@ -204,6 +206,8 @@ const ResourcePage = () => {
 export const Route = createFileRoute('/_protected/connection/$resourceId')({
   component: ResourcePage,
   errorComponent: ConnectionError,
+  pendingComponent: ConnectionSkeleton,
+  pendingMs: ROUTE_PENDING_MS,
   beforeLoad: async ({ context, params }) => {
     const {
       connectionsCollection,
@@ -259,8 +263,9 @@ export const Route = createFileRoute('/_protected/connection/$resourceId')({
       dialect,
     }
   },
-  loader: ({ context }) => {
+  loader: async ({ context }) => {
     prefetchConnectionResourceCore(context.connectionResource)
+    await context.collections.chatsCollection.preload()
 
     return {
       connection: context.connection,
