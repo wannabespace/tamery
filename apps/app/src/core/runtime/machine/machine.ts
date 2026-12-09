@@ -23,6 +23,7 @@ import type { MachineCalls, MachineClients } from './client'
 import { machineCalls, mapCalls, parseMachineUrl } from './client'
 import type { MachineError } from './errors'
 import {
+  FoundPasswordNotKept,
   MachineUnreachable,
   PairingFailed,
   UnconfirmedConnectionError,
@@ -230,11 +231,7 @@ export const machine = {
     const kept =
       !!pairing && (yield* getPairedClient(pairing).KeepFoundPassword(input))
     if (!kept) {
-      return yield* Effect.fail(
-        new Error(
-          "The machine couldn't keep this database's saved password. Enter it in the connection."
-        )
-      )
+      return yield* Effect.fail(new FoundPasswordNotKept())
     }
     posthog.capture('machine_local_password_kept')
   }),

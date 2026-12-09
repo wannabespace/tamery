@@ -10,7 +10,7 @@ import { runtime } from '~/core/runtime/runtime'
 
 import { isLoopbackUrl, machineCalls } from './client'
 import type { MachineInfo, MachineTrouble } from './errors'
-import { MachineError } from './errors'
+import { MachineError, MachineForgotten } from './errors'
 import type { MachinePairing } from './pairing'
 import {
   clearMachinePairing,
@@ -85,7 +85,7 @@ export const forget = (pairing: MachinePairing) => {
     clearMachinePairing(pairing)
     toast.error(message, { id: 'machine-forgotten' })
   }
-  return new Error(message)
+  return new MachineForgotten({ message })
 }
 
 const check = Effect.fn(function* check(pairing: MachinePairing) {

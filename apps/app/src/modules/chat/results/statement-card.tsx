@@ -6,6 +6,7 @@ import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { CopyIconButton } from '@tamery/ui/components/custom/copy-button'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
+import { Effect } from 'effect'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -120,7 +121,7 @@ export const StatementCard = ({
                 size="icon-xs"
                 variant="ghost-muted"
                 onClick={() => {
-                  openStatement({ ...target, statement })
+                  Effect.runSync(openStatement({ ...target, statement }))
                   posthog.capture('ai_chat_statement_opened')
                 }}
               />

@@ -2,6 +2,7 @@ import { Key01Icon, Link01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { valueToText } from '@tamery/shared/format/value-text'
 import { Item } from '@tamery/ui/components/item'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
 import type { AgentTarget } from '~/core/agent/target'
@@ -116,7 +117,7 @@ const TableRows = ({
   tool: ChatToolPart['type']
 }) => {
   const open = ({ schema, table }: TableRow) => {
-    const { resource } = resolveResource(target)
+    const { resource } = Effect.runSync(resolveResource(target))
     const tabId = tableTabId(schema, table)
     openTab(resource.id, tabId)
     history.push(tabPath(resource.id, tabId))

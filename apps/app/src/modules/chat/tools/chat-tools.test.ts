@@ -9,6 +9,8 @@ import type { UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { ToolCallRefused } from '~/core/agent/errors'
+
 const write = mock(() =>
   Promise.resolve([
     { affectedRows: 1, columns: [], rows: [], truncated: false },
@@ -28,6 +30,7 @@ const read = mock(() =>
 const UNPREPARED = 'insert into a values (1); insert into b values (2)'
 const UNPREPARED_ERROR = 'Run one statement at a time.'
 const LOCKED = "update orders set status = 'paid' where id = 7"
+const REFUSED = 'select 1; select 2'
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
     checkWrite: ({ statement }: { statement: string }) =>
@@ -35,10 +38,14 @@ mock.module('~/core/agent/database', () => ({
         ? Effect.fail(new Error(UNPREPARED_ERROR))
         : Effect.void,
     prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
-    prepareWrite: ({ statement }: { statement: string }) =>
-      statement === UNPREPARED || statement === LOCKED
+    prepareWrite: ({ statement }: { statement: string }) => {
+      if (statement === REFUSED) {
+        return Effect.fail(new ToolCallRefused({ message: UNPREPARED_ERROR }))
+      }
+      return statement === UNPREPARED || statement === LOCKED
         ? Effect.fail(new Error('The keychain is locked.'))
-        : Effect.succeed({ run: Effect.promise(write) }),
+        : Effect.succeed({ run: Effect.promise(write) })
+    },
   },
 }))
 mock.module('~/core/analytics/posthog', () => ({
@@ -115,7 +122,8 @@ mock.module('./reachability', () => ({
 }))
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { chatToolRuns, DECLINED, READ_ONLY, RELAYED_OWN_ONLY } =
+const { DECLINED } = await import('~/core/agent/errors')
+const { chatToolRuns, READ_ONLY, RELAYED_OWN_ONLY } =
   await import('./chat-tools')
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
@@ -470,6 +478,41 @@ test('a change whose connection cannot open here stays for Run in another window
   expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
     state: 'input-available',
     toolCallId: 'locked',
+  })
+})
+
+test('Run fails with the refusal it hit, not a plain error', async () => {
+  const { chat } = createChat([])
+  const input = { ...target, statement: REFUSED }
+
+  await expect(
+    runtime.runPromise(
+      chatToolRuns.write({
+        approved: true,
+        byUser: true,
+        chat,
+        connectionResourceId: 'resource',
+        input,
+        toolCallId: 'refused',
+        transcript: [
+          {
+            id: 'refused-message',
+            parts: [
+              {
+                input,
+                state: 'input-available',
+                toolCallId: 'refused',
+                type: 'tool-execute',
+              },
+            ],
+            role: 'assistant',
+          },
+        ],
+      })
+    )
+  ).rejects.toMatchObject({
+    _tag: 'ToolCallRefused',
+    message: UNPREPARED_ERROR,
   })
 })
 

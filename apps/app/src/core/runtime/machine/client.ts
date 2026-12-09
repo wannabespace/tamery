@@ -6,6 +6,8 @@ import { FetchHttpClient } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcClientError } from 'effect/rpc'
 
+import { getRpcFailure } from '~/core/api/errors'
+
 import { MachineUnreachable } from './errors'
 
 export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
@@ -93,9 +95,7 @@ const makeMachineClient = ({ secret, url }: MachineAddress) => {
             if (!(failure instanceof RpcClientError.RpcClientError)) {
               return failure
             }
-            const answered =
-              failure.reason._tag === 'HttpError' &&
-              failure.reason.kind === 'StatusCodeError'
+            const answered = getRpcFailure(failure) === 'answered'
             return new MachineUnreachable({
               cause: failure,
               message: answered

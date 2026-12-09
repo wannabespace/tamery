@@ -4,6 +4,7 @@ import type { DataUIPart } from 'ai'
 import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
+import { ToolCallRefused } from '~/core/agent/errors'
 import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/core/runtime/abort'
@@ -32,7 +33,9 @@ export const runSql = Effect.fn(function* runSql({
     getCollections().connectionsResourcesCollection.get(connectionResourceId)
   if (!resource) {
     return yield* Effect.fail(
-      new Error("This chat's database is no longer open.")
+      new ToolCallRefused({
+        message: "This chat's database is no longer open.",
+      })
     )
   }
   const target = skipped?.target ?? {
@@ -46,7 +49,9 @@ export const runSql = Effect.fn(function* runSql({
       Effect.gen(function* runStatement() {
         if (target.connectionId !== resource.connectionId) {
           return yield* Effect.fail(
-            new Error('This chat can only run changes on its own connection.')
+            new ToolCallRefused({
+              message: 'This chat can only run changes on its own connection.',
+            })
           )
         }
         const write = yield* agentDatabase.prepareWrite({

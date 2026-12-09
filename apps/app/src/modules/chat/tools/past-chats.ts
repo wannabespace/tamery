@@ -4,6 +4,7 @@ import { MCP_RESULT_BYTES } from '@tamery/shared/ai/mcp'
 import { matchesSearch } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
+import { ToolCallRefused } from '~/core/agent/errors'
 import { getCollections } from '~/core/collections'
 
 import {
@@ -60,7 +61,9 @@ export const pastChats = {
   read: Effect.fn(function* read(chatId: string) {
     const chat = getCollections().chatsCollection.get(chatId)
     if (!chat) {
-      return yield* Effect.fail(new Error(`No chat has the id "${chatId}".`))
+      return yield* Effect.fail(
+        new ToolCallRefused({ message: `No chat has the id "${chatId}".` })
+      )
     }
     const stored = getStoredMessages(chatId)
     const messages = stored.flatMap((message) => {

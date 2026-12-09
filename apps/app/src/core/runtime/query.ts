@@ -4,6 +4,7 @@ import { resourceConnectionString } from '@tamery/connection/utils'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { ConnectionNotFound } from '@tamery/shared/errors/connections'
 import { omit, toError } from '@tamery/shared/utils'
 import {
   Cause,
@@ -54,9 +55,9 @@ export const connectionResourceToQueryParams = Effect.fn(
 
     if (!connection) {
       return yield* Effect.fail(
-        new Error(
-          `Connection not found for connection resource "${connectionResource.id}"`
-        )
+        new ConnectionNotFound({
+          message: `Connection not found for connection resource "${connectionResource.id}"`,
+        })
       )
     }
 

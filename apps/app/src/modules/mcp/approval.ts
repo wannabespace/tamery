@@ -2,6 +2,7 @@ import { Deferred, Effect, Exit, Fiber } from 'effect'
 import { createStore } from 'seitu'
 
 import type { OperationKind, RowEstimate } from '~/core/agent/database'
+import { ApprovalAbandoned, StatementDeclined } from '~/core/agent/errors'
 import { posthog } from '~/core/analytics/posthog'
 import type { Connection } from '~/core/connection/sync'
 import { notifications } from '~/core/notifications'
@@ -35,7 +36,7 @@ const request = Effect.fn(function* request({
   sql: string
 }) {
   if (signal.aborted) {
-    return yield* Effect.fail(signal.reason)
+    return yield* Effect.fail(new ApprovalAbandoned())
   }
   const id = crypto.randomUUID()
   const estimated = yield* estimate.pipe(
@@ -55,14 +56,10 @@ const request = Effect.fn(function* request({
     Effect.forkDetach({ startImmediately: true })
   )
 
-  const decision = yield* Deferred.make<boolean, Error>()
+  const decision = yield* Deferred.make<boolean, ApprovalAbandoned>()
   signal.addEventListener(
     'abort',
-    () =>
-      Deferred.doneUnsafe(
-        decision,
-        Effect.fail(new Error('The agent stopped waiting.'))
-      ),
+    () => Deferred.doneUnsafe(decision, Effect.fail(new ApprovalAbandoned())),
     { once: true }
   )
   store.set(({ pending }) => ({
@@ -103,9 +100,7 @@ const request = Effect.fn(function* request({
     kind,
   })
   if (!approved) {
-    return yield* Effect.fail(
-      new Error('The user declined to run this statement.')
-    )
+    return yield* Effect.fail(new StatementDeclined())
   }
 })
 

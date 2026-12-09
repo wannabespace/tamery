@@ -4,12 +4,14 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Clock, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
+import { ToolCallRefused } from '~/core/agent/errors'
 import {
   OWN_DATABASE,
   resolveResource,
   resolveTarget,
 } from '~/core/agent/target'
 import { posthog } from '~/core/analytics/posthog'
+import type { Connection } from '~/core/connection/sync'
 import { notifications } from '~/core/notifications'
 import type { ResultSet } from '~/core/queries/connection/custom'
 import { untilAborted } from '~/core/runtime/abort'
@@ -49,29 +51,50 @@ const runForAgent = <E, R>(
     )
   )
 
+const captureTarget = (
+  event: string,
+  resolved: Effect.Effect<{ connection: Connection }, ToolCallRefused>,
+  properties: Record<string, unknown> = {}
+) =>
+  Effect.andThen(resolved, ({ connection }) =>
+    Effect.sync(() =>
+      posthog.capture(event, {
+        ...properties,
+        connection_type: connection.type,
+      })
+    )
+  )
+
 export const mcpSource: McpSource = {
   columnValues: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
-    posthog.capture('mcp_column_values_read', {
-      connection_type: resolveResource(args).connection.type,
-    })
-    return runtime.runPromise(agentDatabase.columnValues(args))
+    return runtime.runPromise(
+      Effect.andThen(
+        captureTarget('mcp_column_values_read', resolveResource(args)),
+        agentDatabase.columnValues(args)
+      )
+    )
   },
   connections: () => agentDatabase.connections('all'),
   describeTable: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
-    posthog.capture('mcp_table_described', {
-      connection_type: resolveResource(args).connection.type,
-    })
-    return runtime.runPromise(agentDatabase.describeTable(args))
+    return runtime.runPromise(
+      Effect.andThen(
+        captureTarget('mcp_table_described', resolveResource(args)),
+        agentDatabase.describeTable(args)
+      )
+    )
   },
   explain: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
-    posthog.capture('mcp_plan_explained', {
-      analyze: args.analyze,
-      connection_type: resolveTarget(args).connection.type,
-    })
-    return runtime.runPromise(agentDatabase.explain(args))
+    return runtime.runPromise(
+      Effect.andThen(
+        captureTarget('mcp_plan_explained', resolveTarget(args), {
+          analyze: args.analyze,
+        }),
+        agentDatabase.explain(args)
+      )
+    )
   },
   execute: ({ approve, ...mcpStatement }, onAbort) =>
     runtime.runPromise(
@@ -80,7 +103,9 @@ export const mcpSource: McpSource = {
         // WARN(security): Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
         if (safeStorage.names(statement.statement).length > 0) {
           return yield* Effect.fail(
-            new Error('Safe storage entries are used only by the Tamery chat.')
+            new ToolCallRefused({
+              message: 'Safe storage entries are used only by the Tamery chat.',
+            })
           )
         }
         const { connection, estimate, kind, resource, run } =
@@ -127,17 +152,21 @@ export const mcpSource: McpSource = {
     ),
   searchSavedQueries: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
-    posthog.capture('mcp_saved_queries_searched', {
-      connection_type: resolveResource(args).connection.type,
-    })
-    return agentDatabase.searchSavedQueries(args)
+    return runtime.runPromise(
+      Effect.andThen(
+        captureTarget('mcp_saved_queries_searched', resolveResource(args)),
+        agentDatabase.searchSavedQueries(args)
+      )
+    )
   },
   searchSchema: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
-    posthog.capture('mcp_schema_searched', {
-      connection_type: resolveResource(args).connection.type,
-    })
-    return runtime.runPromise(agentDatabase.searchSchema(args))
+    return runtime.runPromise(
+      Effect.andThen(
+        captureTarget('mcp_schema_searched', resolveResource(args)),
+        agentDatabase.searchSchema(args)
+      )
+    )
   },
   tables: (args) =>
     runtime.runPromise(
