@@ -16,6 +16,7 @@ import { Effect } from 'effect'
 import { parse } from 'shell-quote'
 import { z } from 'zod'
 
+import { posthog } from '~/core/analytics/posthog'
 import { refreshAi } from '~/core/settings/refresh-ai'
 
 import { addAgent } from './agents'
@@ -73,7 +74,16 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
         <DialogTitle>Add an agent</DialogTitle>
         <DialogDescription>
           Tamery starts the command on this computer when you chat with the
-          agent, and asks you to confirm it first. It stays on this computer.
+          agent, and asks you to confirm it first. Adding starts it once to
+          check that it works. It stays on this computer.{' '}
+          <a
+            href={`${import.meta.env.VITE_PUBLIC_DOCS_URL}/features/your-own-agent#add-an-agent`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => posthog.capture('agent_docs_opened')}
+          >
+            See how
+          </a>
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
