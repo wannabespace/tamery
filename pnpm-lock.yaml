@@ -702,6 +702,7 @@ catalogs:
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
   cross-spawn: ^8.0.0
+  '@posthog/plugin-utils>cross-spawn': ^7.1.1
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   esbuild: ^0.28.2
@@ -7699,6 +7700,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
+    engines: {node: '>= 8'}
+
   cross-spawn@8.0.0:
     resolution: {integrity: sha512-2/KkEzBTPqb9q9+cS43hbAmkAeD9WDSNAwXbwJz4bRbntJnMpFamzCCDfhzgGIp8HnZ8dkSmhPpcHGWTGlqd3g==}
     engines: {node: '>=22.13.0'}
@@ -9196,6 +9201,9 @@ packages:
   isbot@5.2.0:
     resolution: {integrity: sha512-gbZiGCb4B5xaoxg9mS7koAyRdvJnArk10VLSHOgz6rtBG93/pi1xOFaVvXMKZ7JXgyZ8zAbNRK5uIBdIUTFSqw==}
     engines: {node: '>=18'}
+
+  isexe@2.0.0:
+    resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
   isexe@3.1.5:
     resolution: {integrity: sha512-6B3tLtFqtQS4ekarvLVMZ+X+VlvQekbe4taUkf/rhVO3d/h0M2rfARm/pXLcPEsjjMsFgrFgSrhQIxcSVrBz8w==}
@@ -11780,6 +11788,11 @@ packages:
   which-command@0.1.0:
     resolution: {integrity: sha512-XZyoF5/5hZtXitIwzrU4NKK+Wtbb9aB9CezUEw2Q0wlYK8NUYQxC1rRXgNueYLtBAJwXIb+/tFVk4dozciNJMA==}
     engines: {node: '>=22'}
+    hasBin: true
+
+  which@2.0.2:
+    resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
+    engines: {node: '>= 8'}
     hasBin: true
 
   which@4.0.0:
@@ -14519,7 +14532,7 @@ snapshots:
 
   '@posthog/plugin-utils@2.1.0':
     dependencies:
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       hog: 1.1.0
 
   '@posthog/rollup-plugin@1.7.0(rollup@4.65.0)':
@@ -17351,6 +17364,12 @@ snapshots:
       '@epic-web/invariant': 1.0.0
       cross-spawn: 8.0.0
 
+  cross-spawn@7.1.2:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
+
   cross-spawn@8.0.0:
     dependencies:
       path-key: 4.0.0
@@ -18823,6 +18842,8 @@ snapshots:
   isarray@1.0.0: {}
 
   isbot@5.2.0: {}
+
+  isexe@2.0.0: {}
 
   isexe@3.1.5: {}
 
@@ -21791,6 +21812,10 @@ snapshots:
   when-exit@2.1.5: {}
 
   which-command@0.1.0: {}
+
+  which@2.0.2:
+    dependencies:
+      isexe: 2.0.0
 
   which@4.0.0:
     dependencies:
