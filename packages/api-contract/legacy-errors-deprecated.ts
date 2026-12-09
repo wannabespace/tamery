@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
+import { COMMON_ERROR_STATUSES, ORPCError } from '@orpc/server'
 import { PrivateAiEndpoint } from '@tamery/shared/errors/ai'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import {
@@ -40,17 +40,14 @@ export const LEGACY_CODES = [
 
 // WARN(engine): oRPC's wire format carries no status, so an undeclared code answers 400.
 export const ERROR_STATUS: Record<string, number> = {
-  ...COMMON_ERROR_STATUS_MAP,
+  ...COMMON_ERROR_STATUSES,
   ...Object.fromEntries(
     LEGACY_CODES.map(([error, code]) => [code, schemaStatus(error)])
   ),
 }
 
 const STATUS_CODES: Record<number, string> = Object.fromEntries(
-  Object.entries(COMMON_ERROR_STATUS_MAP).map(([code, status]) => [
-    status,
-    code,
-  ])
+  Object.entries(COMMON_ERROR_STATUSES).map(([code, status]) => [status, code])
 )
 
 // WARN(security): Only an error class annotated with an HTTP status is public; any other error answers the constant 500.

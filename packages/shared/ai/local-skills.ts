@@ -47,9 +47,9 @@ const readSkill = async (
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
   const frontmatter = frontmatterSchema.safeParse(
-    Result.try(() =>
-      Yaml.parse((match?.groups?.head ?? '').replaceAll(MERGE_KEY, '"<<"'))
-    ).pipe(Result.getOrNull)
+    Yaml.parse((match?.groups?.head ?? '').replaceAll(MERGE_KEY, '"<<"')).pipe(
+      Result.getOrNull
+    )
   )
   const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {

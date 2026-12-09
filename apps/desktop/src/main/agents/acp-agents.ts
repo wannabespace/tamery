@@ -1,11 +1,10 @@
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import process from 'node:process'
 import { promisify } from 'node:util'
 
 import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
-import spawn from 'cross-spawn'
+import { spawn } from 'cross-spawn'
 import { Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
@@ -147,7 +146,6 @@ export const readShellEnv = Effect.fn(function* readShellEnv() {
 
 // WARN(engine): cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
 export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
-  // WARN(cast): cross-spawn types every child as `ChildProcess`, though `stdio: 'pipe'` always opens all three streams.
   spawn(agent.command, agent.args, {
     cwd: homedir(),
     // WARN(security): The agent gets the login shell's env minus `ELECTRON_*`: never add a Tamery secret to it.
@@ -155,4 +153,4 @@ export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
       Object.entries(env).filter(([key]) => !key.startsWith('ELECTRON_'))
     ),
     stdio: 'pipe',
-  }) as ChildProcessWithoutNullStreams
+  })

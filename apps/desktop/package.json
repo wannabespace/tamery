@@ -49,7 +49,6 @@
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "@todesktop/cli": "catalog:",
-    "@types/cross-spawn": "catalog:",
     "@types/mssql": "catalog:",
     "@types/oracledb": "catalog:",
     "@types/pg": "catalog:",

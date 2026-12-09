@@ -100,7 +100,7 @@ describe('localSkills', () => {
         'release-notes',
         'Drafts release notes from merged PRs.',
       ],
-      ['Codex', 'skill', 'tagged', null],
+      ['Codex', 'skill', 'tagged-name', 'Shown with its tag'],
       ['Codex', 'skill', 'unparsable', null],
     ])
   })
