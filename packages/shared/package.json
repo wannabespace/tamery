@@ -13,6 +13,7 @@
     "@simplewebauthn/browser": "catalog:",
     "@tamery/configs": "workspace:*",
     "d3-dsv": "catalog:",
+    "devalue": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "kysely": "catalog:",

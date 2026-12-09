@@ -156,7 +156,7 @@ test('Tamery credits are stored on the first read, last and on, and move like an
   expect(await kinds()).toEqual(['tamery', 'openai'])
 })
 
-test('a full list refuses another provider but still replaces a stored one', async () => {
+test('a full list refuses another key but still replaces a stored agent', async () => {
   await add('openai')
   await Promise.all(
     Array.from({ length: MAX_AI_PROVIDERS - 2 }, (_, index) =>
@@ -164,9 +164,24 @@ test('a full list refuses another provider but still replaces a stored one', asy
     )
   )
 
-  expect(await add('claude')).toBe(false)
-  expect(await add('openai')).toBe(true)
+  expect(await add('openai')).toBe(false)
+  expect(await addAgent('agent-0')).toBe(true)
   expect(await ids()).toHaveLength(MAX_AI_PROVIDERS)
+})
+
+test('a provider holds several keys, each with its own name', async () => {
+  await add('openai')
+  await add('openai')
+  const [first] = await run(aiProviders.list(userId))
+  await run(aiProviders.update(userId, first?.id ?? '', { name: 'Work' }))
+
+  const providers = await run(aiProviders.list(userId))
+
+  expect(providers.map(({ kind, name }) => [kind, name])).toEqual([
+    ['openai', 'Work'],
+    ['openai', null],
+    ['tamery', null],
+  ])
 })
 
 test('every feature tries the providers in the user order, skipping agents and moving on after a failure', async () => {

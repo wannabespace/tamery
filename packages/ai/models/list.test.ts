@@ -8,7 +8,7 @@ import {
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
 } from './list'
-import { parseCompactAt, servesModel } from './settings'
+import { getCompactAt, parseCompactPercent, servesModel } from './settings'
 
 describe('chatModelVariations', () => {
   it('offers every model its default effort', () => {
@@ -56,56 +56,29 @@ describe('resolveChatEffort', () => {
   })
 })
 
-describe('parseCompactAt', () => {
-  it('reads a plain number below 1,000 as thousands', () => {
-    expect(parseCompactAt('60')).toBe(60_000)
-    expect(parseCompactAt('0')).toBe(0)
+describe('parseCompactPercent', () => {
+  it('reads a whole percent', () => {
+    expect(parseCompactPercent('60')).toBe(60)
+    expect(parseCompactPercent(' 10 ')).toBe(10)
   })
 
-  it('reads k and m suffixes in any case', () => {
-    expect(parseCompactAt('60k')).toBe(60_000)
-    expect(parseCompactAt('60K')).toBe(60_000)
-    expect(parseCompactAt('1m')).toBe(1_000_000)
-    expect(parseCompactAt('1.5k')).toBe(1500)
+  it('refuses fractions, units, negatives, text and long numbers', () => {
+    expect(parseCompactPercent('60.5')).toBeNull()
+    expect(parseCompactPercent('60%')).toBeNull()
+    expect(parseCompactPercent('-5')).toBeNull()
+    expect(parseCompactPercent('abc')).toBeNull()
+    expect(parseCompactPercent('9'.repeat(20))).toBeNull()
+  })
+})
+
+describe('getCompactAt', () => {
+  it('takes the percent of the window, 80% by default', () => {
+    expect(getCompactAt(1_000_000, 30)).toBe(300_000)
+    expect(getCompactAt(1_000_000, null)).toBe(800_000)
   })
 
-  it('reads a full number with separators', () => {
-    expect(parseCompactAt('60,000')).toBe(60_000)
-    expect(parseCompactAt('60 000')).toBe(60_000)
-    expect(parseCompactAt('120000')).toBe(120_000)
-  })
-
-  it("reads a percentage of the model's window, never without one", () => {
-    expect(parseCompactAt('60%', 200_000)).toBe(120_000)
-    expect(parseCompactAt('60%')).toBeNull()
-  })
-
-  it('refuses negatives and text', () => {
-    expect(parseCompactAt('-5')).toBeNull()
-    expect(parseCompactAt('abc')).toBeNull()
-    expect(parseCompactAt('60 tokens')).toBeNull()
-  })
-
-  it('reads a comma or space only as a thousands separator', () => {
-    expect(parseCompactAt('1,500,000')).toBe(1_500_000)
-    expect(parseCompactAt('60,5k')).toBeNull()
-    expect(parseCompactAt('1,5m')).toBeNull()
-    expect(parseCompactAt('1 2 3')).toBeNull()
-  })
-
-  it('refuses a number too large to hold', () => {
-    expect(parseCompactAt('9'.repeat(400))).toBeNull()
-    expect(parseCompactAt('9'.repeat(20))).toBeNull()
-  })
-
-  it('reads 999 as thousands and 1000 as tokens', () => {
-    expect(parseCompactAt('999')).toBe(999_000)
-    expect(parseCompactAt('1000')).toBe(1000)
-  })
-
-  it('leaves a value over the window for the range check', () => {
-    expect(parseCompactAt('2m')).toBe(2_000_000)
-    expect(parseCompactAt('150%', 200_000)).toBe(300_000)
+  it('never compacts below 50K', () => {
+    expect(getCompactAt(128_000, 10)).toBe(50_000)
   })
 })
 

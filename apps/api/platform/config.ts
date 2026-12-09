@@ -13,6 +13,7 @@ const fields = {
   GITHUB_TOKEN: secret,
   GOOGLE_CLIENT_ID: Schema.String,
   GOOGLE_CLIENT_SECRET: secret,
+  GOOGLE_CLOUD_PROJECT: Schema.optionalKey(Schema.String),
   MAIN_URL: Schema.String,
   MIN_DESKTOP_VERSION: Schema.NumberFromString,
   MISTRAL_API_KEY: secret,
