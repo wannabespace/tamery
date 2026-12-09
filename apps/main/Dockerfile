@@ -6,7 +6,7 @@ COPY --from=oven/bun:1.4.4 /usr/local/bin/bun /usr/local/bin/bun
 RUN corepack enable
 WORKDIR /app
 
-COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml apps/*/package.json packages/*/package.json ./
+COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches apps/*/package.json packages/*/package.json ./
 # WARN(engine): The root's install scripts need the full sources, so the install skips scripts and the rebuild runs only the dependencies' own.
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @tamery/main... --filter .
 RUN pnpm rebuild --filter @tamery/main... --filter .

@@ -17,6 +17,9 @@ const cacheFile = path.join(
 
 const ROOT_ID = '<root>'
 
+// WARN(engine): An iOS build needs Xcode: `dev -a` and the non-interactive default leave the mobile app out.
+const OPT_IN_IDS = new Set(['@tamery/mobile'])
+
 interface WorkspacePackage {
   id: string
   name: string
@@ -167,10 +170,15 @@ const defaultMultiselectValues = (
     return remembered
   }
   if (script) {
-    return packages.filter((pkg) => pkg.id !== ROOT_ID).map((pkg) => pkg.id)
+    return defaultPackageIds(packages)
   }
   return []
 }
+
+const defaultPackageIds = (packages: WorkspacePackage[]) =>
+  packages
+    .filter((pkg) => pkg.id !== ROOT_ID && !OPT_IN_IDS.has(pkg.id))
+    .map((pkg) => pkg.id)
 
 const selectPackageIds = async (
   packages: WorkspacePackage[],
@@ -181,7 +189,7 @@ const selectPackageIds = async (
     if (!args.all) {
       p.log.info('Non-interactive shell — selecting all packages')
     }
-    return packages.filter((pkg) => pkg.id !== ROOT_ID).map((pkg) => pkg.id)
+    return defaultPackageIds(packages)
   }
 
   if (cached) {

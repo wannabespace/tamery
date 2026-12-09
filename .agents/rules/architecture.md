@@ -15,8 +15,8 @@
 ## Collections and sync
 
 - Online-only: auth, workspace creation, AI; all other data syncs.
-- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back, where a retry would block the FIFO outbox. Every error retries except a tagged one whose `static status` is under 500, which rolls back.
-- Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response is retried forever or rolled back. A `create` whose unique key holds another row returns that row.
+- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back (a retry would block the FIFO outbox). Every error retries except a tagged one with `static status` under 500, which rolls back.
+- Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response retries forever or rolls back. A `create` whose unique key holds another row returns it.
 - **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs, older included.
 - `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (else an unsent edit is overwritten).
 - Only the Web Locks leader window persists the outbox.
@@ -113,7 +113,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ## Connection introspection queries
 
-- `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects; one `<verb><Subject>Query` per file, one statement, a `createQuery` over every dialect (`dialects.md`). Subject folders never import each other; sequencing saves lives in the feature.
+- `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects; one `<verb><Subject>Query` per file, one statement, a `createQuery` over every dialect (`dialects.md`). Subject folders never import each other; the feature sequences saves.
 - Run a query as `runOn(connectionResource)`, `run(queryParams)` only with params in hand. Diagnosis reads a `DriverError`'s code before its text.
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
@@ -121,6 +121,11 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - Build API queries from `rpc` (`core/api/rpc.ts`), never hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
 - Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
 - Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
+
+## Mobile (`apps/mobile`)
+
+- Routes in `src/app`, the kit in `src/ui`, features in `src/modules/<name>`.
+- `index.ts` loads `src/polyfills.ts` first (Hermes gaps, Buffer, crypto): `core-js` only as `core-js/modules/*`. A package's phone seam is `<name>.mobile.ts`.
 
 ## Desktop processes
 
@@ -136,7 +141,7 @@ Security: `security.md` → Desktop, MCP server.
 
 ## Reach for the library before writing machinery
 
-If a dependency owns the concern (retry, queueing, ordering, ids, streaming state), use it; a well-known format or algorithm goes to a small maintained package, proposed to the user. Unsupported: drop the feature, switch provider or ask; never hand-roll a wrapper.
+If a dependency owns the concern (retry, queueing, ordering, ids, streaming state), use it; a well-known format or algorithm goes to a small maintained package, proposed to the user. Unsupported: drop the feature or ask; never hand-roll a wrapper.
 
 | Hand-rolled | Owner |
 | --- | --- |

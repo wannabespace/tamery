@@ -28,6 +28,12 @@ updates:
       # @better-auth/passkey needs ^13, and apps/api's inferred auth type only names the version it declares itself.
       - dependency-name: "@simplewebauthn/*"
         versions: [">=14.0.0"]
+      # The Expo SDK fixes these to one tested set; `npx expo install --fix` moves them together.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
     groups:
       dependencies:
         patterns: ["*"]

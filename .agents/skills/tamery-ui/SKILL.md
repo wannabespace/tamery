@@ -5,13 +5,14 @@ description: Tamery's UI hard rules and design system. Use whenever building, re
 
 # Tamery UI
 
-Every screen reads like a native macOS app. Hard rules are review blockers; read the topic files the task touches:
+Every screen reads like a native macOS app (mobile: iOS). Hard rules are review blockers; read the topic files the task touches:
 
 - [colors.md](colors.md): colors, surfaces, shadows
 - [typography.md](typography.md): type scale, weights, radius
 - [patterns.md](patterns.md): controls, keyboard, popups, forms, surfaces
 - [motion.md](motion.md): any animation
 - [gotchas.md](gotchas.md): library traps
+- [mobile.md](mobile.md): `apps/mobile`
 
 ## Hard rules
 

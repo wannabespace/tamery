@@ -14,6 +14,8 @@ const LOCAL_IMPORT = /^(?:\.|~\/|@tamery\/)/u
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const SERVER_PACKAGE = /^@tamery\/(?:api|db)(?:\/|$)/u
+const PHONE_FORBIDDEN_PACKAGE =
+  /^@tamery\/(?:api|db|monaco|proxy|query-proxy|table|ui)(?:\/|$)/u
 const TYPE_KEYS = new Set([
   'returnType',
   'superTypeArguments',
@@ -281,6 +283,41 @@ const contractManifestProblems = contractPackages
       `@tamery/api-contract depends on ${name}: the API contract never reaches server code`
   )
 
+const mobilePackages = ['@tamery/mobile']
+for (const name of mobilePackages) {
+  for (const dependency of manifests.get(name)?.dependencies ?? []) {
+    if (manifests.has(dependency) && !mobilePackages.includes(dependency)) {
+      mobilePackages.push(dependency)
+    }
+  }
+}
+const mobileManifestProblems = mobilePackages
+  .filter((name) => PHONE_FORBIDDEN_PACKAGE.test(name))
+  .map(
+    (name) =>
+      `@tamery/mobile depends on ${name}: the phone bundle never reaches server or DOM code`
+  )
+
+const mobileReactProblems = (() => {
+  const dir = path.join(root, 'apps/mobile')
+  const { dependencies } = JSON.parse(
+    readFileSync(path.join(dir, 'package.json'), 'utf-8')
+  ) as { dependencies: Record<string, string> }
+  const expected = (
+    JSON.parse(
+      readFileSync(
+        path.join(dir, 'node_modules/expo/bundledNativeModules.json'),
+        'utf-8'
+      )
+    ) as Record<string, string>
+  ).react
+  return dependencies.react === expected
+    ? []
+    : [
+        `apps/mobile pins react ${dependencies.react} but its Expo SDK expects ${expected}: React Native's renderer throws on any other version`,
+      ]
+})()
+
 const problems = [
   ...startupProblems,
   ...layoutProblems,
@@ -288,6 +325,8 @@ const problems = [
   ...contractProblems,
   ...apiClientProblems,
   ...contractManifestProblems,
+  ...mobileManifestProblems,
+  ...mobileReactProblems,
 ]
 
 if (problems.length > 0) {
