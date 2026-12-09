@@ -35,7 +35,9 @@ export const chats = d.snakeCase.table(
     compactAt: d.integer(),
     compactPercent: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
+    lastMessageAt: d.timestamp({ withTimezone: true }),
     pinnedAt: d.timestamp({ withTimezone: true }),
+    status: d.text().$type<'waiting'>(),
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()

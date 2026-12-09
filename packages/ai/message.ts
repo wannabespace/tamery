@@ -4,12 +4,13 @@ import type {
   AiProviderStatus,
 } from '@tamery/shared/ai/provider'
 import type { DynamicToolUIPart, UIMessage } from 'ai'
-import { isTextUIPart } from 'ai'
+import { getToolName, isStaticToolUIPart, isTextUIPart, isToolUIPart } from 'ai'
 import { Array as Arr } from 'effect'
 
 import type { ChatModelId } from './models/list'
 import type { ChatEffort } from './models/settings'
 import type { ChatDataParts, ChatTools } from './tools'
+import { SKIPPED } from './tools'
 
 export interface AppMessageMetadata {
   capped?: boolean
@@ -107,6 +108,21 @@ export const waitsForUser = (toolName: string) =>
   toolName === 'ask_user' ||
   toolName === 'execute' ||
   toolName.startsWith(MCP_TOOL_PREFIX)
+
+export const awaitsUser = (part: AppMessagePart) =>
+  isToolUIPart(part) &&
+  !part.providerExecuted &&
+  part.state === 'input-available' &&
+  waitsForUser(getToolName(part))
+
+export const lastMessageAwaitsUser = (parts: readonly AppMessagePart[]) =>
+  parts.some(
+    (part) =>
+      awaitsUser(part) ||
+      (isStaticToolUIPart(part) &&
+        part.state === 'output-error' &&
+        part.errorText === SKIPPED)
+  )
 
 /** WARN(sync): Sync with the Continue message in apps/app/src/modules/chat/session/use-chat-session.ts. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>

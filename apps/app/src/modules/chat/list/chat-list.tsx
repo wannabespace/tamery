@@ -6,32 +6,26 @@ import {
   SidebarContent,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuSkeleton,
 } from '@tamery/ui/components/sidebar'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useParams } from '@tanstack/react-router'
-import { isStaticToolUIPart } from 'ai'
 import { differenceInCalendarDays } from 'date-fns'
 import { Fragment, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { getCollections, useCollections } from '~/core/collections'
+import { useCollections } from '~/core/collections'
 import { useConnectionContext } from '~/core/connection/route'
 import { useNavigatorSearch } from '~/modules/navigator/keyboard'
 import { NavigatorSearchField } from '~/modules/navigator/navigator-search-field'
 import { getNavigatorStore } from '~/modules/navigator/stores'
 
 import { chatDraftsValue, newChatIdsValue, unreadChatsValue } from '../stores'
+import type { Chat } from '../sync'
 import { chatTab } from '../tab'
-import { awaitsUser } from '../tools/chat-tool-types'
-import { isSkipped } from '../tools/tool-status'
 import type { ChatRow, ChatStatus } from './chat-list-row'
 import { ChatListRow } from './chat-list-row'
 import { DeleteChatDialog } from './delete-chat-dialog'
 import { RenameChatDialog } from './rename-chat-dialog'
-
-const SKELETON_ROWS = 6
 
 const GROUPS = [
   'Pinned',
@@ -43,22 +37,6 @@ const GROUPS = [
 ] as const
 
 type ChatGroup = (typeof GROUPS)[number]
-
-const waitingChatIds = (
-  rows: { chatId: string; messageId: string; part: AppMessagePart }[]
-) => {
-  const lastMessageId = new Map(rows.map((row) => [row.chatId, row.messageId]))
-  return new Set(
-    rows
-      .filter(
-        (row) =>
-          (awaitsUser(row.part) ||
-            (isStaticToolUIPart(row.part) && isSkipped(row.part))) &&
-          lastMessageId.get(row.chatId) === row.messageId
-      )
-      .map((row) => row.chatId)
-  )
-}
 
 const getGroup = (row: ChatRow): ChatGroup => {
   if (row.isPinned) {
@@ -77,17 +55,14 @@ const getGroup = (row: ChatRow): ChatGroup => {
   return daysAgo <= 30 ? 'Previous 30 days' : 'Older'
 }
 
-const chatsMentioning = (search: string) => {
+const chatsMentioning = (
+  search: string,
+  rows: readonly { chatId: string; part: AppMessagePart }[]
+) => {
   const needle = search.trim().toLowerCase()
-  if (!needle) {
-    return new Map<string, string>()
-  }
-  const { chatsMessagesCollection, chatsMessagesPartsCollection } =
-    getCollections()
   return new Map(
-    chatsMessagesPartsCollection.toArray.flatMap(({ messageId, part }) => {
-      const chatId = chatsMessagesCollection.get(messageId)?.chatId
-      return part.type === 'text' && chatId && matchesSearch(search, part.text)
+    rows.flatMap(({ chatId, part }) =>
+      part.type === 'text' && matchesSearch(search, part.text)
         ? [
             [
               chatId,
@@ -97,7 +72,7 @@ const chatsMentioning = (search: string) => {
             ] as const,
           ]
         : []
-    })
+    )
   )
 }
 
@@ -116,49 +91,35 @@ export const ChatList = () => {
           eq(chat.connectionResourceId, connectionResource.id)
         ),
   })
-  const { data: transcriptParts } = useLiveQuery({
-    query: (q) =>
-      q
-        .from({ messages: chatsMessagesCollection })
-        .innerJoin(
-          { parts: chatsMessagesPartsCollection },
-          ({ messages, parts }) => eq(parts.messageId, messages.id)
-        )
-        .innerJoin({ chat: chatsCollection }, ({ chat, messages }) =>
-          eq(messages.chatId, chat.id)
-        )
-        .where(({ chat }) =>
-          eq(chat.connectionResourceId, connectionResource.id)
-        )
-        .orderBy(({ messages }) => messages.createdAt, 'asc')
-        .select(({ messages, parts }) => ({
-          chatId: messages.chatId,
-          createdAt: messages.createdAt,
-          messageId: messages.id,
-          part: parts.part,
-        })),
-  })
-  const waiting = waitingChatIds(transcriptParts)
-  const lastActive = new Map(
-    transcriptParts.map(({ chatId, createdAt }) => [chatId, createdAt])
-  )
   const unread = useSubscription(unreadChatsValue)
-  const getStatus = (chatId: string): ChatStatus | undefined => {
-    if (waiting.has(chatId)) {
-      return 'waiting'
-    }
-    return unread.includes(chatId) ? 'unread' : undefined
-  }
+  const getStatus = ({ id, status }: Chat): ChatStatus | undefined =>
+    status ?? (unread.includes(id) ? 'unread' : undefined)
   const { tabId } = useParams({ strict: false })
   const activeId = useSubscription(newChatIdsValue, {
     selector: () =>
       tabId ? chatTab.match(tabId, connectionResource.id)?.chatId : undefined,
   })
   const [search, setSearch] = useState('')
+  const { data: transcriptText = [] } = useLiveQuery(
+    (q) =>
+      search.trim()
+        ? q
+            .from({ parts: chatsMessagesPartsCollection })
+            .innerJoin(
+              { messages: chatsMessagesCollection },
+              ({ messages, parts }) => eq(parts.messageId, messages.id)
+            )
+            .select(({ messages, parts }) => ({
+              chatId: messages.chatId,
+              part: parts.part,
+            }))
+        : undefined,
+    [search]
+  )
   const [deleting, setDeleting] = useState<ChatRow | null>(null)
   const [renaming, setRenaming] = useState<ChatRow | null>(null)
   const drafts = useSubscription(chatDraftsValue)
-  const mentioning = chatsMentioning(search)
+  const mentioning = chatsMentioning(search, transcriptText)
 
   const rows: ChatRow[] = [
     ...Object.entries(drafts)
@@ -177,11 +138,11 @@ export const ChatList = () => {
     ...chats
       .filter((chat) => !chat.parentChatId)
       .map((chat) => ({
-        date: lastActive.get(chat.id) ?? chat.createdAt,
+        date: chat.lastMessageAt ?? chat.createdAt,
         id: chat.id,
         isDraft: false,
         isPinned: !!chat.pinnedAt,
-        status: getStatus(chat.id),
+        status: getStatus(chat),
         title: chat.title || 'New chat',
       })),
   ]
@@ -216,15 +177,6 @@ export const ChatList = () => {
         id={listId}
         className="scroll-fade min-h-0 flex-1 pb-2 pl-2"
       >
-        {isLoading && (
-          <SidebarMenu>
-            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <SidebarMenuItem key={index}>
-                <SidebarMenuSkeleton seed={index} />
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        )}
         {!isLoading &&
           shown.length === 0 &&
           (search ? (
