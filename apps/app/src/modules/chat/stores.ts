@@ -1,6 +1,7 @@
 import type { ChatEffort } from '@tamery/ai/models/settings'
 import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/settings'
 import type { ChatTools } from '@tamery/ai/tools'
+import { CHAT_MODEL_SORTS } from '@tamery/chat/model-sort'
 import { omit } from '@tamery/shared/utils'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'
@@ -49,15 +50,6 @@ const chatModelOptions = z.object({
 })
 
 export type ChatModelOptions = z.infer<typeof chatModelOptions>
-
-export const CHAT_MODEL_SORTS = [
-  'company',
-  'price',
-  'strongest',
-  'newest',
-] as const
-
-export type ChatModelSort = (typeof CHAT_MODEL_SORTS)[number]
 
 export const chatModelSortValue = createWebStorageValue({
   defaultValue: CHAT_MODEL_SORTS[0],

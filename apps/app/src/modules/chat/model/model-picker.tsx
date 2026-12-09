@@ -6,6 +6,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
+import { CHAT_MODEL_SORTS, modelGroups, SORTS } from '@tamery/chat/model-sort'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
   Command,
@@ -46,7 +47,6 @@ import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions } from '../stores'
 import {
-  CHAT_MODEL_SORTS,
   chatModelOptionsValue,
   chatModelSortValue,
   chatModelValue,
@@ -58,7 +58,6 @@ import {
 import { useChatModels } from './chat-models'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
-import { modelGroups, SORTS } from './model-sort'
 
 const RECENT_LIMIT = 4
 

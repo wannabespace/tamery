@@ -1,6 +1,13 @@
 import type { ChatModelTier } from '@tamery/ai/models/settings'
 
-import type { ChatModelSort } from '../stores'
+export const CHAT_MODEL_SORTS = [
+  'company',
+  'price',
+  'strongest',
+  'newest',
+] as const
+
+export type ChatModelSort = (typeof CHAT_MODEL_SORTS)[number]
 
 export const SORTS = {
   company: { description: 'Low cost first, then by company', label: 'Company' },

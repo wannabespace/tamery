@@ -1,16 +1,15 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
 
-mock.module('~/core/auth/auth', () => ({ useIsSignedIn: () => true }))
-mock.module('~/core/api/rpc', () => ({
-  rpc: { ListAiProviders: { queryOptions: () => ({}) } },
-}))
-
-const { getChatBlock, getChatWriters, getProviderChoices, isChatBlockError } =
-  await import('./ai-providers')
+import {
+  getChatBlock,
+  getChatWriters,
+  getProviderChoices,
+  isChatBlockError,
+} from './access'
 
 type Row = Parameters<typeof getChatWriters>[0][number]
 
