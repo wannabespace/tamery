@@ -461,6 +461,9 @@ catalogs:
     cross-env:
       specifier: ^10.1.0
       version: 10.1.0
+    cross-spawn:
+      specifier: ^8.0.0
+      version: 8.0.0
     d3-dsv:
       specifier: ^3.0.2
       version: 3.0.2
@@ -701,8 +704,7 @@ catalogs:
 
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
-  cross-spawn: ^8.0.0
-  '@posthog/plugin-utils>cross-spawn': ^7.1.1
+  cross-spawn@<7.1.1: ^7.1.1
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   esbuild: ^0.28.2
@@ -1299,7 +1301,7 @@ importers:
         specifier: 'catalog:'
         version: 2.1.4(supports-color@7.2.0)
       cross-spawn:
-        specifier: ^8.0.0
+        specifier: 'catalog:'
         version: 8.0.0
       effect:
         specifier: 'catalog:'
@@ -12002,7 +12004,7 @@ snapshots:
     dependencies:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
@@ -13774,7 +13776,7 @@ snapshots:
       ajv-formats: 3.0.1
       content-type: 1.0.5
       cors: 2.8.6
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.0
       express: 5.2.1(supports-color@7.2.0)
@@ -17362,7 +17364,7 @@ snapshots:
   cross-env@10.1.0:
     dependencies:
       '@epic-web/invariant': 1.0.0
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
 
   cross-spawn@7.1.2:
     dependencies:
@@ -17967,7 +17969,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -17980,7 +17982,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -18171,7 +18173,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
@@ -19830,7 +19832,7 @@ snapshots:
   npm-run-all2@9.1.0:
     dependencies:
       argsclopts: 1.1.1
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       picomatch: 4.0.7
       pidtree: 1.0.0
       read-package-json-fast: 6.0.0
