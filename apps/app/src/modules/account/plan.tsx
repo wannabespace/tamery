@@ -93,10 +93,10 @@ export const Plan = () => {
     trackMutation('subscription_checkout_started', (plan) => ({ plan }), {
       mutationFn: (plan: SubscriptionPlan) =>
         rpc.UpgradeSubscription.call({
-          cancelUrl: stripeReturnUrl('account'),
+          cancelUrl: stripeReturnUrl(),
           isYearly,
           plan,
-          successUrl: stripeReturnUrl('account'),
+          successUrl: stripeReturnUrl(),
         }),
       mutationKey: rpc.UpgradeSubscription.key(),
       onSuccess: openStripe,
@@ -107,7 +107,7 @@ export const Plan = () => {
       mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
         rpc.OpenBillingPortal.call({
           changePlan: intent !== 'manage',
-          returnUrl: stripeReturnUrl('account'),
+          returnUrl: stripeReturnUrl(),
         }),
       mutationKey: rpc.OpenBillingPortal.key(),
       onSuccess: openStripe,

@@ -4,7 +4,7 @@ import {
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import { Predicate } from 'effect'
+import { Predicate, Schema } from 'effect'
 import { toast } from 'sonner'
 
 import { fullSignOut } from '~/core/auth/auth'
@@ -46,6 +46,11 @@ export const handleError = async (error: unknown, silent = false) => {
         error.message.toLowerCase().includes('cannot parse response body') ||
         error.message.includes(PROXY_ERROR_MESSAGE)
       : false)
+
+  if (Schema.isSchemaError(error)) {
+    handleUpdateRequired()
+    return
+  }
 
   if (shouldIgnoreError || (!navigator.onLine && isServerError(error))) {
     return

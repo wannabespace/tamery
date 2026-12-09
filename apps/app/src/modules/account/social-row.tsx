@@ -13,7 +13,10 @@ import { handleError } from '~/utils/error'
 
 import { BrowserMark, inBrowser } from './browser'
 import { ConfirmAction } from './confirm-action'
-import { SESSION_NOT_FRESH_CODE } from './session-not-fresh'
+import {
+  SESSION_NOT_FRESH_CODE,
+  useSessionNotFreshToast,
+} from './session-not-fresh'
 
 export const SOCIAL_PROVIDERS = [
   { icon: GoogleIcon, id: 'google', label: SOCIAL_PROVIDER_LABELS.google },
@@ -32,6 +35,7 @@ export const SocialRow = ({
   autoConnect: boolean
   onChange: () => void
 }) => {
+  const sessionNotFreshToast = useSessionNotFreshToast()
   const { mutate: connect, isPending: isConnecting } = useMutation({
     meta: { event: 'sign_in_method_connected' },
     mutationFn: () => {
@@ -62,7 +66,7 @@ export const SocialRow = ({
       }),
     onError: (error: { code?: string }) => {
       if (error.code === SESSION_NOT_FRESH_CODE) {
-        toast.error(`Sign in again to disconnect ${label}.`)
+        sessionNotFreshToast(`disconnect ${label}`)
       } else {
         void handleError(error)
       }

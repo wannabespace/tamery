@@ -1,3 +1,4 @@
+import { noop } from '@tamery/shared/utils'
 import {
   createFileRoute,
   getRouteApi,
@@ -12,7 +13,7 @@ const { useLoaderData } = getRouteApi('/_protected/settings/$section')
 
 // WARN(contract): Bookmarks and links outside the app still open the pages that moved into another one.
 const MOVED = new Map([
-  ['plan', 'account'],
+  ['plan', 'billing'],
   ['providers', 'ai'],
 ])
 
@@ -36,6 +37,7 @@ export const Route = createFileRoute('/_protected/settings/$section')({
     if (!section) {
       throw notFound()
     }
+    section.load?.().catch(noop)
     return section
   },
   component: SettingsSectionPage,

@@ -24,7 +24,7 @@ export const OutputValues = wireData<unknown[]>((value): value is unknown[] =>
 
 /** WARN(contract): A server sends a client without a 1.x version here to legacy oRPC on the same path, so every Effect RPC client sends its app version. */
 export const VERSION_HEADER = 'x-app-version'
-/** WARN(contract): Raise with any wire change an older 1.x client cannot read: servers answer an older version with `UPDATE_REQUIRED_STATUS`. */
+/** WARN(contract): Raise with a payload change older 1.x clients cannot send (an unreadable answer already asks for an update); they get `UPDATE_REQUIRED_STATUS`. */
 export const RPC_MIN_VERSION = '1.0.0'
 export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =

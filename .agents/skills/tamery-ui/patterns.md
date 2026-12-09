@@ -74,7 +74,7 @@
 
 - **32px chrome strips** take `icon-xs` buttons; full-height items `h-full`.
 - **Tab strip**: ✕ overlays the label on hover; contextual controls stay mounted and `disabled`; active is surface and colour, never weight (it re-measures the tab); one Tab stop.
-- **The sidebar holds no action icons** (except a row's hover actions): an action lives on the surface it changes, the title bar only what applies everywhere.
+- **The sidebar holds no action icons** but a row's hover actions and the Navigator title's create, refresh and search: an action lives on the surface it changes, the title bar only what applies everywhere.
 - Status marks mark only the non-default state, with a kit `Tooltip`, never a native `title`. A connection's label rides beside its name wherever connections are listed flat (two often share a name).
 
 ## Lists and tables

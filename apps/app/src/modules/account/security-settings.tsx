@@ -6,13 +6,15 @@ import { authClient } from '~/core/auth/auth'
 import { SignInMethods } from './sign-in-methods'
 import { TwoFactor } from './two-factor'
 
+export const passkeysQuery = {
+  queryFn: () =>
+    authClient.passkey.listUserPasskeys({ fetchOptions: { throw: true } }),
+  queryKey: [API_QUERY_KEY, 'auth', 'passkeys'],
+}
+
 export const SecuritySettings = () => {
   const { data: session } = authClient.useSession()
-  const { data: passkeys, refetch: refetchPasskeys } = useQuery({
-    queryFn: () =>
-      authClient.passkey.listUserPasskeys({ fetchOptions: { throw: true } }),
-    queryKey: [API_QUERY_KEY, 'auth', 'passkeys'],
-  })
+  const { data: passkeys, refetch: refetchPasskeys } = useQuery(passkeysQuery)
 
   if (!(session && passkeys)) {
     return null

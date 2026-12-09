@@ -1,7 +1,9 @@
 import {
   Activity01Icon,
   AiMagicIcon,
+  ChartLineData01Icon,
   ComputerTerminal01Icon,
+  CreditCardIcon,
   KeyboardIcon,
   McpServerIcon,
   PaintBoardIcon,
@@ -12,8 +14,21 @@ import {
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
+import { aiMemoryQueryOptions } from '~/core/user/ai-memory'
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import { mcpServersQueryOptions } from '~/core/user/mcp-servers'
+import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 import { AccountSettings } from '~/modules/account/account-settings'
-import { SecuritySettings } from '~/modules/account/security-settings'
+import { AiUsage } from '~/modules/account/ai-usage'
+import { BillingSettings } from '~/modules/account/billing-settings'
+import {
+  passkeysQuery,
+  SecuritySettings,
+} from '~/modules/account/security-settings'
+import { accountsQuery } from '~/modules/account/sign-in-methods'
+import { twoFactorMethodsQuery } from '~/modules/account/two-factor-methods'
 import { AgentActivitySettings } from '~/modules/agent-activity/agent-activity-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
@@ -33,6 +48,20 @@ export const settingsSections = [
     icon: UserCircleIcon,
     label: 'Account',
     keywords: [
+      'Sessions',
+      'Sign out other devices',
+      'Devices',
+      'Delete account',
+    ],
+    slug: 'account',
+    load: () => queryClient.query(rpc.ListSessions.queryOptions()),
+  },
+  {
+    component: BillingSettings,
+    group: 'Account',
+    icon: CreditCardIcon,
+    label: 'Billing',
+    keywords: [
       'Plan',
       'Pro',
       'Team',
@@ -44,15 +73,46 @@ export const settingsSections = [
       'Billing',
       'Billing period',
       'Payment method',
-      'Invoices',
       'Free trial',
       'Cancel',
-      'Sessions',
-      'Sign out other devices',
-      'Devices',
-      'Delete account',
+      'Credits',
+      'AI credits',
+      'Included with Pro',
+      'Balance',
+      'Add credits',
+      'Top up automatically',
+      'Auto top-up',
+      'Top-ups',
+      'Invoices',
     ],
-    slug: 'account',
+    slug: 'billing',
+    load: () =>
+      Promise.all([
+        queryClient.query(subscriptionsQueryOptions),
+        queryClient.query(rpc.GetCredits.queryOptions()),
+        queryClient.query(rpc.ListInvoices.queryOptions()),
+      ]),
+  },
+  {
+    component: AiUsage,
+    group: 'Account',
+    icon: ChartLineData01Icon,
+    label: 'Usage',
+    keywords: [
+      'AI usage',
+      'By month',
+      'Requests',
+      'Tokens',
+      'Cost',
+      'Your key',
+    ],
+    slug: 'usage',
+    load: () =>
+      queryClient.query(
+        rpc.GetAiUsage.queryOptions({
+          input: { from: undefined, to: undefined },
+        })
+      ),
   },
   {
     component: SecuritySettings,
@@ -71,6 +131,12 @@ export const settingsSections = [
       'Backup codes',
     ],
     slug: 'security',
+    load: () =>
+      Promise.all([
+        queryClient.query(passkeysQuery),
+        queryClient.query(accountsQuery),
+        queryClient.query(twoFactorMethodsQuery),
+      ]),
   },
   {
     component: AiSettings,
@@ -99,15 +165,16 @@ export const settingsSections = [
       'Fallback',
       'Order',
       'Compact at',
-      'AI credits',
-      'Add credits',
-      'Auto top-up',
-      'Usage',
-      'Tokens',
       'Memory',
       'What Tamery AI remembers',
     ],
     slug: 'ai',
+    load: () =>
+      Promise.all([
+        queryClient.query(aiProvidersQueryOptions),
+        queryClient.query(mcpServersQueryOptions),
+        queryClient.query(aiMemoryQueryOptions),
+      ]),
   },
   {
     component: SafeStorageSettings,
@@ -122,6 +189,7 @@ export const settingsSections = [
       'Replace value',
     ],
     slug: 'safe-storage',
+    load: () => queryClient.query(rpc.ListSafeEntries.queryOptions()),
   },
   {
     component: GeneralSettings,

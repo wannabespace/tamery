@@ -1,124 +1,255 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { GetCredits } from '@tamery/api-contract/billing/get-credits'
-import { CREDIT_TOP_UP } from '@tamery/shared/billing/credits'
+import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/billing/credits'
+import { Alert, AlertDescription } from '@tamery/ui/components/alert'
+import { Button } from '@tamery/ui/components/button'
+import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
+import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import {
-  Alert,
-  AlertDescription,
-  AlertFooter,
-} from '@tamery/ui/components/alert'
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@tamery/ui/components/dialog'
 import {
-  SettingsGroup,
-  SettingsRow,
-} from '@tamery/ui/components/custom/settings-group'
-import { Switch } from '@tamery/ui/components/switch'
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@tamery/ui/components/number-field'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { Predicate } from 'effect'
 import type { Rpc } from 'effect/rpc'
+import { useState } from 'react'
+import { z } from 'zod'
 
 import { queryClient } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
+import { whenValid } from '~/utils/form'
 
-import { AddCreditsDialog } from './add-credits-dialog'
-import { DollarsField } from './dollars-field'
+import { formatDollars } from './format-dollars'
 
 type Settings = Rpc.Success<typeof GetCredits>['autoTopUp']
 
-const { queryKey: creditsKey } = rpc.GetCredits.queryOptions()
-const saveKey = ['auto-top-up']
+interface Draft {
+  amount: number | null
+  threshold: number | null
+}
 
-const toDraft = (settings: Settings) => ({
-  amount: settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
-  enabled: settings.enabled,
-  threshold: settings.threshold ?? CREDIT_TOP_UP.autoTopUpThreshold,
-})
+const dollars: Intl.NumberFormatOptions = {
+  currency: 'USD',
+  maximumFractionDigits: 0,
+  style: 'currency',
+}
 
-export const AutoTopUp = ({
-  onCheckout,
+const schema = z.custom<Draft>().and(
+  z
+    .object({
+      amount: z
+        .number({ error: 'Enter an amount.' })
+        .int({ error: 'Whole dollars only.' })
+        .min(CREDIT_TOP_UP.min, {
+          error: `At least ${formatDollars(CREDIT_TOP_UP.min)}.`,
+        })
+        .max(CREDIT_TOP_UP.max, {
+          error: `At most ${formatDollars(CREDIT_TOP_UP.max)}.`,
+        }),
+      threshold: z
+        .number({ error: 'Enter an amount.' })
+        .int({ error: 'Whole dollars only.' })
+        .min(0, { error: 'At least $0.' }),
+    })
+    .refine(({ amount, threshold }) => threshold < amount, {
+      error: 'Add more than the amount it tops up below.',
+      path: ['amount'],
+      ...whenValid,
+    })
+)
+
+const DollarsInput = ({
+  autoFocus,
+  id,
+  min,
+  onChange,
+  value,
+}: {
+  autoFocus?: boolean
+  id: string
+  min: number
+  onChange: (value: number | null) => void
+  value: number | null
+}) => (
+  <NumberField
+    id={id}
+    value={value}
+    min={min}
+    max={CREDIT_TOP_UP.max}
+    step={5}
+    format={dollars}
+    onValueChange={onChange}
+  >
+    <NumberFieldGroup>
+      <NumberFieldDecrement />
+      <NumberFieldInput autoFocus={autoFocus} />
+      <NumberFieldIncrement />
+    </NumberFieldGroup>
+  </NumberField>
+)
+
+const AutoTopUpForm = ({
+  onDone,
   settings,
 }: {
-  onCheckout: () => void
+  onDone: () => void
   settings: Settings
 }) => {
-  const saved = toDraft(settings)
-  const { error, mutate } = useMutation({
+  const { error, isPending, mutate, variables } = useMutation({
+    ...rpc.SetAutoTopUp.mutationOptions(),
     meta: { event: 'ai_credits_auto_top_up_changed' },
-    mutationFn: (change: Partial<typeof saved>) =>
-      rpc.SetAutoTopUp.call(change),
-    mutationKey: saveKey,
-    // WARN(race): A refetch while a later save waits in the queue would bring back the old value the next save then builds on.
-    onSettled: () =>
-      queryClient.isMutating({ mutationKey: saveKey }) <= 1 &&
-      queryClient.invalidateQueries({ queryKey: creditsKey }),
-    scope: { id: 'auto-top-up' },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries(rpc.GetCredits.queryOptions())
+      onDone()
+    },
   })
-  // WARN(race): Two commits land in one tick (a field's blur, then the switch), so each reads the draft the previous one wrote, never this render's.
-  const save = (change: Partial<typeof saved>) => {
-    const latest = queryClient.getQueryData(creditsKey)
-    const draft = { ...(latest ? toDraft(latest.autoTopUp) : saved), ...change }
-    void queryClient.cancelQueries({ queryKey: creditsKey })
-    queryClient.setQueryData(
-      creditsKey,
-      (data) => data && { ...data, autoTopUp: { ...data.autoTopUp, ...draft } }
-    )
-    mutate(change)
+  const opening: Draft = {
+    amount: settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
+    threshold: settings.threshold ?? CREDIT_TOP_UP.autoTopUpThreshold,
   }
+  const form = useAppForm({
+    defaultValues: opening,
+    onSubmit: ({ value }) =>
+      value.amount !== null &&
+      value.threshold !== null &&
+      mutate({
+        amount: value.amount,
+        enabled: true,
+        threshold: value.threshold,
+      }),
+    validators: { onChange: schema, onMount: schema },
+  })
+  const turningOff = isPending && variables.enabled === false
 
   return (
-    <SettingsGroup title="Auto top-up">
-      {settings.failedAt && !settings.enabled && (
-        <Alert variant="error">
-          <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
-          <AlertDescription>
-            Auto top-up turned off because the last payment didn&apos;t go
-            through. Check your card under Billing → Manage, then turn it back
-            on.
-          </AlertDescription>
-        </Alert>
-      )}
-      <SettingsRow
-        htmlFor="auto-top-up"
-        title="Top up automatically"
-        description="Charges the card you paid with, so the chat never stops mid-answer. Turning it on, or raising the threshold above your balance, charges at once."
-      >
-        <Switch
-          id="auto-top-up"
-          size="sm"
-          checked={saved.enabled}
-          onCheckedChange={(enabled) => save({ enabled })}
-        />
-      </SettingsRow>
-      {error && (
-        <Alert variant="error">
-          <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
-          <AlertDescription>{error.message}</AlertDescription>
-          {Predicate.isTagged(error, 'AutoTopUpNeedsCard') && (
-            <AlertFooter>
-              <AddCreditsDialog onCheckout={onCheckout} />
-            </AlertFooter>
+    <Form form={form}>
+      <DialogHeader>
+        <DialogTitle>Top up automatically</DialogTitle>
+        <DialogDescription>
+          Charges the card of your last top-up when credits run low, at once if
+          they already are.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          <form.AppField name="threshold">
+            {(field) => (
+              <field.Field>
+                <field.Label>When credits fall below</field.Label>
+                <DollarsInput
+                  id={field.name}
+                  autoFocus
+                  min={0}
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          <form.AppField name="amount">
+            {(field) => (
+              <field.Field>
+                <field.Label>Add credits</field.Label>
+                <DollarsInput
+                  id={field.name}
+                  min={CREDIT_TOP_UP.min}
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+        </div>
+        <form.Subscribe selector={({ values }) => values.amount}>
+          {(amount) =>
+            amount !== null &&
+            amount >= CREDIT_TOP_UP.min && (
+              <p className="text-muted-foreground text-sm">
+                Each top-up charges{' '}
+                {formatDollars(topUpChargeCents(amount) / 100)} (
+                {formatDollars(amount)} + {CREDIT_TOP_UP.fee * 100}% fee).
+              </p>
+            )
+          }
+        </form.Subscribe>
+        {error && (
+          <Alert variant="error">
+            <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+            <AlertDescription>{error.message}</AlertDescription>
+          </Alert>
+        )}
+      </div>
+      <DialogFooter>
+        {settings.enabled && (
+          <Button
+            type="button"
+            variant="outline"
+            className="sm:mr-auto"
+            disabled={isPending}
+            onClick={() => mutate({ enabled: false })}
+          >
+            <LoadingContent loading={turningOff}>Turn off</LoadingContent>
+          </Button>
+        )}
+        <DialogClose render={<Button type="button" variant="outline" />}>
+          Cancel
+        </DialogClose>
+        <form.Subscribe
+          selector={({ values }) =>
+            !settings.enabled ||
+            values.amount !== opening.amount ||
+            values.threshold !== opening.threshold
+          }
+        >
+          {(changed) => (
+            <Button type="submit" disabled={isPending || !changed}>
+              <LoadingContent loading={isPending && !turningOff}>
+                {settings.enabled ? 'Save' : 'Turn on'}
+              </LoadingContent>
+            </Button>
           )}
-        </Alert>
-      )}
-      <SettingsRow
-        htmlFor="auto-top-up-threshold"
-        title="When credits fall below"
-      >
-        <DollarsField
-          id="auto-top-up-threshold"
-          min={0}
-          max={saved.amount - 1}
-          value={saved.threshold}
-          onCommit={(threshold) => save({ threshold })}
-        />
-      </SettingsRow>
-      <SettingsRow htmlFor="auto-top-up-amount" title="Add">
-        <DollarsField
-          id="auto-top-up-amount"
-          min={Math.max(CREDIT_TOP_UP.min, saved.threshold + 1)}
-          value={saved.amount}
-          onCommit={(amount) => save({ amount })}
-        />
-      </SettingsRow>
-    </SettingsGroup>
+        </form.Subscribe>
+      </DialogFooter>
+    </Form>
+  )
+}
+
+const describe = (settings: Settings) => {
+  if (settings.enabled) {
+    return `On: below ${formatDollars(settings.threshold ?? CREDIT_TOP_UP.autoTopUpThreshold)}, adds ${formatDollars(settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount)}.`
+  }
+  return settings.failedAt
+    ? "Turned off: the last payment didn't go through. Check your card under Billing → Manage."
+    : 'Off. Charges your last card when credits run low.'
+}
+
+export const AutoTopUp = ({ settings }: { settings: Settings }) => {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <SettingsRow title="Top up automatically" description={describe(settings)}>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger render={<Button size="sm" variant="outline" />}>
+          {settings.enabled ? 'Manage' : 'Set up'}
+        </DialogTrigger>
+        <DialogContent>
+          <AutoTopUpForm settings={settings} onDone={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </SettingsRow>
   )
 }

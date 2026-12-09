@@ -21,7 +21,7 @@ export interface AcpAgent {
   name: string
 }
 
-/** WARN(security): Code execution here: commands stay on this device (Settings → AI gets only id, name and family), added via `addAgent`'s confirmation or `addPreset`. */
+/** WARN(security): Code execution here: commands stay on this device (Settings → AI gets only id, name and family), added via `confirmNewAgent`'s confirmation or `presetAgent`. */
 const store = createPrivateStore<{ agents: AcpAgent[] }>({
   defaults: { agents: [] },
   name: 'acp-agents',
@@ -44,11 +44,8 @@ const decodeAgent = Schema.decodeUnknownEffect(
   })
 )
 
-const saveAgent = (agent: Omit<AcpAgent, 'id'>) => {
-  store.set('agents', [
-    ...listAgents(),
-    { ...agent, id: SecureRandom.uuidV7Unsafe() },
-  ])
+export const saveAgent = (agent: AcpAgent) => {
+  store.set('agents', [...listAgents(), agent])
   return listAgents()
 }
 
@@ -73,7 +70,7 @@ const confirmAgent = (
       : dialog.showMessageBox(options)
   }).pipe(Effect.map(({ response }) => response === 1))
 
-export const addAgent = Effect.fn(function* addAgent(
+export const confirmNewAgent = Effect.fn(function* confirmNewAgent(
   input: Omit<AcpAgent, 'id'>,
   event?: IpcMainInvokeEvent
 ) {
@@ -88,17 +85,22 @@ export const addAgent = Effect.fn(function* addAgent(
   if (!(yield* confirmAgent(agent, event))) {
     return null
   }
-  return saveAgent(agent)
+  return { ...agent, id: SecureRandom.uuidV7Unsafe() }
 })
 
 // WARN(security): A preset's command is looked up here by id, never taken from the renderer, which is why it needs no confirmation.
-export const addPreset = Effect.fn(function* addPreset(id: string) {
+export const presetAgent = Effect.fn(function* presetAgent(id: string) {
   const preset = AGENT_PRESETS.find((item) => item.id === id)
   if (!preset) {
     return yield* new AcpFailed({ message: 'Unknown agent.' })
   }
   const [command = '', ...args] = preset.command.split(' ')
-  return saveAgent({ args, command, name: preset.name })
+  return {
+    args,
+    command,
+    id: SecureRandom.uuidV7Unsafe(),
+    name: preset.name,
+  } satisfies AcpAgent
 })
 
 export const removeAgent = (agentId: string) =>

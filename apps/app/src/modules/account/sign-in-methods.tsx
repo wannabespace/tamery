@@ -18,6 +18,11 @@ import { SOCIAL_PROVIDERS, SocialRow } from './social-row'
 
 const { useNavigate, useSearch } = getRouteApi('/_protected/settings/$section')
 
+export const accountsQuery = {
+  queryFn: () => authClient.listAccounts({ fetchOptions: { throw: true } }),
+  queryKey: [API_QUERY_KEY, 'auth', 'accounts'],
+}
+
 export const SignInMethods = ({
   email,
   onPasskeysChange,
@@ -29,10 +34,7 @@ export const SignInMethods = ({
 }) => {
   const { connect, error } = useSearch()
   const navigate = useNavigate()
-  const { data: accounts, refetch } = useQuery({
-    queryFn: () => authClient.listAccounts({ fetchOptions: { throw: true } }),
-    queryKey: [API_QUERY_KEY, 'auth', 'accounts'],
-  })
+  const { data: accounts, refetch } = useQuery(accountsQuery)
 
   useEffect(() => {
     if (connect && accounts) {

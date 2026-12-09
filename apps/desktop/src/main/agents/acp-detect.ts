@@ -28,9 +28,18 @@ export const hasProgram = Effect.fn(function* hasProgram(
   return Option.isSome(yield* Effect.findFirst(files, isExecutable))
 })
 
-export const unavailablePresets = (hasNpx: boolean): Record<string, string> =>
-  hasNpx
-    ? {}
-    : Object.fromEntries(
-        AGENT_PRESETS.map(({ id }) => [id, 'Needs Node.js (npx not found)'])
-      )
+export const unavailablePresets = Effect.fn(function* unavailablePresets(
+  env: NodeJS.ProcessEnv
+) {
+  if (!(yield* hasProgram('npx', env))) {
+    return Object.fromEntries(
+      AGENT_PRESETS.map(({ id }) => [id, 'Needs Node.js (npx not found)'])
+    )
+  }
+  const missing = yield* Effect.filter(
+    AGENT_PRESETS,
+    ({ program }) => Effect.map(hasProgram(program, env), (found) => !found),
+    { concurrency: 'unbounded' }
+  )
+  return Object.fromEntries(missing.map(({ id }) => [id, 'Not found']))
+})

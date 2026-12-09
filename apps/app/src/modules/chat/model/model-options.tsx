@@ -43,8 +43,8 @@ const LIMIT_LABELS: Record<string, string> = {
   seven_day_sonnet: 'Weekly Sonnet limit',
 }
 
-const left = ({ utilization }: { utilization: number }) =>
-  Math.min(Math.max(1 - utilization, 0), 1)
+const used = ({ utilization }: { utilization: number }) =>
+  Math.round(Math.min(Math.max(utilization, 0), 1) * 100)
 
 const InfoRow = ({
   children,
@@ -189,10 +189,10 @@ export const ModelOptions = ({
                   >
                     <Progress
                       aria-label={LIMIT_LABELS[key]}
-                      value={left(limit) * 100}
+                      value={used(limit)}
                       className="w-10"
                     />
-                    {Math.round(left(limit) * 100)}% left
+                    {used(limit)}% used
                   </span>
                 </InfoRow>
               ))}

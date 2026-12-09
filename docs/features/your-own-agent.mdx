@@ -17,36 +17,29 @@ keywords:
   ]
 ---
 
-The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, such as Claude Pro or Max, ChatGPT Plus or Pro, or SuperGrok, so its answers come out of that plan's limits and spend no Tamery AI budget or [AI credits](/account/ai-credits). A new chat it answers is named from your first question; unless the chat is kept on the agent under **Provider**, the first other provider that makes [chat titles](/account/ai-providers) then renames it, which can spend AI credits. It is one of your [AI providers](/account/ai-providers), and the web app skips it.
+Chat with a coding agent you already use, such as Claude Code, Codex, Gemini CLI or Grok Build, in the desktop app. It answers on your own plan, so it spends no [AI credits](/account/ai-credits). Any agent with an [Agent Client Protocol](https://agentclientprotocol.com) (ACP) mode works.
 
 ## Add an agent
 
 1. Open **Settings → AI** and click **+** next to **Your providers**.
-2. Under **Coding agent**, pick **Claude Code**, **Codex**, **Gemini CLI** or **Grok Build**, then click **Add**. Tamery knows how to start these, so there is no command to type.
-3. For any other ACP agent, pick **Custom agent**, give it a name and the command that starts it in ACP mode, then click **Add**. Put quotes around a path or argument that contains spaces. Tamery shows the exact command and asks you to confirm. Click **Add Agent**.
+2. Under **Coding agent**, pick **Claude Code**, **Codex**, **Gemini CLI** or **Grok Build** and click **Add**. For another agent, pick **Custom agent** and enter the command that starts it in ACP mode (usually in the agent's docs under ACP or Zed; on Windows, use the program's full path).
 
-The four named agents run a version pinned from the [ACP registry](https://agentclientprotocol.com/get-started/registry): an agent you added keeps that version until you add it again. They need Node.js on this computer, which brings `npx`. When the dialog opens, Tamery looks for `npx` on your shell's `PATH`. If it isn't there, the agents show **Needs Node.js (npx not found)** and can't be picked: install Node.js, then pick **Check again**. On Windows, restart Tamery after installing Node.js instead, since Tamery sees the `PATH` it started with. Tamery only looks for the program and never runs it, so it doesn't check the Node.js version or whether you are signed in to the agent. Tamery doesn't sign the agent in: sign in once with the agent's own tool in a terminal, or set its API key in your shell profile.
-
-Tamery reads your shell's environment as a new terminal would set it up, once and again when you pick **Check again**, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. For a custom agent on Windows, enter the full path of the program.
-
-An agent's command stays on this computer: only its name joins your providers, so your other devices show it as **Added on another computer** and skip it. To remove an agent, pick **Remove** in its **⋯** menu. An agent on this computer that is missing from the list, for example one removed on another computer, shows under the list with **Add to list** and a button that removes it from this computer.
+The named agents need Node.js and their own tool (`claude`, `codex`, `gemini` or `grok`) installed and signed in, or they show **Needs Node.js** or **Not found**. The first **Add** can take a minute while `npx` downloads the agent. An agent stays on this computer: your other devices show it as **Added on another computer**. To remove it, pick **Remove** in its **⋯** menu.
 
 ## Chat with it
 
-Put the agent at the top of **Your providers** in **Settings → AI**, or anywhere above the providers you want it to answer before, and the first one on this computer that is on and serves the model you picked answers: Claude Code serves Claude models, Gemini CLI Google's, Codex OpenAI's, Grok Build xAI's, and any other agent **Auto** only. It answers with the model it is set up to use, and the model picker shows the agent's name next to a model it answers. If it fails before its first word, for example because its plan hit a limit or it isn't signed in, the next agent, then the next provider that serves the model, answers the same message, and a line above the answer names the agent and why, like **Switched to Codex: Claude Code isn't signed in**. Only Claude Code tells Tamery about its plan limits, so another agent that hit one reads as **didn't answer**. Turn the agent off to have the chat answer elsewhere. A message another chat's agent sends to this chat always runs on Tamery's servers, never on your agent.
+Move the agent above your other providers in **Settings → AI**. It answers its maker's models and **Auto**; a custom agent answers **Auto** only.
 
-The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. Only a message of plain text goes to the agent: a message with an attached file, a mention, a skill or a statement you ran goes to the next provider in your list.
+If it fails before answering, for example when it isn't signed in, the next provider answers instead. A message with a file, mention or skill also goes to the next provider.
 
-When the agent asks to do something, such as edit a file or run a command, the chat shows the request with what it would do, such as the files, the new text and the command, and **Allow** and **Decline**. **Allow** lets it do that once; Tamery never picks an agent's "always allow" option. Once you answer, the step still shows what the agent asked to do when you open it. Stopping the chat, closing or reloading the window, or sending a new message declines it. **Auto** approval mode applies only to Tamery's own agent, so every request from your agent waits for you.
+Chat titles come from the next provider that makes them, which can spend AI credits.
+
+When the agent wants to edit a file or run a command, you **Allow** or **Decline** each request. **Auto** approval mode doesn't apply to agents, and stopping the chat declines a pending request.
 
 ## Your databases
 
-When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery gives the agent its MCP server, so it can list your connections and query them. Each connection's access setting applies, as for any other MCP client. The agent gets its own access token, not the one you give other MCP clients, and the token stops working when the agent's session ends.
-
-The agent doesn't get the [MCP servers](/features/mcp-servers) you add for the chat in **Settings → AI**. To let it use Jira, Paper or another app, add that app's server in the agent's own settings.
+With the [MCP server](/mcp/overview) on, the agent can list and query your connections, within each connection's access setting. It doesn't get the [MCP servers](/features/mcp-servers) you add in **Settings → AI**.
 
 ## What Tamery keeps
 
-The agent runs in your home folder with your files and credentials, and starts with your shell's environment. Besides the MCP access token above, Tamery gives it no session token, device key, connection string or other secret of yours.
-
-Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open, so it doesn't see answers another provider gave. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.
+The agent runs in your home folder with your files and credentials. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh without the earlier messages.

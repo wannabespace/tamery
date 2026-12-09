@@ -7,11 +7,14 @@ import { rpc } from '~/core/api/rpc'
 
 type Acp = NonNullable<typeof window.electron>['acp']
 
+// WARN(engine): Rereading the login shell takes seconds, so only a check that found an agent missing rereads it.
 export const unavailablePresetsQuery = queryOptions({
-  queryFn: async (): Promise<Record<string, string>> =>
-    (await window.electron?.acp.detect(false)) ?? {},
+  queryFn: async ({ client, queryKey }): Promise<Record<string, string>> =>
+    (await window.electron?.acp.detect(
+      Object.keys(client.getQueryData<Record<string, string>>(queryKey) ?? {})
+        .length > 0
+    )) ?? {},
   queryKey: ['acp', 'detect'],
-  staleTime: 30_000,
   throwOnError: false,
 })
 

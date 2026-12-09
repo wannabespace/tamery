@@ -19,14 +19,10 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/utils/cn'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import {
-  createFileRoute,
-  Outlet,
-  useNavigate,
-  useParams,
-} from '@tanstack/react-router'
+import { createFileRoute, Outlet, useParams } from '@tanstack/react-router'
 import { Fragment, useRef, useState } from 'react'
 
+import { Link } from '~/components/link'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { settingsSections } from '~/core/settings/sections'
 import { useGoBack } from '~/hooks/use-go-back'
@@ -40,7 +36,6 @@ import { pressNavProps } from '~/utils/press-nav'
 
 const SettingsPage = () => {
   const { section } = useParams({ strict: false })
-  const navigate = useNavigate()
   const pageRef = useRef<HTMLDivElement>(null)
   const [search, setSearch] = useState('')
   const results = settingsSections.flatMap((page) => {
@@ -49,13 +44,6 @@ const SettingsPage = () => {
       : page.keywords.find((keyword) => matchesSearch(search, keyword))
     return hit === undefined ? [] : [{ ...page, hit }]
   })
-  const openSection = (slug: string) => {
-    void navigate({
-      params: { section: slug },
-      replace: true,
-      to: '/settings/$section',
-    })
-  }
   const { highlightedControlId, highlightedId, listId, searchProps } =
     useNavigatorSearch({
       activeId: section,
@@ -117,39 +105,49 @@ const SettingsPage = () => {
             description="Search by a page or a setting on it, like Google or Theme."
           />
         )}
-        <SidebarMenu id={listId}>
-          {results.map(({ group, hit, icon, label, slug }, index) => (
-            <Fragment key={slug}>
-              {group !== results[index - 1]?.group && (
-                <SidebarGroupLabel className="mt-4 first:mt-0">
-                  {group}
-                </SidebarGroupLabel>
-              )}
-              <SidebarMenuItem
-                data-highlighted={slug === highlightedId || undefined}
-              >
-                <SidebarMenuButton
-                  id={slug === highlightedId ? highlightedControlId : undefined}
-                  tabIndex={-1}
-                  isActive={slug === section}
-                  {...pressNavProps(() => openSection(slug))}
+        <ScrollArea className="scroll-fade min-h-0 flex-1">
+          <SidebarMenu id={listId}>
+            {results.map(({ group, hit, icon, label, slug }, index) => (
+              <Fragment key={slug}>
+                {group !== results[index - 1]?.group && (
+                  <SidebarGroupLabel className="mt-4 first:mt-0">
+                    {group}
+                  </SidebarGroupLabel>
+                )}
+                <SidebarMenuItem
+                  data-highlighted={slug === highlightedId || undefined}
                 >
-                  <HugeiconsIcon
-                    icon={icon}
-                    strokeWidth={2}
-                    className="text-muted-foreground"
-                  />
-                  {label}
-                  {hit && (
-                    <span className="text-muted-foreground ml-auto truncate text-xs">
-                      {hit}
-                    </span>
-                  )}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </Fragment>
-          ))}
-        </SidebarMenu>
+                  <SidebarMenuButton
+                    id={
+                      slug === highlightedId ? highlightedControlId : undefined
+                    }
+                    tabIndex={-1}
+                    isActive={slug === section}
+                    render={
+                      <Link
+                        replace
+                        to="/settings/$section"
+                        params={{ section: slug }}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon
+                      icon={icon}
+                      strokeWidth={2}
+                      className="text-muted-foreground"
+                    />
+                    {label}
+                    {hit && (
+                      <span className="text-muted-foreground ml-auto truncate text-xs">
+                        {hit}
+                      </span>
+                    )}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </Fragment>
+            ))}
+          </SidebarMenu>
+        </ScrollArea>
       </aside>
       <div className={resourcePanelClassName}>
         <ScrollArea className="min-h-0 flex-1">

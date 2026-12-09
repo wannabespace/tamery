@@ -248,10 +248,19 @@
   display: revert-layer;
 }
 
+[data-shell-banner],
 [data-shell-left],
 [data-shell-bottom],
 [data-shell-chat] {
   display: none;
+}
+
+.shell-banner [data-shell-banner] {
+  display: revert-layer;
+}
+
+:root:has([data-live-chrome]) :is([data-shell-titlebar], [data-shell-banner]) {
+  visibility: hidden;
 }
 
 .shell-chat [data-shell-chat] {

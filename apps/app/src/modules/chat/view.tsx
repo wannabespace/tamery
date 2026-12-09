@@ -9,7 +9,6 @@ import { replaceTabId } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { TabView } from '~/core/tabs/types'
 
-import { ChatSkeleton } from './chat-skeleton'
 import { adoptStandIn, ComposerStandIn } from './composer-stand-in'
 import { ChatConversation } from './conversation/chat-conversation'
 import { chatActions } from './list/chat-actions'
@@ -92,15 +91,13 @@ const ChatTabContent = ({ id, params }: { id: string; params: ChatParams }) => {
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <Suspense
         fallback={
-          isUnsentTab ? (
+          isUnsentTab && (
             <ComposerStandIn
               ref={adoptStandIn(
                 chatId,
                 chatDraftsValue.get()[chatId]?.text ?? ''
               )}
             />
-          ) : (
-            <ChatSkeleton />
           )
         }
       >
@@ -117,6 +114,14 @@ const ChatTabContent = ({ id, params }: { id: string; params: ChatParams }) => {
 
 export const chatView: TabView<ChatParams> = {
   Content: ChatTabContent,
+  load: async () => {
+    const { chatsMessagesCollection, chatsMessagesPartsCollection } =
+      getCollections()
+    await Promise.all([
+      chatsMessagesCollection.preload(),
+      chatsMessagesPartsCollection.preload(),
+    ])
+  },
   renameTitle: ({ chatId }, name) => {
     if (!getCollections().chatsCollection.has(chatId)) {
       return false
