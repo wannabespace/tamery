@@ -1,41 +1,35 @@
 ---
 title: 'Export and code'
 sidebarTitle: 'Export and code'
-description: 'Download or copy rows as CSV, JSON or Markdown, and turn a table into SQL, TypeScript, Zod, Prisma, Drizzle or Kysely.'
+description: 'Export rows as CSV, JSON or Markdown, and turn a table into code.'
 keywords: ['excel', 'spreadsheet', 'orm', 'codegen', 'dump']
 ---
 
 ## Export rows
 
-In the table browser, open **⋯** in the toolbar and choose **Export**. In the Query editor, use the export button above a result.
+In the table browser, choose **⋯ → Export**. In the Query editor, use the export button above a result.
 
-1. Pick the rows: the first 50 to 5,000, or **All rows**.
+1. Pick the first 50 to 5,000 rows, or **All rows**.
 2. Pick **CSV**, **JSON**, or **Markdown**.
-3. Choose **Download** to save a file, or **Copy** to put it on the clipboard.
+3. Choose **Download** or **Copy**.
 
-From a table, the export follows your current filters and sort. From a result, it includes only the rows that match your search.
-
-To export only some rows of a table, tick them and click the export icon in the bar at the bottom of the table. It takes the rows as you see them, without another query.
-
-For a single row, right-click any of its cells and use **Copy Row As**.
+A table export follows your filters and sort; a result export follows your search. To export some rows, tick them and click the export icon in the bottom bar. For one row, right-click a cell and use **Copy Row As**.
 
 ## Generate code
 
-In the table browser, choose **⋯ → Code**. The dialog has two tabs.
+In the table browser, choose **⋯ → Code**.
 
-**Schema** describes the table as code, indexes included:
+**Schema** describes the table, indexes included:
 
-| Format         | Gives you                     |
-| -------------- | ----------------------------- |
-| **SQL**        | The `CREATE TABLE` statement. |
-| **TypeScript** | A type for one row.           |
-| **Zod**        | A schema to validate a row.   |
-| **Prisma**     | A Prisma model.               |
-| **Drizzle**    | A Drizzle table definition.   |
-| **Kysely**     | A Kysely table interface.     |
+| Format         | Gives you                |
+| -------------- | ------------------------ |
+| **SQL**        | `CREATE TABLE` statement |
+| **TypeScript** | Row type                 |
+| **Zod**        | Row schema               |
+| **Prisma**     | Prisma model             |
+| **Drizzle**    | Drizzle table            |
+| **Kysely**     | Kysely table interface   |
 
-**Query** turns your current filters into a query as SQL, Prisma, Drizzle, or Kysely. Filters through a related table are only available as SQL.
+**Query** turns your filters into SQL, Prisma, Drizzle, or Kysely. Filters through a related table are SQL only.
 
-Prisma is offered for PostgreSQL, MySQL, MariaDB, and SQL Server. Drizzle is offered for those and SQLite, including Turso and D1.
-
-Copy the result with the button in the corner. Tamery never writes it into your project.
+Prisma is offered for PostgreSQL, MySQL, MariaDB, and SQL Server; Drizzle for those plus SQLite, Turso and D1. Copy the result with the corner button; Tamery never writes it into your project.

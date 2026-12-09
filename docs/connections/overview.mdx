@@ -1,63 +1,63 @@
 ---
 title: 'Connections'
 sidebarTitle: 'Overview'
-description: 'How to add a database, what syncs to your other devices, and how to reach local servers.'
+description: 'Add a database, choose what syncs, and reach local servers.'
 keywords: ['dsn', 'localhost']
 ---
 
 ## Add a connection
 
-Click **New connection**, or press **Cmd+N** (**Ctrl+N**) on desktop. Then paste whatever you have. **Cmd+V** works anywhere on the page, no need to click into a field first.
+1. Click **New connection**, or press **Cmd+N** (**Ctrl+N**) on desktop.
+2. Paste what you have (**Cmd+V** works anywhere on the page) or drop a config file onto the window. Tamery fills in the fields.
+3. Choose an engine, check the details and click **Save connection**, or press **Cmd+Enter** (**Ctrl+Enter**). The name is optional.
 
-Tamery reads most things people keep connection details in:
+Tamery reads:
 
-- Connection URLs, JDBC, ADO.NET, and ODBC strings
+- Connection URLs, JDBC, ADO.NET and ODBC strings
 - `.env` files, Spring or Quarkus properties, JSON and JS config objects
 - A `docker-compose` service, using its published port
-- Commands like `psql`, `pg_dump`, `mysql`, `sqlcmd`, `clickhouse-client`, or `ssh -L`
+- `psql`, `pg_dump`, `mysql`, `sqlcmd`, `clickhouse-client` or `ssh -L` commands
 - A libpq `host=… dbname=…` string or a `.pgpass` line
 
-You can also drop a config file onto the window. Tamery fills in the fields, and you can always edit them by hand.
-
-When a pasted string has a known problem, Tamery fixes it and tells you what changed. A placeholder password like `[YOUR-PASSWORD]` is cleared so you can type the real one. A pooler address that breaks transactions is swapped for a direct one.
-
-Choose an engine, check the details, and click **Save connection**. **Cmd+Enter** (**Ctrl+Enter**) saves from anywhere in the form. The name is optional.
+Tamery fixes known problems and tells you what changed: it clears a placeholder password like `[YOUR-PASSWORD]` and swaps a pooler address that breaks transactions for a direct one.
 
 On desktop, and through each [machine](/cli/overview) you're connected to, you also get:
 
-- A list of databases found on this computer: running Docker containers, and connections saved in DBeaver, TablePlus, DataGrip, pgAdmin, `pg_service.conf`, `.pgpass`, or `my.cnf`. On macOS, the desktop app can take a saved password from the Keychain once macOS asks you; through a machine, a saved password for a database on the machine's computer, without an SSH tunnel, stays there, which uses it for the connection you save from it, for every app you allowed on that machine. The password never leaves that machine, so another place that can run the connection may ask you for it. A password for a database elsewhere, or one in the Keychain, you type.
-- **Add via MCP** (desktop only), where your coding agent finds the database in your project and adds it for you.
+- Databases found on this computer: running Docker containers and connections saved in DBeaver, TablePlus, DataGrip, pgAdmin, `pg_service.conf`, `.pgpass` or `my.cnf`. On macOS, the desktop app can take a saved password from the Keychain once macOS asks you. Through a machine, a saved password for a database on that computer, without an SSH tunnel, never leaves the machine: it signs in for every app you allowed on it, and other places that run the connection may ask you for it. Other passwords, including Keychain ones, you type.
+- **Add via MCP** (desktop only): your coding agent finds the database in your project and adds it.
 - Dropping a SQLite or DuckDB file onto the window (desktop only). See [SQLite](/connections/sqlite) and [DuckDB](/connections/duckdb).
 
 ## Choose where it runs
 
-**Runs on** picks where this connection's queries run for you: **Tamery Cloud** in the web app, **This computer** in the desktop app, or one of your [machines](/cli/overview#choose-where-a-connection-runs). The desktop app also offers **Tamery Cloud** when the web app could reach the connection: synced as **Full**, with a public host and no SSH tunnel. With only one place to run it, the choice is hidden. Picking a database a machine found sets it for you, and in the web app a new connection Tamery Cloud can't reach (a local or private host, an SSH tunnel, or a sync other than **Full**) or one to a SQLite or DuckDB file starts on the machine this browser is connected to that was online most recently. Each workspace member picks their own, also from the connection's **⋯** menu on the connections page or the computer or cloud icon at the top of the open connection, which members who can't edit the connection use. When Tamery Cloud doesn't answer, the open connection says so and keeps that icon, so you can switch it to **This computer** from there.
+**Runs on** picks where your queries for this connection run: **Tamery Cloud** in the web app, **This computer** in the desktop app, or one of your [machines](/cli/overview#choose-where-a-connection-runs). The desktop app also offers **Tamery Cloud** for a **Full** connection with a public host and no SSH tunnel. With only one option, the choice is hidden.
+
+Each workspace member picks their own, in the form, the connection's **⋯** menu, or the computer or cloud icon at the top of the open connection. The last two work without edit access.
+
+A database a machine found starts on that machine. In the web app, a new connection Tamery Cloud can't reach, or a SQLite or DuckDB file, starts on your most recently online machine.
+
+When Tamery Cloud doesn't answer, switch to **This computer** from the icon.
 
 ## Choose what syncs
 
 | Sync type | On another device |
 | --- | --- |
-| **Full** | Open the connection without re-entering its password. The full connection string is stored encrypted in the cloud. |
-| **No password** | Enter the password and any SSH or SSL key secrets on each device. The rest of the connection syncs. |
-| **Metadata only** | Enter the server details on each device. Only the connection's name, engine, label, and color sync. |
+| **Full** | Opens without re-entering the password. The connection string is stored encrypted in the cloud. |
+| **No password** | Enter the password and any SSH or SSL key secrets on each device. The rest syncs. |
+| **Metadata only** | Enter the server details on each device. Only name, engine, label and color sync. |
 
-You pick this when you create the connection, and it stays. To switch, add the connection again with the sync type you want. [Security](/connections/security) explains what reaches our servers in each case.
+You can't change it later: add the connection again to switch. See [Security](/connections/security) for what reaches our servers.
 
 ## Local and private databases
 
 The desktop app connects directly. In the web app, run [`tamery machine`](/cli/overview) on a computer that can reach the database.
 
-For a database behind an SSH bastion, turn on **SSH tunnel** in the connection form. Use your SSH agent, a key file, a pasted key, or a password. SSH tunnels work on desktop and through [`tamery machine`](/cli/overview).
-
-For a database in Docker on that server, use its container or Compose service name as the host, like `db`, and the port inside the container. When the server can't resolve that name, Tamery finds the container there, so the database needs no published port. Your SSH user needs access to Docker.
+Behind an SSH bastion, turn on **SSH tunnel** (desktop and `tamery machine` only) and use your SSH agent, a key file, a pasted key or a password. For a database in Docker on that server, use the container or Compose service name as the host, like `db`, and the port inside the container; it needs no published port. Your SSH user needs Docker access.
 
 ## If the test fails
 
-Tamery names the likely cause and offers a fix when it has one. Usual suspects: the host, the port, the password, SSL settings, or an allowlist of IP addresses on your provider's side. In the web app, allow [the cloud proxy's addresses](/connections/security#cloud-proxy-ip-addresses).
+Tamery names the likely cause and offers a fix when it has one: usually the host, port, password, SSL settings or your provider's IP allowlist. In the web app, allow [the cloud proxy's addresses](/connections/security#cloud-proxy-ip-addresses).
 
-**Explain with AI** helps with an error you have not seen before. It is free on every plan.
-
-After a failed test, the save button becomes **Save anyway**. Use it for a server you can't reach from here yet.
+**Explain with AI**, free on every plan, helps with an unfamiliar error. **Save anyway** saves a server you can't reach from here yet.
 
 ## Manage connections
 
@@ -65,24 +65,26 @@ Right-click a connection, or use its **⋯** button:
 
 | Action | What it does |
 | --- | --- |
-| **Edit** | Change the details. **Save changes** tests them before saving. |
-| **Open in New Window** | Desktop only. Work on two connections side by side. |
-| **Refresh** | Check the connection again and reload its list of databases. |
-| **Copy connection string** | Copy it for another client. SSH secrets are left out. |
-| **Clear saved credentials** | For **No password** connections. Forget the password on this device. |
-| **Remove** | Remove the connection from Tamery, with its saved queries and chats, on every device. The database itself is not touched. |
+| **Edit** | Change the details. **Save changes** tests them first. |
+| **Open in New Window** | Desktop only. Two connections side by side. |
+| **Refresh** | Check the connection and reload its databases. |
+| **Copy connection string** | Without SSH secrets. |
+| **Clear saved credentials** | **No password** connections: forget the password on this device. |
+| **Remove** | Removes it with its saved queries and chats on every device. The database is not touched. |
 
-Give connections a label and a color in the form. The list groups by label by default; switch to grouping by engine, or sort by date or name. Connections you opened recently sit at the top.
+Give connections a label and a color in the form. The list groups by label by default; you can group by engine or sort by date or name. Recently opened connections sit at the top.
 
 ## Database links
 
-On desktop, `postgres://`, `mysql://`, `mariadb://`, `sqlserver://`, `mssql://`, `clickhouse://`, `mongodb://` and `mongodb+srv://` links open in Tamery. A link to a server you already have opens that connection. Anything else opens a new connection form, filled in from the link.
-
-Turn this off in **Settings → General → Open database links in Tamery**.
+On desktop, `postgres://`, `mysql://`, `mariadb://`, `sqlserver://`, `mssql://`, `clickhouse://`, `mongodb://` and `mongodb+srv://` links open in Tamery: a server you already have opens its connection, anything else a filled-in new connection form. Turn this off in **Settings → General → Open database links in Tamery**.
 
 ## Offline
 
-On desktop, you can keep querying any database you can still reach. Changes to connections and saved queries sync when you are back online. If two devices change the same connection, the change that reaches Tamery last is the one every device keeps, whatever their clocks say. Signing in, creating a workspace, and AI need the internet, and so does the web app. When this device loses its network on the way out, to a public database host, the SSH host, or the web app's cloud proxy, the failure says you're offline instead of blaming the host. An error the cloud proxy or a machine answers with keeps its own diagnosis, and a failure keeps the network it happened on: once you're back online, it asks you to try again.
+On desktop, you can keep querying any database you can still reach; changes to connections and saved queries sync when you're back online.
+
+If two devices change the same connection, the last change to reach Tamery wins.
+
+Signing in, creating a workspace, AI and the web app need the internet. When your network drops, a failed connection says you're offline instead of blaming the host, and asks you to try again once you're back.
 
 ## Connection examples
 

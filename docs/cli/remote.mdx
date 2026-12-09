@@ -1,7 +1,7 @@
 ---
 title: 'Reach a machine on another computer'
 sidebarTitle: 'Remote machine'
-description: 'Give a machine an HTTPS address with Tailscale, Cloudflare Tunnel, ngrok or a reverse proxy, and run queries on it from your other computers.'
+description: 'Give a machine an HTTPS address to run queries on it from your other computers.'
 keywords:
   [
     'tunnel',
@@ -15,9 +15,9 @@ keywords:
   ]
 ---
 
-To run queries on a machine from another computer, give it an `https://` address. On the same computer you don't need one.
+To use a machine from another computer, give it an `https://` address.
 
-**Use Tailscale if you can**: its network is private. Cloudflare Tunnel and ngrok put the address on the public internet, and they can read your queries, results and the secrets you send. Either way, the machine runs nothing until you allow your app on it.
+**Use Tailscale if you can**: its network is private. Cloudflare Tunnel and ngrok make the address public and can read your queries, results and secrets. The machine still runs nothing until you allow your app.
 
 1. On the machine's computer, start one of the services below.
 2. Give the machine the address it shows:
@@ -27,19 +27,19 @@ To run queries on a machine from another computer, give it an `https://` address
    | Desktop app | `26382` | **Settings → Machines → Address for your other computers** |
    | CLI | `26380` | `tamery machine --public-url <address>` |
 
-3. On your other computer, choose the machine under a connection's **Runs on**, then allow it on the machine within 2 minutes. Over SSH, use [`tamery machine approve`](/cli/commands#tamery-machine-approve) (CLI only).
+3. On your other computer, choose the machine under **Runs on**, then allow it on the machine within 2 minutes. Over SSH, use [`tamery machine approve`](/cli/commands#tamery-machine-approve).
 
-The commands below use the desktop app's port. For the CLI, use `26380`, or the port you passed to `--port`.
+The commands below use the desktop app's port; for the CLI, use `26380` or your `--port`.
 
 ## Tailscale
 
-Install [Tailscale](https://tailscale.com/download) on both computers, sign in to the same tailnet, and run on the machine's computer:
+Install [Tailscale](https://tailscale.com/download) on both computers in the same tailnet, then run on the machine's computer:
 
 ```bash
 tailscale serve --bg 26382
 ```
 
-Don't use `tailscale funnel`, which makes the address public.
+Don't use `tailscale funnel`: it makes the address public.
 
 ## Cloudflare Tunnel
 
@@ -49,7 +49,7 @@ Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connectio
 cloudflared tunnel --url http://127.0.0.1:26382
 ```
 
-This address changes every time. For a permanent one, create a tunnel in the Cloudflare dashboard with the service URL `http://127.0.0.1:26382`. Requests longer than about 2 minutes fail.
+The address changes every run; for a permanent one, create a tunnel in the Cloudflare dashboard for `http://127.0.0.1:26382`. Requests over about 2 minutes fail.
 
 ## ngrok
 
@@ -71,4 +71,4 @@ db-box.example.com {
 
 ## Another service
 
-Any tunnel or reverse proxy works if it runs on the machine's computer, serves HTTPS and forwards the original `Host` header.
+Any tunnel or reverse proxy on the machine's computer works if it serves HTTPS and forwards the original `Host` header.

@@ -1,45 +1,37 @@
 ---
 title: 'Copy database'
 sidebarTitle: 'Copy database'
-description: 'Copy a PostgreSQL database, or some of its tables, into another PostgreSQL database in one step.'
+description: 'Copy a PostgreSQL database, or some of its tables, into another one.'
 keywords:
   ['db', 'duplicate', 'clone', 'backup', 'replicate', 'migrate', 'restore']
 ---
 
-Copy database moves a PostgreSQL database into another one: staging into your local database, one server into another, or a few tables between them. It is in the desktop app.
+Copy a PostgreSQL database, or a few tables, into another PostgreSQL database, such as staging into your local one. It is in the desktop app.
 
 ## Copy a database
 
-1. Open it from a PostgreSQL connection that runs on this computer: choose **Copy database…** in the connection's **⋯** menu on the connections page, or in the [command palette](/features/command-palette) while a database is open.
-2. Under **To**, pick the database to copy into. Every PostgreSQL database in the workspace is listed under its connection's name and label, on any connection this device can query. A connection whose server details or password are not saved here is left out until you add them, and so is one whose **Runs on** names **Tamery Cloud** or a [machine](/cli/overview#choose-where-a-connection-runs): the copy runs on this computer, so both databases must too.
-3. Under **Copy**, keep **Everything** or uncheck tables to copy only some.
+1. From a PostgreSQL connection that runs on this computer, choose **Copy database…** in its **⋯** menu on the connections page, or in the [command palette](/features/command-palette).
+2. Under **To**, pick the target database. Connections without saved server details or password, or that run on **Tamery Cloud** or a [machine](/cli/overview#choose-where-a-connection-runs), aren't listed.
+3. Under **Copy**, keep **Everything** or uncheck tables.
 4. Click **Copy and replace**.
 
-The log shows each table and object as it is created, with the time. Press **Stop** or Escape to cancel. If the copy fails, the log ends with what blocked it.
+The log shows each object as it is created. Press **Stop** or Escape to cancel. If the copy fails, the log ends with the cause.
 
 ## What gets copied
 
 | Choice | Copies |
 | --- | --- |
-| **Everything** | Schemas, tables with their data, indexes and constraints, types, functions, views, extensions. |
-| Some tables | Those tables with their data, indexes, constraints and sequences. A partitioned table brings its partitions, so the list leaves them out. Their schema is created if the target lacks it. |
+| **Everything** | Schemas, tables with data, indexes, constraints, types, functions, views, extensions |
+| Some tables | Those tables with data, indexes, constraints, sequences, and partitions; their schema if missing |
 
-Owners and grants are left out, so the copy works on a server where your roles do not exist.
-
-When you copy some tables, the types and functions they use must already be in the target. A table whose column uses an enum the target lacks fails with `type ... does not exist`.
+Owners and grants are left out. When you copy some tables, the types and functions they use must already be in the target, or the copy fails with `type ... does not exist`.
 
 ## Replacing and failures
 
-Everything the copy brings replaces the object of the same name in the target. Other objects in the target stay.
-
-The copy runs in one transaction. If anything fails, or you stop it, nothing changes in the target. If your network drops mid-copy, the target rolls back and frees its tables about half a minute after it loses you, or later when it sits behind an SSH bastion.
-
-A common failure is an object in the target that depends on a table being replaced, such as a view: the error names it, and you can drop it and copy again.
-
-The target can't be the source itself. Two connections can reach the same database, so Tamery checks the server before copying and stops if they match.
+The copy replaces same-named objects in the target and leaves the rest. It runs in one transaction: if it fails, you stop it or your network drops, the target doesn't change. If an object such as a view depends on a replaced table, the error names it: drop it and copy again. Tamery stops if the target is the source.
 
 ## Versions and connections
 
-Tamery runs `pg_dump` and `psql` 18 on your computer, so the source can be PostgreSQL 9.2 to 18. The target can run an older version than the source; an object it cannot create fails the copy like any other error. On Linux, Tamery uses the PostgreSQL client tools you have installed, version 16 or newer.
+Tamery uses `pg_dump` and `psql` 18, so the source can be PostgreSQL 9.2 to 18. The target can be older; an object it can't create fails the copy. On Linux, install the PostgreSQL client tools, version 16 or newer.
 
-Connections over SSH tunnels and TLS work the same as everywhere else in Tamery. The one exception is a client key protected by a passphrase: the copy can't use it yet.
+SSH tunnels and TLS work, except a client key with a passphrase.

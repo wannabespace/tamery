@@ -7,31 +7,27 @@ keywords: ['setup', 'system requirements']
 
 ## Desktop
 
-[Download Tamery](https://tamery.app/download) for macOS, Windows, or Linux. Use desktop for local databases, SQLite and DuckDB files, SSH tunnels, and [MCP](/mcp/overview).
+[Download Tamery](https://tamery.app/download). Use desktop for local databases, SQLite and DuckDB files, SSH tunnels, and [MCP](/mcp/overview).
 
-- **macOS:** pick Apple silicon or Intel, open the `.dmg` and drag Tamery to **Applications**. Or use Homebrew, which needs macOS 12 or later:
+- **macOS:** pick Apple silicon or Intel, open the `.dmg` and drag Tamery to **Applications**. Or, on macOS 12 or later:
 
   ```bash
   brew install --cask tamery
   ```
 
-- **Windows:** run the `.exe` installer.
-- **Linux:** choose the `.deb`, `.rpm`, or AppImage. On Arch, install `tamery-bin` from the AUR.
+- **Windows:** run the `.exe` installer (64-bit x86).
+- **Linux:** use the `.deb`, `.rpm`, or AppImage (64-bit x86), or `tamery-bin` from the AUR on Arch.
 
-Windows and Linux builds are 64-bit x86 only.
-
-To sign in, the app opens your browser. Continue only if you started signing in yourself: someone who sends you a sign-in link of their own gets into your account if you confirm it.
+To sign in, the app opens your browser. Confirm only a sign-in you started: confirming someone else's link lets them into your account.
 
 ## Updates
 
-The desktop app checks for updates every 10 minutes and downloads them in the background. When one is ready, **Restart to update** appears in the title bar. Click it when it suits you; nothing restarts on its own.
+The app checks for updates every 10 minutes, downloads them in the background, and shows **Restart to update** in the title bar; it never restarts on its own. To check now, click the version number in the title bar or choose **Check for updates…** in the [command palette](/features/command-palette).
 
-To check right now, click the version number in the title bar, or choose **Check for updates…** in the [command palette](/features/command-palette).
-
-When Tamery's servers no longer work with your version, the app says **This version of Tamery is out of date** and stops syncing until you update. In the web app the message has **Reload**, which loads the latest version.
+If your version is too old, Tamery says **This version of Tamery is out of date** and stops syncing until you update. In the web app, click **Reload**.
 
 ## Web
 
 Open [web.tamery.app](https://web.tamery.app) and sign in. Public database servers work without installing anything.
 
-For localhost, private networks, SQLite and DuckDB files, or SSH tunnels, [install the CLI](/cli/overview#install) and keep `tamery machine` running on the computer that can reach them.
+For localhost, private networks, SQLite and DuckDB files, or SSH tunnels, [install the CLI](/cli/overview#install) and keep `tamery machine` running on a computer that can reach them.

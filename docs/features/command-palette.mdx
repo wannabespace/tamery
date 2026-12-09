@@ -1,23 +1,20 @@
 ---
 title: 'Command palette'
 sidebarTitle: 'Command palette'
-description: 'Jump to any connection, table or setting, and run commands without hunting through menus.'
+description: 'Jump to any connection, table or setting, and run commands.'
 keywords: ['hotkeys', 'keybindings', 'quick open', 'launcher']
 ---
 
-Press **Cmd+P** (**Ctrl+P**), or click **Search** in the middle of the title bar. Type a few letters of what you want.
+Press **Cmd+P** (**Ctrl+P**), or click **Search** in the title bar, and type. From the palette you can:
 
-From the palette you can:
-
-- Open any connection, or any table in the current one. A long list shows its first 50 until you type.
-- Start a new query, table, view, schema, or column
+- Open any connection, or any table in the current one (first 50 until you type)
+- Start a new query, table, view, schema, column, or AI chat
 - Open a schema page or the visualizer
-- [Copy the current PostgreSQL database](/features/copy-database) into another one
-- Refresh the data in the current tab
-- Start a new AI chat
-- Show or hide the Navigator and the query logger
-- Switch between light, dark, and system theme
-- Open a settings section, reload the window, or check for updates on desktop
+- [Copy the current PostgreSQL database](/features/copy-database)
+- Refresh the current tab
+- Show or hide the Navigator and query logger
+- Switch the theme
+- Open settings, reload the window, or check for updates on desktop
 
 ## Keyboard shortcuts
 
@@ -29,18 +26,19 @@ From the palette you can:
 | Show or hide the Navigator | Cmd+B | Ctrl+B |
 | New AI chat | Cmd+L | Ctrl+L |
 | Query logger | Cmd+J | Ctrl+J |
-| Open the right-click menu of what has focus | Cmd+. | Ctrl+. |
-| Save the open form or confirm the open dialog | Cmd+Enter | Ctrl+Enter |
+| Right-click menu of the focused item | Cmd+. | Ctrl+. |
+| Save form or confirm dialog | Cmd+Enter | Ctrl+Enter |
 | Save staged changes | Cmd+S | Ctrl+S |
 | Undo / redo a staged change | Cmd+Z / Cmd+Shift+Z | Ctrl+Z / Ctrl+Shift+Z |
 | Grid or documents view | Cmd+Shift+E | Ctrl+Shift+E |
 | Delete ticked rows | Cmd+Backspace | Ctrl+Backspace |
-| Step back out of whatever is open | Esc | Esc |
+| Step back out | Esc | Esc |
+| New connection (desktop) | Cmd+N | Ctrl+N |
+| New tab (desktop) | Cmd+T | Ctrl+T |
+| Close tab (desktop) | Cmd+W | Ctrl+W |
+| New window (desktop) | Cmd+Shift+N | Ctrl+Shift+N |
+| Refresh (desktop) | Cmd+R | Ctrl+R |
 
-Desktop adds **Cmd+N** for a new connection, **Cmd+T** and **Cmd+W** for tabs, **Cmd+Shift+N** for a new window, and **Cmd+R** to refresh. Use **Ctrl** instead of **Cmd** on Windows and Linux.
+**Tab** moves focus between the Navigator, tab bar, toolbar, and grid; arrow keys move within each. The Query editor has its own [run and save shortcuts](/features/query-editor#run-queries).
 
-**Tab** moves focus between the Navigator, the tab bar, the toolbar, and the grid. Arrow keys move within each.
-
-The Query editor has its own [run and save shortcuts](/features/query-editor#run-queries).
-
-The full list, with search, is in **Settings → Keyboard**. Turn on **Show shortcuts while holding** there, then hold **Cmd** (**Ctrl**) for a moment to see each control's shortcut on top of it.
+**Settings → Keyboard** lists every shortcut. Turn on **Show shortcuts while holding** there, then hold **Cmd** (**Ctrl**) to see each control's shortcut.

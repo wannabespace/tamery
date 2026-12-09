@@ -1,16 +1,14 @@
 ---
 title: 'Query editor'
-description: 'Run queries against a connection, keep the ones you reuse, and work inside a transaction.'
+description: 'Run queries, save the ones you reuse, and work in transactions.'
 keywords: ['sql editor', 'console', 'saved queries', 'snippets']
 ---
 
 Press **Cmd+E** (**Ctrl+E**), or click **+** in the tab bar and choose **New query**. On desktop, **Cmd+T** (**Ctrl+T**) opens the same menu.
 
-A new tab starts with a few comments on its shortcuts and how your database handles transactions, and a few commented-out example queries in your database's SQL to start from. Delete them and the tab stays empty, even after a reload.
+A new tab starts with commented tips and example queries; delete them and it stays empty. Completion knows your tables, columns and dialect, including CTE and subquery aliases. Errors are underlined as you type, and **Format** tidies the tab.
 
-Completion knows your tables, columns, and the SQL your database speaks. It follows the query you are in: a subquery, CTE or `LATERAL` join offers the columns it selects under its alias, `excluded.` lists the row an `ON CONFLICT` would insert, and after a finished condition, `VALUES (…)` or `ORDER BY` it suggests what can come next, like `AND`, `ON CONFLICT`, `RETURNING` or `NULLS LAST`. Errors are underlined as you type. **Format** in the toolbar tidies the whole tab.
-
-A MongoDB connection's Query tab takes mongosh calls instead of SQL. See [MongoDB](/connections/mongodb#queries).
+On MongoDB, the Query tab takes mongosh calls instead of SQL. See [MongoDB](/connections/mongodb#queries).
 
 ## Run queries
 
@@ -21,42 +19,34 @@ A MongoDB connection's Query tab takes mongosh calls instead of SQL. See [MongoD
 | Save the selection or current statement | Cmd+S | Ctrl+S |
 | Save the whole tab | Cmd+Shift+S | Ctrl+Shift+S |
 
-You can also click the play button next to a statement, or **Run all** in the toolbar. Click **Stop** to cancel a query you started if the engine allows it.
+You can also click the play button next to a statement or **Run all**. **Stop** cancels a running query if the engine allows it.
 
-Each statement gets its own result tab with the row count, duration, search, and export. Hover a tab to see which statement it belongs to. When a result has a date and a number, or a few categories and a number, the chart button next to search shows it as a line or bar chart; click it again for the table. A result keeps up to **10,000 rows**. A `+` after the row count means there were more.
+Each statement gets a result tab with row count, duration, search and export. A result with dates or categories and a number can show as a chart with the chart button. A result keeps up to **10,000 rows**; a `+` after the count means there were more.
 
-If a statement fails, the ones after it are skipped and marked as not run. Fix it and run again.
+If a statement fails, the ones after it are skipped.
 
-Before running anything that changes or removes what is already there, Tamery asks. That covers `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `MERGE`, renames, and procedure calls. `INSERT` and `CREATE` run right away.
+Tamery asks before `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `MERGE`, renames and procedure calls. `INSERT` and `CREATE` run right away.
 
-## Explain
-
-On PostgreSQL and MySQL, a statement's **⋯** menu has **Explain**. It shows how the database plans to run the query, without running it.
+On PostgreSQL and MySQL, a statement's **⋯ → Explain** shows the query plan without running it.
 
 ## Save and reuse
 
-**Saved** holds the queries you saved for this database. They sync to your other devices. Pick one to open it in a new tab. Its actions also let you **Append to This Tab**, **Rename**, or **Delete** it. Saving again creates a new saved query; it never overwrites an old one.
-
-**History** lists the last 200 statements you ran on this device. Picking one adds it to the current tab, so nothing runs by surprise.
-
-The clock button at the right end of the tab bar opens the **Query logger**, which shows every query Tamery itself sent, including the ones behind the table browser. **Cmd+J** (**Ctrl+J**) opens it.
+- **Saved** holds your saved queries for this database, synced to your devices. Open one, or **Append to This Tab**, **Rename** or **Delete** it. Saving again creates a new query.
+- **History** lists your last 200 statements on this device. Picking one adds it to the tab without running it.
+- **Query logger** (the clock button, or **Cmd+J** / **Ctrl+J**) shows every query Tamery sent, including the table browser's.
 
 ## Transactions
 
-Run a `BEGIN … COMMIT` block with **Run all**, or run `BEGIN` on its own and go step by step. While a transaction is open, the toolbar shows **Commit** and **Rollback**.
+Run a `BEGIN … COMMIT` block with **Run all**, or run `BEGIN` alone and go step by step. While a transaction is open, the toolbar shows **Commit** and **Rollback**.
 
-Closing the tab, reloading the window, leaving the transaction idle for 15 minutes, or a Tamery update rolls it back. An open transaction holds its own database connection and may hold locks, so end it when you are done.
+Closing the tab, reloading, 15 idle minutes or a Tamery update rolls it back. An open transaction may hold locks, so end it when done.
 
-ClickHouse has no transactions. Turso and D1 need the whole block in one run. MySQL commits schema changes immediately, even inside a transaction, and Tamery warns you when that happens. On Oracle, `BEGIN` starts a PL/SQL block, so each statement commits as it runs; put statements in one `BEGIN … END;` block to run them together.
+ClickHouse has no transactions. Turso and D1 need the whole block in one run. MySQL commits schema changes immediately, and Tamery warns you. On Oracle each statement commits as it runs; wrap them in `BEGIN … END;` to run them together.
 
 ## Get AI help
 
-Press **Cmd+K** (**Ctrl+K**) for **Edit with AI** and describe the change in plain words. You can paste a screenshot too. Tamery rewrites the statement in place and highlights the change. Accept it, or reject it to bring your statement back. If you edited the rewrite, Reject keeps your edits. Leaving a rewrite under review, by switching tabs or asking about another statement, keeps it; undo brings your statement back. If the request fails, the reason shows under your prompt, which stays for another try. Statements over 30,000 characters are too long to send.
+- **Edit with AI** (**Cmd+K** / **Ctrl+K**): describe a change, optionally with a screenshot. Tamery rewrites the statement in place for you to accept or reject. Statements over 30,000 characters are too long.
+- **Fix with AI** (**Cmd+I** / **Ctrl+I**, or the button next to an error): proposes a correction the same way.
+- **Suggestions**: a grey suggestion may appear as you type; **Tab** accepts it. Free accounts get 200 a week, reset Monday; Pro has no weekly quota.
 
-When a statement fails, **Fix with AI** writes a correction the same way, for you to accept or reject. Press **Cmd+I** (**Ctrl+I**) or click the button next to the error.
-
-Edit with AI and Fix with AI need [Pro](/account/plans).
-
-While you type, a grey suggestion may appear after the caret. **Tab** accepts it. Free accounts get 200 of these a week; Pro has no weekly quota. Once the week's suggestions run out, the editor's corner says until when, with **Upgrade to Pro**, and suggestions stop until the Monday reset. When your AI budget runs out, Tamery says so once and stops asking until you click back into the editor.
-
-The AI sees your schema and, for edits and fixes, the rest of the tab.
+Edit with AI and Fix with AI need [Pro](/account/plans). The AI sees your schema and, for edits and fixes, the rest of the tab.
