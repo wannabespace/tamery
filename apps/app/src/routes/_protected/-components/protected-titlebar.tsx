@@ -448,7 +448,7 @@ export const ProtectedTitleBar = () => {
             />
           </div>
           <CommandPaletteButton />
-          <div className="flex h-full min-w-0 items-center justify-end gap-1 lg:flex-1 lg:basis-0">
+          <div className="flex h-full min-w-0 items-center justify-end gap-1">
             <VersionButton />
             <UpdateButton />
             <RunsOn />
