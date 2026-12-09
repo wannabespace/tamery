@@ -8,7 +8,7 @@ import { Usage } from './usage'
 
 export { isTamery } from './ai-payer'
 export type { AiPayer } from './ai-payer'
-export { AiProviders } from './ai-providers'
+export { AiProviders, getAiKey } from './ai-providers'
 export type { AiProviderRow } from './ai-providers'
 export { AiUsage } from './ai-usage'
 export { Credits } from './credits'

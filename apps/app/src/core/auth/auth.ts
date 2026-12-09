@@ -73,7 +73,7 @@ export const authClient = createAuthClient({
     twoFactorClient(),
     passkeyClient(),
     inferAdditionalFields({
-      user: { chatCompactAt: { required: false, type: 'number' } },
+      user: { chatCompactPercent: { required: false, type: 'number' } },
     }),
   ],
 })

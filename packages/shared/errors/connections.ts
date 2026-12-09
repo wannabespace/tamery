@@ -29,9 +29,3 @@ export class NotWorkspaceEditor extends Schema.TaggedError<NotWorkspaceEditor>()
     return new NotWorkspaceEditor({ message: NOT_EDITOR_MESSAGES[action] })
   }
 }
-
-export class SchemaNoteNotFound extends Schema.TaggedError<SchemaNoteNotFound>()(
-  'SchemaNoteNotFound',
-  withMessage('Note not found'),
-  { httpApiStatus: 404 }
-) {}

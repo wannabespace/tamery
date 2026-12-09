@@ -3,7 +3,6 @@ import {
   chatModelVariations,
   getModelCapabilities,
   getModelListing,
-  MAX_COMPACT_AT,
   servesModel,
 } from '@tamery/ai/models'
 import { ChatRpcs } from '@tamery/api-contract/chat'
@@ -29,7 +28,6 @@ export const listChatModelsHandler = ChatRpcs.toLayerHandler(
           { concurrency: 'unbounded' }
         )
         return {
-          maxCompactAt: MAX_COMPACT_AT,
           models: chatModels.map((model) => {
             const lead = answering.find((row) => servesModel(row, model))
             return {

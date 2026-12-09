@@ -222,7 +222,7 @@ const make = Effect.gen(function* makeChatTurn() {
           ...owner,
           compactAt: getCompactAt(
             getCandidatesContext(candidates),
-            data.chat.compactAt
+            data.chat.compactPercent
           ),
           history: sent,
           key: first.provider.key,
