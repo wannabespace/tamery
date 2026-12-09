@@ -2,6 +2,7 @@ import { silently } from '@tamery/shared/utils'
 import { NonRetriableError } from '@tanstack/offline-transactions'
 import type { PendingMutation, SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
+import type { Schema, Types } from 'effect'
 import {
   Deferred,
   Effect,
@@ -19,11 +20,10 @@ import { runtime } from '../runtime/runtime'
 import { database } from './database'
 import { ChangeNotSynced } from './errors'
 
-export interface BaseTable {
-  id: string
-  createdAt: Date
-  updatedAt: Date
-}
+// WARN(contract): Without `userId`: the server sets it, and rows the app inserts before syncing never have it.
+export type SyncedRow<S extends Schema.Top> = Types.Mutable<
+  Omit<S['Type'], 'userId'>
+>
 
 const versionKey = (key: string, updatedAt: Date) =>
   `${key}:${updatedAt.getTime()}`
