@@ -24,7 +24,7 @@
 
 ## Never offer what the dialect cannot do
 
-**`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: feature `getCapabilities` (`mobile`: what `loaders.native.ts` opens on a phone), section `sectionAvailable`, operation `getSectionCapabilities`, form option a narrowed list in the capability table.
+**`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: feature `getCapabilities` (`mobile`: what `loaders.mobile.ts` opens on a phone), section `sectionAvailable`, operation `getSectionCapabilities`, form option a narrowed list in the capability table.
 
 A section entry `false` means *no such section*; `{}` means *read-only*. Conflating them hides sections that work.
 
