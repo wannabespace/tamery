@@ -2,6 +2,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { SyncChange } from '@tamery/api-contract/schemas'
 import type { SyncPayload } from '@tamery/api-contract/schemas'
 import { and, eq, getColumns } from 'drizzle-orm'
+import type { InferSelectModel } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { Effect, Schema, Stream } from 'effect'
 
@@ -46,17 +47,23 @@ export const createSync = <
 }
 
 export const createUserScopedSync = <
+  T extends PgTable &
+    Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
+    Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
   S extends Schema.Top & {
     readonly DecodingServices: never
     readonly Type: { readonly id: string }
   },
 >(
-  table: PgTable &
-    Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
-    Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
-  row: S
+  table: T,
+  row: S &
+    NoInfer<
+      [InferSelectModel<T>] extends [S['Type']]
+        ? unknown
+        : { 'every row field needs a table column of its type': never }
+    >
 ) =>
-  createSync(row, (db, userId) => {
+  createSync<S>(row, (db, userId) => {
     const ownRows = eq(table.userId, userId)
     return {
       rows: (ids) =>
