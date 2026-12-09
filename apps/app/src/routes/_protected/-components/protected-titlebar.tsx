@@ -11,6 +11,7 @@ import { Button } from '@tamery/ui/components/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
@@ -22,7 +23,7 @@ import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { cn } from '@tamery/ui/utils/cn'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import type { CSSProperties, ComponentRef } from 'react'
+import type { CSSProperties, ComponentRef, ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -158,11 +159,13 @@ const ConnectionsDropdown = ({
   current,
   currentResourceId,
   onRemove,
+  children,
 }: {
   groups: ConnectionGroup[]
   current: Connection | undefined
   currentResourceId: string | undefined
   onRemove: (connection: Connection) => void
+  children: ReactNode
 }) => {
   const [open, setOpen] = useState(false)
   const { connectionStringsCollection } = useCollections()
@@ -212,6 +215,7 @@ const ConnectionsDropdown = ({
         align="start"
         className="max-h-[70vh] min-w-64 overflow-auto"
       >
+        {children}
         {groups.length === 0 && (
           <div className="text-muted-foreground px-2 py-1.5 text-sm">
             No connections yet
@@ -269,12 +273,12 @@ const ConnectionsDropdown = ({
 
 const ResourcesDropdown = ({
   connection,
-  resources,
   current,
+  children,
 }: {
   connection: Connection
-  resources: ConnectionResource[]
   current: ConnectionResource
+  children: ReactNode
 }) => (
   <DropdownMenu
     onOpenChange={(open) => {
@@ -310,22 +314,7 @@ const ResourcesDropdown = ({
       align="start"
       className="max-h-[70vh] min-w-48 overflow-auto"
     >
-      {resources.map((resource) => (
-        <DropdownMenuItem
-          key={resource.id}
-          render={
-            <ConnectionResourceLink
-              resourceId={resource.id}
-              activateOn="click"
-            />
-          }
-        >
-          <span data-mask className="truncate">
-            <ResourceLabel connection={connection} name={resource.name} />
-          </span>
-          {resource.id === current.id && <CurrentTick className="ml-auto" />}
-        </DropdownMenuItem>
-      ))}
+      {children}
     </DropdownMenuContent>
   </DropdownMenu>
 )
@@ -376,6 +365,24 @@ const ConnectionsBreadcrumb = ({
     current &&
     groups.find((group) => group.connection.id === current.connection.id)
 
+  const resourceItems =
+    current &&
+    currentGroup &&
+    currentGroup.resources.length > 1 &&
+    currentGroup.resources.map((resource) => (
+      <DropdownMenuItem
+        key={resource.id}
+        render={
+          <ConnectionResourceLink resourceId={resource.id} activateOn="click" />
+        }
+      >
+        <span data-mask className="truncate">
+          <ResourceLabel connection={current.connection} name={resource.name} />
+        </span>
+        {resource.id === resourceId && <CurrentTick className="ml-auto" />}
+      </DropdownMenuItem>
+    ))
+
   return (
     <>
       <ConnectionsDropdown
@@ -383,9 +390,16 @@ const ConnectionsBreadcrumb = ({
         current={current?.connection}
         currentResourceId={resourceId}
         onRemove={onRemove}
-      />
-      {current && currentGroup && currentGroup.resources.length > 1 && (
-        <>
+      >
+        {resourceItems && (
+          <DropdownMenuGroup className="md:hidden">
+            {resourceItems}
+            <DropdownMenuSeparator />
+          </DropdownMenuGroup>
+        )}
+      </ConnectionsDropdown>
+      {current && resourceItems && (
+        <div className="flex min-w-0 items-center max-md:hidden">
           <HugeiconsIcon
             icon={ArrowRight01Icon}
             strokeWidth={2}
@@ -394,10 +408,11 @@ const ConnectionsBreadcrumb = ({
           />
           <ResourcesDropdown
             connection={current.connection}
-            resources={currentGroup.resources}
             current={current.resource}
-          />
-        </>
+          >
+            {resourceItems}
+          </ResourcesDropdown>
+        </div>
       )}
     </>
   )
@@ -447,10 +462,10 @@ export const ProtectedTitleBar = () => {
               }
             />
           </div>
-          <CommandPaletteButton />
           <div className="flex h-full min-w-0 items-center justify-end gap-1">
             <VersionButton />
             <UpdateButton />
+            <CommandPaletteButton />
             <RunsOn />
             <OpenInWeb />
             <span className="bg-border mx-1 h-4 w-px shrink-0 self-center first:hidden" />

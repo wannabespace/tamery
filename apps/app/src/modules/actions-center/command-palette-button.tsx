@@ -9,7 +9,7 @@ import { actionCenterOpen } from './action-center-open'
 export const CommandPaletteButton = () => (
   <Button
     size="sm"
-    variant="outline-muted"
+    variant="ghost"
     aria-label="Search"
     onClick={() => actionCenterOpen.set(true)}
   >
