@@ -1,4 +1,5 @@
 export { aiKeys } from './ai-keys'
+export { aiMemories } from './ai-memories'
 export { aiProviders } from './ai-providers'
 export { aiFeature, aiUsage } from './ai-usage'
 export {

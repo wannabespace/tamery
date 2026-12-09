@@ -26,13 +26,13 @@ const LOGGED_TOOLS = {
   message_chat: null,
   open_query: null,
   open_table: null,
-  propose_note: null,
   query: 'query',
   read_chat: null,
   search_chats: null,
   search_saved_queries: 'search_saved_queries',
   search_schema: 'search_schema',
   spawn_agent: null,
+  update_memory: null,
   web_search: null,
 } as const satisfies Record<keyof ChatTools, McpTool | null>
 

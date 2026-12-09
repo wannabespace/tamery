@@ -59,7 +59,8 @@ export const attachChatStreamHandler = ChatRpcs.toLayerHandler(
           const restarted = yield* chatTurn.start({
             chat: {
               ...chat,
-              compactAt: chat.compactAt ?? user.chatCompactAt ?? null,
+              compactPercent:
+                chat.compactPercent ?? user.chatCompactPercent ?? null,
             },
             chatId: input.chatId,
             localTools: input.localTools,

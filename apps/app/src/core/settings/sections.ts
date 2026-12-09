@@ -6,7 +6,6 @@ import {
   CreditCardIcon,
   KeyboardIcon,
   McpServerIcon,
-  NoteIcon,
   PaintBoardIcon,
   SafeIcon,
   Settings02Icon,
@@ -17,6 +16,7 @@ import {
 
 import { queryClient } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
+import { aiMemoryQueryOptions } from '~/core/user/ai-memory'
 import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { mcpServersQueryOptions } from '~/core/user/mcp-servers'
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
@@ -38,7 +38,6 @@ import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
 import { SafeStorageSettings } from './safe-storage'
-import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
 // WARN(sync): Keep `keywords` in step with each page's group and row titles, and groups in order, since the sidebar labels a group above its first page.
@@ -55,7 +54,7 @@ export const settingsSections = [
       'Delete account',
     ],
     slug: 'account',
-    load: () => queryClient.prefetchQuery(rpc.ListSessions.queryOptions()),
+    load: () => queryClient.query(rpc.ListSessions.queryOptions()),
   },
   {
     component: BillingSettings,
@@ -89,9 +88,9 @@ export const settingsSections = [
     slug: 'billing',
     load: () =>
       Promise.all([
-        queryClient.prefetchQuery(subscriptionsQueryOptions),
-        queryClient.prefetchQuery(rpc.GetCredits.queryOptions()),
-        queryClient.prefetchQuery(rpc.ListInvoices.queryOptions()),
+        queryClient.query(subscriptionsQueryOptions),
+        queryClient.query(rpc.GetCredits.queryOptions()),
+        queryClient.query(rpc.ListInvoices.queryOptions()),
       ]),
   },
   {
@@ -109,7 +108,7 @@ export const settingsSections = [
     ],
     slug: 'usage',
     load: () =>
-      queryClient.prefetchQuery(
+      queryClient.query(
         rpc.GetAiUsage.queryOptions({
           input: { from: undefined, to: undefined },
         })
@@ -134,9 +133,9 @@ export const settingsSections = [
     slug: 'security',
     load: () =>
       Promise.all([
-        queryClient.prefetchQuery(passkeysQuery),
-        queryClient.prefetchQuery(accountsQuery),
-        queryClient.prefetchQuery(twoFactorMethodsQuery),
+        queryClient.query(passkeysQuery),
+        queryClient.query(accountsQuery),
+        queryClient.query(twoFactorMethodsQuery),
       ]),
   },
   {
@@ -166,12 +165,15 @@ export const settingsSections = [
       'Fallback',
       'Order',
       'Compact at',
+      'Memory',
+      'What Tamery AI remembers',
     ],
     slug: 'ai',
     load: () =>
       Promise.all([
-        queryClient.prefetchQuery(aiProvidersQueryOptions),
-        queryClient.prefetchQuery(mcpServersQueryOptions),
+        queryClient.query(aiProvidersQueryOptions),
+        queryClient.query(mcpServersQueryOptions),
+        queryClient.query(aiMemoryQueryOptions),
       ]),
   },
   {
@@ -187,7 +189,7 @@ export const settingsSections = [
       'Replace value',
     ],
     slug: 'safe-storage',
-    load: () => queryClient.prefetchQuery(rpc.ListSafeEntries.queryOptions()),
+    load: () => queryClient.query(rpc.ListSafeEntries.queryOptions()),
   },
   {
     component: GeneralSettings,
@@ -290,13 +292,5 @@ export const settingsSections = [
       'Leave workspace',
     ],
     slug: 'workspace',
-  },
-  {
-    component: SchemaNotesSettings,
-    group: 'Workspace',
-    icon: NoteIcon,
-    label: 'Schema notes',
-    keywords: ['Notes', 'AI context'],
-    slug: 'schema-notes',
   },
 ]

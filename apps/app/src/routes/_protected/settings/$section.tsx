@@ -1,3 +1,4 @@
+import { noop } from '@tamery/shared/utils'
 import {
   createFileRoute,
   getRouteApi,
@@ -36,7 +37,7 @@ export const Route = createFileRoute('/_protected/settings/$section')({
     if (!section) {
       throw notFound()
     }
-    void section.load?.()
+    section.load?.().catch(noop)
     return section
   },
   component: SettingsSectionPage,

@@ -155,7 +155,6 @@ export const Runner = () => {
   const statements = runnerStatements({ ...tab, dialect })
   const language = getQueryLanguage(dialect)
   const aiEdit = useAiEdit({
-    connectionResourceId: connectionResource.id,
     connectionType: connection.type,
     editorRef,
   })
