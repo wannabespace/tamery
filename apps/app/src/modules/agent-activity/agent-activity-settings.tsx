@@ -101,11 +101,13 @@ export const AgentActivitySettings = () => {
         Tamery AI, kept on this device. The rows they read are never stored.
       </p>
       {calls.length === 0 ? (
-        <IconEmpty
-          icon={Activity01Icon}
-          title="No agent activity yet"
-          description="Calls show up here when an agent reads or changes a connection."
-        />
+        <SettingsGroup>
+          <IconEmpty
+            icon={Activity01Icon}
+            title="No agent activity yet"
+            description="Calls show up here when an agent reads or changes a connection."
+          />
+        </SettingsGroup>
       ) : (
         <SettingsGroup
           title={`${shown.length} of ${calls.length} calls`}

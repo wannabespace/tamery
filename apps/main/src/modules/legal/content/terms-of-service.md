@@ -132,6 +132,5 @@ We may update these terms. We will notify you of material changes by email or in
 
 - **In the app**: **Support** in the avatar menu
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
-- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)

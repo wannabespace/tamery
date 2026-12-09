@@ -90,6 +90,7 @@ export const pickRunsOn = (connectionId: string, runsOn: RunsOn) => {
 export const useRunsOnMenu = (connectionId: string): AppMenuNode | null => {
   const runsOn = useConnectionRunsOn(connectionId)
   const options = useConnectionRunsOnOptions(connectionId)
+  const route = useMachineRouteById(runsOn)
   if (options.length === 0) {
     return null
   }
@@ -106,6 +107,16 @@ export const useRunsOnMenu = (connectionId: string): AppMenuNode | null => {
         type: 'radio',
         value: runsOn,
       },
+      ...(route && !route.pairing
+        ? [
+            { type: 'separator' as const },
+            { label: 'Not connected to this app', type: 'label' as const },
+            {
+              label: 'Connect',
+              onSelect: () => connectPickedMachine(runsOn),
+            },
+          ]
+        : []),
     ],
     label: 'Runs on',
     type: 'sub',

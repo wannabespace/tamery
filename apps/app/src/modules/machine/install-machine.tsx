@@ -26,8 +26,8 @@ const START_COMMAND = 'tamery machine'
 const DesktopSteps = () => (
   <>
     <SettingsRow
-      title="1. Install the desktop app on that computer"
-      description="For a Mac, Windows or Linux computer you use yourself."
+      title="1. Install the desktop app there"
+      description="On the computer that reaches your databases."
     >
       <Button
         variant="outline"
@@ -47,7 +47,7 @@ const DesktopSteps = () => (
     </SettingsRow>
     <SettingsRow
       title="2. Sign in there with this account"
-      description="The computer appears in Your machines."
+      description="It shows up in Your machines, but nothing connects yet."
     />
   </>
 )
@@ -61,8 +61,8 @@ const CliSteps = () => {
   return (
     <>
       <SettingsRow
-        title="1. Install the CLI on that computer"
-        description="For a server, or a computer without the desktop app."
+        title="1. Install the CLI there"
+        description="On the computer that reaches your databases, such as a server."
       >
         <CopyIconButton
           label="Copy command"
@@ -88,7 +88,7 @@ const CliSteps = () => {
             2. Run <InlineCode>{START_COMMAND}</InlineCode> there
           </span>
         }
-        description="Sign in with this account. The computer appears in Your machines."
+        description="Sign in with this account. It shows up in Your machines, but nothing connects yet."
       >
         <CopyIconButton
           label="Copy command"
@@ -105,17 +105,17 @@ const CliSteps = () => {
 const SharedSteps = () => (
   <>
     <SettingsRow
-      title="3. Give it an address, unless it is this computer"
+      title="3. Give it an address"
       description={
         <>
-          An https:// address that reaches it from here.{' '}
-          {!window.electron && <MachineAddressDocs />}
+          An https:// address your other devices reach. Skip it when you query
+          from that same computer. {!window.electron && <MachineAddressDocs />}
         </>
       }
     />
     <SettingsRow
-      title="4. Choose it under Runs on in a connection"
-      description="Then allow this app on that computer."
+      title="4. Choose it under Runs on"
+      description="On the device you query from, in a connection’s settings. Then click Allow on the machine."
     />
   </>
 )
