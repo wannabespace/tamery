@@ -49,9 +49,9 @@
     "mysql2": "catalog:",
     "path-browserify": "^1.0.1",
     "pg": "catalog:",
-    "posthog-react-native": "4.90.1",
+    "posthog-react-native": "5.0.2",
     "process": "^0.11.10",
-    "react": "19.3.0",
+    "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-quick-crypto": "^1.1.10",
@@ -65,7 +65,7 @@
     "util": "^0.12.5"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
+    "@babel/core": "^8.1.5",
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
     "typescript": "catalog:"
