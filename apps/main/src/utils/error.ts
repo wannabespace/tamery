@@ -4,7 +4,7 @@ import {
 } from '@tamery/shared/constants'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import { Predicate } from 'effect'
+import { Predicate, Schema } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
@@ -43,6 +43,11 @@ export const handleError = async (error: unknown) => {
           error.reason._tag === 'HttpError' &&
           error.reason.kind === 'TransportError')
       : false
+
+  if (Schema.isSchemaError(error)) {
+    handleUpdateRequired()
+    return
+  }
 
   if (shouldIgnoreError) {
     return
