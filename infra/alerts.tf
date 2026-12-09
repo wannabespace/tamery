@@ -42,18 +42,31 @@ locals {
     "RPC server errors"    = { filter = "${local.rpc_failures} metric.labels.status=monitoring.regex.full_match(\"5..\")", aligner = "ALIGN_RATE", threshold = 0.1 }
     "RPC rate limited"     = { filter = "${local.rpc_failures} metric.labels.status=\"429\"", aligner = "ALIGN_RATE", threshold = 0.5 }
     "RPC sign-in failures" = { filter = "${local.rpc_failures} metric.labels.status=\"401\"", aligner = "ALIGN_RATE", threshold = 1 }
-    "Job failed"           = { filter = "metric.type=\"run.googleapis.com/job/completed_execution_count\" resource.type=\"cloud_run_job\" metric.labels.result=\"failed\"", aligner = "ALIGN_RATE", threshold = 0 }
     "Too many instances"   = { filter = "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\" metric.labels.state=\"active\"", aligner = "ALIGN_MEAN", threshold = 4 }
     "Database CPU"         = { filter = "metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
     "Database memory"      = { filter = "metric.type=\"cloudsql.googleapis.com/database/memory/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.9 }
     "Database disk"        = { filter = "metric.type=\"cloudsql.googleapis.com/database/disk/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
     "Redis memory"         = { filter = "metric.type=\"redis.googleapis.com/stats/memory/usage_ratio\" resource.type=\"redis_instance\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
   }
+
+  # WARN(engine): Coarsen the 1m step only if a completion sample is still visible at the next step.
+  job_last_completion_at = {
+    for result in ["failed", "succeeded"] :
+    result => format(
+      "max by (job_name, location) (max_over_time((timestamp(run_googleapis_com:job_completed_execution_count{monitored_resource=\"cloud_run_job\",result=\"%s\"} > 0))[7d:1m]))",
+      result,
+    )
+  }
 }
 
 moved {
   from = google_monitoring_alert_policy.audit["Deploy outside GitHub Actions"]
   to   = google_monitoring_alert_policy.audit["Deploy outside the Deploy workflow"]
+}
+
+moved {
+  from = google_monitoring_alert_policy.metric["Job failed"]
+  to   = google_monitoring_alert_policy.job_failed
 }
 
 resource "google_monitoring_alert_policy" "audit" {
@@ -126,6 +139,23 @@ resource "google_monitoring_alert_policy" "metric" {
         alignment_period   = "300s"
         per_series_aligner = each.value.aligner
       }
+    }
+  }
+}
+
+# WARN(engine): PromQL ignores auto_close; past 8d a 5m evaluation is rejected, and a failure older than 7d ages out.
+resource "google_monitoring_alert_policy" "job_failed" {
+  display_name          = "Job failed"
+  combiner              = "OR"
+  notification_channels = [google_monitoring_notification_channel.email.id]
+
+  conditions {
+    display_name = "Job failed"
+
+    condition_prometheus_query_language {
+      duration            = "0s"
+      evaluation_interval = "300s"
+      query               = "((${local.job_last_completion_at.failed}) > (${local.job_last_completion_at.succeeded})) or ((${local.job_last_completion_at.failed}) unless (${local.job_last_completion_at.succeeded}))"
     }
   }
 }
