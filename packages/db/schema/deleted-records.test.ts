@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test'
 import { readdirSync } from 'node:fs'
 
-import { z } from 'zod'
-
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 const KEEP_DELETED_RECORD_TRIGGER =
   /CREATE TRIGGER "keep_deleted_record" AFTER DELETE ON "(?<table>\w+)"/gu
+const TABLE_CHANGE =
+  /CREATE TABLE "(?<created>\w+)"|DROP TABLE "(?<dropped>\w+)"|ALTER TABLE "(?<from>\w+)" RENAME TO "(?<to>\w+)"/gu
 const TABLES_NOT_KEPT = [
   'accounts',
   'ai_keys',
@@ -27,29 +27,32 @@ const TABLES_NOT_KEPT = [
   'verifications',
 ]
 
-const snapshot = z.object({
-  ddl: z.array(z.object({ entityType: z.string(), name: z.string() })),
-})
-
+// WARN(contract): drizzle-kit 1.0 snapshots hold diffs, not the schema, so the tables come from replaying the migrations.
 test('every table keeps its deleted rows or is listed as left out', async () => {
-  const migrations = readdirSync(MIGRATIONS).toSorted()
-  const latest = snapshot.parse(
-    await Bun.file(
-      new URL(`${migrations.at(-1)}/snapshot.json`, MIGRATIONS)
-    ).json()
+  const migrations = await Promise.all(
+    readdirSync(MIGRATIONS)
+      .toSorted()
+      .map((migration) =>
+        Bun.file(new URL(`${migration}/migration.sql`, MIGRATIONS)).text()
+      )
   )
-  const sql = await Promise.all(
-    migrations.map((migration) =>
-      Bun.file(new URL(`${migration}/migration.sql`, MIGRATIONS)).text()
-    )
-  )
-  const tables = latest.ddl
-    .filter(({ entityType }) => entityType === 'tables')
-    .map(({ name }) => name)
+  const sql = migrations.join('\n')
+  const tables = new Set<string>()
+  for (const { groups } of sql.matchAll(TABLE_CHANGE)) {
+    if (groups?.created) {
+      tables.add(groups.created)
+    }
+    tables.delete(groups?.dropped ?? groups?.from ?? '')
+    if (groups?.to) {
+      tables.add(groups.to)
+    }
+  }
   const kept = Array.from(
-    sql.join('\n').matchAll(KEEP_DELETED_RECORD_TRIGGER),
+    sql.matchAll(KEEP_DELETED_RECORD_TRIGGER),
     (match) => match.groups?.table
-  ).filter((table) => table !== undefined && tables.includes(table))
+  ).filter((table) => table !== undefined && tables.has(table))
 
-  expect([...kept, ...TABLES_NOT_KEPT].toSorted()).toEqual(tables.toSorted())
+  expect([...kept, ...TABLES_NOT_KEPT].toSorted()).toEqual(
+    [...tables].toSorted()
+  )
 })
