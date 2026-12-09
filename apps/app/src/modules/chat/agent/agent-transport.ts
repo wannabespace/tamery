@@ -3,7 +3,6 @@ import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import { isAgentSignedOut } from '@tamery/shared/ai/provider'
-import { AiProviderUnreachable } from '@tamery/shared/errors/ai'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
@@ -15,6 +14,7 @@ import { runtime } from '~/core/runtime/runtime'
 
 import { chatProviderPinsValue } from '../stores'
 import { createAcpChunks } from './acp-chunks'
+import { AgentUnanswered } from './errors'
 
 interface AgentProvider {
   agentId: string
@@ -104,15 +104,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
   }
   const acp = window.electron?.acp
   if (!acp) {
-    return yield* fallBack(
-      new AiProviderUnreachable({
-        message: 'This window cannot start agents.',
-      }),
-      {
-        ...answering,
-        status: 'unavailable',
-      }
-    )
+    return yield* Effect.die('This window cannot start agents.')
   }
   const chunks = createAcpChunks()
   let live = true
@@ -203,7 +195,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
               stopListening?.()
               cancels.set(turn.chatId, acp.cancel(turn.chatId).catch(noop))
               return Effect.fail(
-                new AiProviderUnreachable({
+                new AgentUnanswered({
                   message: `${provider.name} sent nothing in time.`,
                 })
               )
@@ -212,7 +204,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         )
         if (!answered) {
           return yield* Effect.fail(
-            new AiProviderUnreachable({
+            new AgentUnanswered({
               message: `${provider.name} sent no answer.`,
             })
           )

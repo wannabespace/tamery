@@ -1,5 +1,4 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
-import { isProxyFailure } from '@tamery/connection/diagnose'
 import { toError } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
@@ -9,6 +8,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 import { posthog } from '~/core/analytics/posthog'
+import { ProxyUnreachable } from '~/core/api/errors'
 import { failedAttempt } from '~/core/api/failed-attempt'
 import { useDiagnosis } from '~/core/connection/diagnosis'
 import { useConnectionContext } from '~/core/connection/route'
@@ -26,7 +26,7 @@ export const ConnectionFailure = ({
   const diagnosis = useDiagnosis(connection.id, error)
 
   useEffect(() => {
-    if (isProxyFailure(error.message) && failedAttempt(error).online) {
+    if (error instanceof ProxyUnreachable && failedAttempt(error).online) {
       posthog.captureException(error)
     }
   }, [error])

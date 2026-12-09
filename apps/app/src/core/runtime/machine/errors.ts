@@ -1,5 +1,6 @@
 import type { PairBrowser } from '@tamery/cli/src/machine/rpcs'
-import { Data } from 'effect'
+import { withMessage } from '@tamery/shared/errors/http'
+import { Data, Schema } from 'effect'
 import type { Rpc } from 'effect/rpc'
 
 import { getNotPairedMessage } from './not-paired'
@@ -34,16 +35,17 @@ export class MachineUnreachable extends Data.TaggedError('MachineUnreachable')<{
   message: string
 }> {}
 
-export class MachineForgotten extends Data.TaggedError('MachineForgotten')<{
-  message: string
-}> {}
+export class MachineForgotten extends Schema.TaggedError<MachineForgotten>()(
+  'MachineForgotten',
+  { message: Schema.String }
+) {}
 
-export class FoundPasswordNotKept extends Data.TaggedError(
-  'FoundPasswordNotKept'
-) {
-  override readonly message =
+export class FoundPasswordNotKept extends Schema.TaggedError<FoundPasswordNotKept>()(
+  'FoundPasswordNotKept',
+  withMessage(
     "The machine couldn't keep this database's saved password. Enter it in the connection."
-}
+  )
+) {}
 
 export class PairingFailed extends Data.TaggedError('PairingFailed')<{
   message: string

@@ -1,11 +1,10 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatDataParts } from '@tamery/ai/tools'
-import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import type { DataUIPart } from 'ai'
 import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
-import { StatementRefused } from '~/core/agent/errors'
+import { ToolCallRefused } from '~/core/agent/errors'
 import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/core/runtime/abort'
@@ -34,7 +33,7 @@ export const runSql = Effect.fn(function* runSql({
     getCollections().connectionsResourcesCollection.get(connectionResourceId)
   if (!resource) {
     return yield* Effect.fail(
-      new ConnectionResourceNotFound({
+      new ToolCallRefused({
         message: "This chat's database is no longer open.",
       })
     )
@@ -50,7 +49,7 @@ export const runSql = Effect.fn(function* runSql({
       Effect.gen(function* runStatement() {
         if (target.connectionId !== resource.connectionId) {
           return yield* Effect.fail(
-            new StatementRefused({
+            new ToolCallRefused({
               message: 'This chat can only run changes on its own connection.',
             })
           )

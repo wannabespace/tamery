@@ -5,7 +5,11 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { Deferred, Effect, Exit } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
-import { StoppedByUser, SubagentStopped } from '~/core/agent/errors'
+import {
+  StoppedByUser,
+  SubagentStopped,
+  ToolCallRefused,
+} from '~/core/agent/errors'
 import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
@@ -56,9 +60,9 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     )
   if (running.length >= MAX_RUNNING) {
     return yield* Effect.fail(
-      new Error(
-        `At most ${MAX_RUNNING} subagents run at once; wait for one to report.`
-      )
+      new ToolCallRefused({
+        message: `At most ${MAX_RUNNING} subagents run at once; wait for one to report.`,
+      })
     )
   }
 
@@ -139,10 +143,14 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     Deferred.doneUnsafe(report, Effect.fail(new StoppedByUser()))
   }
   signal.addEventListener('abort', abort, { once: true })
-  void child.sendMessage({
-    parts: [{ text: input.task, type: 'text' }],
-    role: 'user',
-  })
+  if (signal.aborted) {
+    abort()
+  } else {
+    void child.sendMessage({
+      parts: [{ text: input.task, type: 'text' }],
+      role: 'user',
+    })
+  }
 
   return yield* Deferred.await(report).pipe(
     Effect.onInterrupt(() => Effect.sync(stopChild)),

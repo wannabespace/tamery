@@ -6,6 +6,7 @@ import { resourceIndexesQueryOptions } from '~/core/queries/indexes/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 
+import { ToolCallRefused } from './errors'
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
 
@@ -14,7 +15,7 @@ export const describeTable = Effect.fn(function* describeTable({
   table,
   ...target
 }: AgentTarget & { schema: string; table: string }) {
-  const { resource: connectionResource } = resolveResource(target)
+  const { resource: connectionResource } = yield* resolveResource(target)
   const inTable = (row: { schema: string; table: string }) =>
     row.schema === schema && row.table === table
   const [columns, constraints, indexes, enums, catalog] = yield* Effect.all(
@@ -33,9 +34,9 @@ export const describeTable = Effect.fn(function* describeTable({
   )
   if (columns.length === 0) {
     return yield* Effect.fail(
-      new Error(
-        `No table "${schema}"."${table}". Call list_tables for its tables.`
-      )
+      new ToolCallRefused({
+        message: `No table "${schema}"."${table}". Call list_tables for its tables.`,
+      })
     )
   }
 

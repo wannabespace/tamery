@@ -2,6 +2,7 @@ import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
+import { toError } from '@tamery/shared/utils'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Option, Stream } from 'effect'
@@ -75,6 +76,7 @@ const leadingAgents = Effect.fn(function* leadingAgents(
   const providers = yield* Effect.promise(() =>
     queryClient.query({
       ...aiProvidersQueryOptions,
+      networkMode: 'always',
       staleTime: Number.POSITIVE_INFINITY,
     })
   )
@@ -330,7 +332,13 @@ export const getChatInstance = memoize(
                               })
                             ).pipe(
                               Effect.ignore,
-                              Effect.andThen(Effect.fail(failure))
+                              Effect.andThen(
+                                Effect.fail(
+                                  new PinnedProviderUnavailable({
+                                    message: toError(failure).message,
+                                  })
+                                )
+                              )
                             )
                           : tryFrom(index + 1, [...failedProviders, failed]),
                       fresh:

@@ -2,12 +2,13 @@ import { ProxyRpcs } from '@tamery/proxy/rpcs'
 import { RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Effect, Layer } from 'effect'
-import { RpcClient, RpcClientError } from 'effect/rpc'
+import type { RpcClientError } from 'effect/rpc'
+import { RpcClient } from 'effect/rpc'
 
 import { handleUpdateRequired } from '~/utils/error'
 
 import { bearerToken } from '../auth/auth'
-import { ProxyUnreachable } from './errors'
+import { getRpcFailure, ProxyUnreachable } from './errors'
 import { proxyUrl } from './urls'
 
 export class ProxyClient extends Context.Service<
@@ -31,15 +32,14 @@ export class ProxyClient extends Context.Service<
   )
 }
 
-const isUnanswered = (error: unknown): error is RpcClientError.RpcClientError =>
-  error instanceof RpcClientError.RpcClientError &&
-  error.reason._tag !== 'RpcClientDefect'
+const isUnreached = (error: unknown): error is RpcClientError.RpcClientError =>
+  getRpcFailure(error) === 'unreached'
 
 export const catchProxyUnreachable = <A, E, R>(
   effect: Effect.Effect<A, E, R>
 ) =>
   effect.pipe(
-    Effect.catchIf(isUnanswered, (cause) =>
+    Effect.catchIf(isUnreached, (cause) =>
       Effect.fail(new ProxyUnreachable({ cause }))
     )
   )

@@ -9,6 +9,7 @@ import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
+import { DECLINED } from '~/core/agent/errors'
 import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
@@ -31,7 +32,6 @@ type ToolCall = Exclude<
   { dynamic: true } | { toolName: 'ask_user' | 'execute' }
 >
 
-export const DECLINED = 'The user declined to run this statement.'
 export const RELAYED_OWN_ONLY =
   "A message from another chat may only read this chat's own connection. Answer with what you can read here; the user can ask in a chat of that connection."
 export const READ_ONLY =
@@ -91,7 +91,7 @@ const getReadOutput = Effect.fn(function* getReadOutput(
     }
     case 'create_share': {
       const { appActions } = yield* loadAppActions
-      return appActions.createShare(toolCall.input)
+      return yield* appActions.createShare(toolCall.input)
     }
     case 'export_result': {
       const { appActions } = yield* loadAppActions
@@ -105,11 +105,11 @@ const getReadOutput = Effect.fn(function* getReadOutput(
     }
     case 'open_query': {
       const { appActions } = yield* loadAppActions
-      return appActions.openQuery(toolCall.input)
+      return yield* appActions.openQuery(toolCall.input)
     }
     case 'open_table': {
       const { appActions } = yield* loadAppActions
-      return appActions.openTable(toolCall.input)
+      return yield* appActions.openTable(toolCall.input)
     }
     case 'describe_table': {
       return yield* agentDatabase.describeTable(toolCall.input)
@@ -133,7 +133,7 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       return pastChats.search(toolCall.input, chat.id)
     }
     case 'search_saved_queries': {
-      return agentDatabase.searchSavedQueries(toolCall.input)
+      return yield* agentDatabase.searchSavedQueries(toolCall.input)
     }
     case 'search_schema': {
       return yield* agentDatabase.searchSchema(toolCall.input)
@@ -398,9 +398,8 @@ export const chatToolRuns = {
       )
     )
     if (Exit.isFailure(result)) {
-      const error = new Error(failureMessage(result.cause))
-      fail(chat, 'execute', toolCallId, error.message)
-      return yield* Effect.fail(error)
+      fail(chat, 'execute', toolCallId, failureMessage(result.cause))
+      return yield* Effect.failCause(result.cause)
     }
     void chat.addToolOutput({
       output: result.value,

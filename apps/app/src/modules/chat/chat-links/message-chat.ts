@@ -2,7 +2,6 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
-import { ChatNotFound } from '@tamery/shared/errors/chat'
 import { noop } from '@tamery/shared/utils'
 import { Deferred, Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
@@ -38,7 +37,9 @@ export const messageChat = Effect.fn(function* messageChat({
     !connectionsResourcesCollection.has(target.connectionResourceId)
   ) {
     return yield* Effect.fail(
-      new ChatNotFound({ message: `No chat has the id "${input.chatId}".` })
+      new ToolCallRefused({
+        message: `No chat has the id "${input.chatId}".`,
+      })
     )
   }
   if (target.id === sender.id) {
@@ -114,23 +115,27 @@ export const messageChat = Effect.fn(function* messageChat({
       report('waiting', message)
     }
   })
-  void instance.sendMessage({
-    id: messageId,
-    parts: [
-      {
-        data: {
-          chatId: sender.id,
-          title: chatsCollection.get(sender.id)?.title ?? null,
-        },
-        type: 'data-sender',
-      },
-      { text: input.message, type: 'text' },
-    ],
-    role: 'user',
-  })
   const abort = () =>
     Deferred.doneUnsafe(answered, Effect.fail(new StoppedByUser()))
   signal.addEventListener('abort', abort, { once: true })
+  if (signal.aborted) {
+    abort()
+  } else {
+    void instance.sendMessage({
+      id: messageId,
+      parts: [
+        {
+          data: {
+            chatId: sender.id,
+            title: chatsCollection.get(sender.id)?.title ?? null,
+          },
+          type: 'data-sender',
+        },
+        { text: input.message, type: 'text' },
+      ],
+      role: 'user',
+    })
+  }
   return yield* Deferred.await(answered).pipe(
     Effect.ensuring(
       Effect.sync(() => {

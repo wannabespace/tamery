@@ -13,7 +13,7 @@ export const searchSchema = Effect.fn(function* searchSchema({
   query,
   ...target
 }: AgentTarget & { query: string }) {
-  const { resource: connectionResource } = resolveResource(target)
+  const { resource: connectionResource } = yield* resolveResource(target)
   const terms = query.split(/\s+/u).filter(Boolean)
   const matches = (...texts: (string | null)[]) =>
     terms.some((term) => matchesSearch(term, ...texts))

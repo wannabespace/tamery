@@ -13,12 +13,13 @@ import { useSubscription } from 'seitu/react'
 
 import { Link } from '~/components/link'
 import { posthog } from '~/core/analytics/posthog'
+import { getRpcFailure } from '~/core/api/errors'
 import {
   getChatBlock,
   isChatBlockError,
   useAiProviders,
 } from '~/core/user/ai-providers'
-import { isServerError, isUnreachable } from '~/utils/error'
+import { isServerError } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'
 import {
@@ -29,7 +30,11 @@ import {
 import { ChatBlocked, forgetCheckout, useChatAccess } from './chat-blocked'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
-  if (isUnreachable(error)) {
+  const failure = getRpcFailure(error)
+  if (
+    failure === 'unreached' ||
+    (failure === 'answered' && !navigator.onLine)
+  ) {
     return (
       <>
         <AlertTitle>Couldn’t reach Tamery</AlertTitle>

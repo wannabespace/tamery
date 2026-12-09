@@ -1,13 +1,12 @@
 import {
-  PROXY_ERROR_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import { Predicate, Schema } from 'effect'
-import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
+import { getRpcFailure, ProxyUnreachable } from '~/core/api/errors'
 import { fullSignOut } from '~/core/auth/auth'
 import { isAuthLocation } from '~/core/auth/last-location'
 import { isSessionExpiredError } from '~/core/auth/session-error'
@@ -19,16 +18,6 @@ const getErrorMessage = (error: unknown) =>
   typeof error.error.message === 'string'
     ? error.error.message
     : (error as Error)?.message) || UNKNOWN_ERROR_MESSAGE
-
-const isTransportFailure = (error: unknown) =>
-  Predicate.isTagged(error, 'RpcClientError') &&
-  Predicate.hasProperty(error, 'reason') &&
-  !Predicate.isTagged(error.reason, 'RpcClientDefect')
-
-export const isUnreachable = (error: unknown) =>
-  error instanceof RpcClientError.RpcClientError &&
-  error.reason._tag === 'HttpError' &&
-  error.reason.kind === 'TransportError'
 
 /** WARN(contract): A failure the rpc declares is answered with its own message, whatever its status; only an undeclared one is the server's fault. */
 export const isServerError = (error: unknown) =>
@@ -43,14 +32,15 @@ export const handleError = async (error: unknown, silent = false) => {
     return
   }
 
+  const failure = getRpcFailure(error)
   const shouldIgnoreError =
-    isTransportFailure(error) ||
+    (failure !== null && failure !== 'defect') ||
+    error instanceof ProxyUnreachable ||
     (error instanceof Error
       ? error.name === 'AbortError' ||
         error.message.includes('net::') ||
         error.message.toLowerCase().includes('failed to fetch') ||
-        error.message.toLowerCase().includes('cannot parse response body') ||
-        error.message.includes(PROXY_ERROR_MESSAGE)
+        error.message.toLowerCase().includes('cannot parse response body')
       : false)
 
   if (Schema.isSchemaError(error)) {

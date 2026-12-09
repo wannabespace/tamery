@@ -22,7 +22,7 @@ import { workspaceSelection } from '~/core/workspace/utils'
 
 import { columnValues } from './column-values'
 import { describeTable } from './describe-table'
-import { StatementRefused, ToolCallRefused } from './errors'
+import { ToolCallRefused } from './errors'
 import { safeEntries } from './safe-entries'
 import { safeRuns } from './safe-runs'
 import { searchSavedQueries } from './saved-queries'
@@ -77,7 +77,7 @@ const checkWrite = Effect.fn(function* checkWrite(
   const language = getQueryLanguage(dialect)
   if (language.split(sql).length !== 1) {
     return yield* Effect.fail(
-      new StatementRefused({
+      new ToolCallRefused({
         message:
           'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).',
       })
@@ -85,7 +85,7 @@ const checkWrite = Effect.fn(function* checkWrite(
   }
   if (safeEntries.inText(sql, dialect)) {
     return yield* Effect.fail(
-      new StatementRefused({
+      new ToolCallRefused({
         message:
           "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}}).",
       })
@@ -127,10 +127,10 @@ export const agentDatabase = {
     statement: sql,
     ...target
   }: Statement) {
-    const { connection, resource } = resolveTarget(target)
+    const { connection, resource } = yield* resolveTarget(target)
     if (safeStorage.names(sql).length > 0) {
       return yield* Effect.fail(
-        new StatementRefused({
+        new ToolCallRefused({
           message:
             'A statement using a safe storage entry runs only through execute, which waits for the user to press Run.',
         })
@@ -138,7 +138,7 @@ export const agentDatabase = {
     }
     if (!getQueryLanguage(getDialect(connection.type)).readsOnly(sql)) {
       return yield* Effect.fail(
-        new StatementRefused({
+        new ToolCallRefused({
           message:
             'Only one read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN, or a MongoDB find, aggregate, count or distinct) runs at a time.',
         })
@@ -161,7 +161,7 @@ export const agentDatabase = {
     statement: sql,
     ...target
   }: Statement) {
-    const { connection, resource } = resolveTarget(target)
+    const { connection, resource } = yield* resolveTarget(target)
     const { dialect, language } = yield* checkWrite(sql, connection)
     const params = yield* getQueryParams(connection, resource)
     const estimator =
@@ -221,7 +221,7 @@ export const agentDatabase = {
     statement: sql,
     ...target
   }: Statement & { analyze: boolean }) {
-    const { connection, resource } = resolveTarget(target)
+    const { connection, resource } = yield* resolveTarget(target)
     const dialect = getDialect(connection.type)
     const [statement, ...rest] = isSqlDialect(dialect)
       ? splitStatements(sql, dialects[dialect])
@@ -232,7 +232,7 @@ export const agentDatabase = {
       !EXPLAINED_COMMANDS.has(statement.tokens[0]?.text.toUpperCase() ?? '')
     ) {
       return yield* Effect.fail(
-        new StatementRefused({
+        new ToolCallRefused({
           message:
             'Explain one SQL statement that starts with SELECT, WITH, INSERT, UPDATE, DELETE or MERGE.',
         })
@@ -240,7 +240,7 @@ export const agentDatabase = {
     }
     if (analyze && !getQueryLanguage(dialect).readsOnly(sql)) {
       return yield* Effect.fail(
-        new StatementRefused({
+        new ToolCallRefused({
           message:
             'analyze runs the statement, so only a read takes it. Explain this one without analyze.',
         })
@@ -255,7 +255,7 @@ export const agentDatabase = {
     schema,
     ...target
   }: AgentTarget & { schema?: string | null }) {
-    const { connection, resource } = resolveResource(target)
+    const { connection, resource } = yield* resolveResource(target)
     const { schemas } = yield* fetchForAgent(
       resourceTablesAndSchemasQueryOptions({ connectionResource: resource })
     )

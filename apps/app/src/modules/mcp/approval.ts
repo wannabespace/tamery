@@ -36,7 +36,7 @@ const request = Effect.fn(function* request({
   sql: string
 }) {
   if (signal.aborted) {
-    return yield* Effect.fail(signal.reason)
+    return yield* Effect.fail(new ApprovalAbandoned())
   }
   const id = crypto.randomUUID()
   const estimated = yield* estimate.pipe(

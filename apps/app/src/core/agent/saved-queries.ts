@@ -1,4 +1,5 @@
 import { matchesSearch } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
 
@@ -7,11 +8,11 @@ import { resolveResource } from './target'
 
 const SAVED_QUERIES_LIMIT = 20
 
-export const searchSavedQueries = ({
+export const searchSavedQueries = Effect.fn(function* searchSavedQueries({
   query,
   ...target
-}: AgentTarget & { query: string }) => {
-  const { resource } = resolveResource(target)
+}: AgentTarget & { query: string }) {
+  const { resource } = yield* resolveResource(target)
   const terms = query.split(/\s+/u)
   const found = getCollections()
     .queriesCollection.toArray.filter(
@@ -26,4 +27,4 @@ export const searchSavedQueries = ({
       .map(({ name, query: sql, updatedAt }) => ({ name, sql, updatedAt })),
     truncated: found.length > SAVED_QUERIES_LIMIT,
   }
-}
+})
