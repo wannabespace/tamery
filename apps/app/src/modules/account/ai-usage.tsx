@@ -62,7 +62,7 @@ export const AiUsage = () => {
 
   return (
     <SettingsGroup
-      title="Usage"
+      title="By month"
       action={
         <Popover>
           <PopoverTrigger

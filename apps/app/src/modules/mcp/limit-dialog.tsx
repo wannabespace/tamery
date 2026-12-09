@@ -40,7 +40,7 @@ export const LimitDialog = () => {
           </Button>
           <Button
             render={
-              <Link to="/settings/$section" params={{ section: 'account' }} />
+              <Link to="/settings/$section" params={{ section: 'billing' }} />
             }
             onClick={close}
           >

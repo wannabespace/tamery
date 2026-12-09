@@ -3,8 +3,8 @@ import { z } from 'zod'
 
 const SECTIONS: Partial<Record<string, string>> = {
   authentication: 'security',
-  billing: 'account',
-  credits: 'ai',
+  billing: 'billing',
+  credits: 'billing',
   settings: 'account',
 }
 
