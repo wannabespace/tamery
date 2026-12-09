@@ -20,14 +20,14 @@ export const MachineNotPaired = ({ route }: { route: MachineRoute }) => {
   const name = <span data-mask>{route.name}</span>
 
   let description = (
-    <>Connect this browser to {name} to run this connection’s queries there.</>
+    <>Connect this app to {name} to run this connection’s queries there.</>
   )
   if (connect.error) {
     description = <FetchingReason reason={connect.error.message} />
   } else if (connect.code) {
     description = (
       <>
-        Allow this browser on {name} only if it shows{' '}
+        Allow this app on {name} only if it shows{' '}
         <InlineCode>{connect.code}</InlineCode>.
       </>
     )
