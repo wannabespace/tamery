@@ -76,8 +76,10 @@ export const ChatRow = Schema.Struct({
     Schema.Struct({ summary: Schema.String, throughMessageId: Schema.String })
   ),
   connectionResourceId: Schema.String,
+  lastMessageAt: Schema.NullOr(Schema.Date),
   parentChatId: Schema.NullOr(Schema.String),
   pinnedAt: Schema.NullOr(Schema.Date),
+  status: Schema.NullOr(Schema.Literal('waiting')),
   title: Schema.NullOr(Schema.String),
 })
 
