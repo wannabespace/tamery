@@ -177,7 +177,7 @@ const ConnectionsDropdown = ({
             variant="ghost"
             size="sm"
             // oxlint-disable-next-line shadcn/no-restyle -- title-bar pickers sit tighter than a toolbar button
-            className="max-w-64 min-w-0 shrink gap-1.5 px-2"
+            className="max-w-64 min-w-0 shrink gap-1.5 px-2 max-md:px-1"
           />
         }
       >
@@ -188,7 +188,7 @@ const ConnectionsDropdown = ({
               provider={current.provider}
               className="size-4 shrink-0"
             />
-            <span data-mask className="truncate">
+            <span data-mask className="min-w-8 truncate">
               {current.name}
             </span>
             {current.color && (
@@ -205,7 +205,7 @@ const ConnectionsDropdown = ({
         <HugeiconsIcon
           icon={UnfoldMoreIcon}
           strokeWidth={2}
-          className="text-muted-foreground/70 size-3 shrink-0"
+          className="text-muted-foreground/70 size-3 shrink-0 max-md:hidden"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -293,17 +293,17 @@ const ResourcesDropdown = ({
           size="sm"
           aria-label="Switch database"
           // oxlint-disable-next-line shadcn/no-restyle -- title-bar pickers sit tighter than a toolbar button
-          className="max-w-64 min-w-0 shrink gap-1.5 px-2"
+          className="max-w-64 min-w-0 shrink gap-1.5 px-2 max-md:px-1"
         />
       }
     >
-      <span data-mask className="text-muted-foreground truncate">
+      <span data-mask className="text-muted-foreground min-w-8 truncate">
         <ResourceLabel connection={connection} name={current.name} />
       </span>
       <HugeiconsIcon
         icon={UnfoldMoreIcon}
         strokeWidth={2}
-        className="text-muted-foreground/70 size-3 shrink-0"
+        className="text-muted-foreground/70 size-3 shrink-0 max-md:hidden"
       />
     </DropdownMenuTrigger>
     <DropdownMenuContent

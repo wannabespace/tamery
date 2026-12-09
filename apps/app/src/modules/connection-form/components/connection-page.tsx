@@ -180,7 +180,7 @@ export const ConnectionPage = ({
           label="Back"
           shortcut={<ShortcutKbd shortcut="stepBack" />}
           side="right"
-          className="absolute top-4 left-4 z-20"
+          className="absolute top-4 left-4 z-20 max-md:static max-md:m-2"
           onClick={back}
         />
         <ScrollArea className="min-h-0 flex-1">

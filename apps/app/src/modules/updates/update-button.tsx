@@ -76,7 +76,7 @@ export const VersionButton = () => {
           <button
             type="button"
             aria-label="Check for updates"
-            className="text-2xs text-muted-foreground/60 hover:bg-foreground/5 hover:text-muted-foreground rounded-md px-1.5 py-0.5 tabular-nums"
+            className="text-2xs text-muted-foreground/60 hover:bg-foreground/5 hover:text-muted-foreground rounded-md px-1.5 py-0.5 tabular-nums max-md:hidden"
             onClick={() => {
               posthog.capture('update_check_requested')
               checkForUpdates()
