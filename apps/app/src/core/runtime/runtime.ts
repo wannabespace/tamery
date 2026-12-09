@@ -3,7 +3,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { MachineClients } from '~/core/runtime/machine/client'
 import { RunnerRuns } from '~/modules/runner/runs'
 
-import { ApiClient } from '../api/api'
+import { ApiLive } from '../api/api'
 import { ProxyClient } from '../api/proxy-client'
 import { DeviceEncryption } from '../storage/device-encryption'
 
@@ -16,7 +16,7 @@ const queryTransportLayer = Layer.unwrap(
 
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
-    ApiClient.layer,
+    ApiLive,
     DeviceEncryption.layer,
     MachineClients.layer,
     ProxyClient.layer,

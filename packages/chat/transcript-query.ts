@@ -1,9 +1,25 @@
-import type { InitialQueryBuilder } from '@tanstack/react-db'
+import type {
+  ChatMessagePartRow,
+  ChatMessageRow,
+  ChatRow,
+} from '@tamery/api-contract/chat/schemas'
+import type { Collection, InitialQueryBuilder } from '@tanstack/react-db'
 import { eq } from '@tanstack/react-db'
+import type { Schema, Types } from 'effect'
 
-import type { getCollections } from '~/core/collections'
+type Synced<S extends Schema.Top> = Types.Mutable<Omit<S['Type'], 'userId'>>
 
-type Collections = ReturnType<typeof getCollections>
+export interface ChatCollections {
+  chatsCollection: Collection<Synced<typeof ChatRow>, string | number>
+  chatsMessagesCollection: Collection<
+    Synced<typeof ChatMessageRow>,
+    string | number
+  >
+  chatsMessagesPartsCollection: Collection<
+    Synced<typeof ChatMessagePartRow>,
+    string | number
+  >
+}
 
 export const transcriptQuery =
   (
@@ -11,7 +27,7 @@ export const transcriptQuery =
       chatsMessagesCollection,
       chatsMessagesPartsCollection,
     }: Pick<
-      Collections,
+      ChatCollections,
       'chatsMessagesCollection' | 'chatsMessagesPartsCollection'
     >,
     chatId: string

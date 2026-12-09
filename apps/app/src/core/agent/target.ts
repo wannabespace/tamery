@@ -1,3 +1,4 @@
+import { ToolCallRefused } from '@tamery/chat/errors'
 import type {
   DefaultError,
   QueryExecuteOptions,
@@ -13,8 +14,6 @@ import {
   getConnectionRunsOn,
   getMachineRoute,
 } from '~/core/runtime/machine/pairing'
-
-import { ToolCallRefused } from './errors'
 
 const AGENT_STALE_TIME = 5000
 

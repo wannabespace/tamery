@@ -2,11 +2,11 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
+import { StoppedByUser, ToolCallRefused } from '@tamery/chat/errors'
 import { noop } from '@tamery/shared/utils'
 import { Deferred, Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
-import { StoppedByUser, ToolCallRefused } from '~/core/agent/errors'
 import { getCollections } from '~/core/collections'
 
 import { getChatInstance, onChatFinish } from '../session/chat-instance'

@@ -2,8 +2,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { awaitsUser } from '@tamery/ai/message'
 import { isToolUIPart } from 'ai'
 
-import type { ChatToolPart } from '../tools/chat-tool-types'
-import { toolCallClaims } from '../tools/tool-call-claim'
+import type { ChatToolPart } from './tool-part'
 
 export const isTurnStopped = (transcript: AppUIMessage[], isHalted: boolean) =>
   transcript.length > 0 &&
@@ -13,11 +12,13 @@ export const isTurnStopped = (transcript: AppUIMessage[], isHalted: boolean) =>
 // WARN(race): Eligibility is per call: a takeover seeds the whole step into the live transcript, and a sibling read another window still holds must keep retrying.
 export const getPendingCalls = ({
   held,
+  isDecided,
   isStopped,
   status,
   transcript,
 }: {
   held: Record<string, string>
+  isDecided: (toolCallId: string) => boolean
   isStopped: boolean
   status: string
   transcript: AppUIMessage[]
@@ -39,9 +40,7 @@ export const getPendingCalls = ({
     orphaned:
       status === 'ready'
         ? pending.filter(
-            (part) =>
-              !held[part.toolCallId] &&
-              !toolCallClaims.isDecided(part.toolCallId)
+            (part) => !held[part.toolCallId] && !isDecided(part.toolCallId)
           )
         : [],
     unreachable: pending.filter((part) => held[part.toolCallId]),

@@ -1,7 +1,7 @@
 import { toError } from '@tamery/shared/utils'
 import { Cause, Effect } from 'effect'
 
-import { STOPPED } from '~/core/agent/errors'
+import { STOPPED } from './errors'
 
 // WARN(engine): Interrupts, never fails: a run stopped this way shows the same error as one `runPromise` stopped through its signal.
 export const untilAborted = (signal: AbortSignal) =>

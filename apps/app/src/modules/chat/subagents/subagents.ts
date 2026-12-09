@@ -2,14 +2,14 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
-import { Deferred, Effect, Exit } from 'effect'
-import { SecureRandom } from 'effect/crypto'
-
 import {
   StoppedByUser,
   SubagentStopped,
   ToolCallRefused,
-} from '~/core/agent/errors'
+} from '@tamery/chat/errors'
+import { Deferred, Effect, Exit } from 'effect'
+import { SecureRandom } from 'effect/crypto'
+
 import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'

@@ -1,10 +1,11 @@
+import { untilAborted } from '@tamery/chat/abort'
+import { ToolCallRefused } from '@tamery/chat/errors'
 import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/ai/mcp'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Clock, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
-import { ToolCallRefused } from '~/core/agent/errors'
 import {
   OWN_DATABASE,
   resolveResource,
@@ -14,7 +15,6 @@ import { posthog } from '~/core/analytics/posthog'
 import type { Connection } from '~/core/connection/sync'
 import { notifications } from '~/core/notifications'
 import type { ResultSet } from '~/core/queries/connection/custom'
-import { untilAborted } from '~/core/runtime/abort'
 import { runtime } from '~/core/runtime/runtime'
 
 import { approval } from './approval'

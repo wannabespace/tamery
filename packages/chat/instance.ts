@@ -1,0 +1,180 @@
+import { Chat } from '@ai-sdk/react'
+import type { AppUIMessage } from '@tamery/ai/message'
+import type { ChatTools } from '@tamery/ai/tools'
+import type { Api } from '@tamery/api-contract/client'
+import { ApiClient } from '@tamery/api-contract/client'
+import type { AiProviderStatus } from '@tamery/shared/ai/provider'
+import type {
+  ChatOnErrorCallback,
+  ChatOnFinishCallback,
+  UIMessageChunk,
+} from 'ai'
+import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Context, Effect, Stream } from 'effect'
+import { SecureRandom } from 'effect/crypto'
+
+import type { ChatToolRuns } from './tool-runs'
+
+type StreamChatPayload = Parameters<Api['StreamChat']>[0]
+
+export interface ChatInstanceData {
+  chatId: string
+  connectionResourceId: string
+  model?: string
+  subagent?: { parentChatId: string; title: string }
+}
+
+export interface FailedProvider {
+  id: string
+  status: AiProviderStatus
+}
+
+export interface ChatSend {
+  abortSignal: AbortSignal | undefined
+  messageId: string | undefined
+  messages: AppUIMessage[]
+  pick: { effort?: StreamChatPayload['effort']; fast?: boolean; model: string }
+  stream: (
+    failedProviders?: FailedProvider[]
+  ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient>
+  trigger: 'regenerate-message' | 'submit-message'
+}
+
+export interface ChatInstanceHost<R> {
+  localTools: () => Promise<StreamChatPayload['localTools']>
+  modelPick: (model?: string) => ChatSend['pick']
+  onError?: ChatOnErrorCallback
+  onFinish?: ChatOnFinishCallback<AppUIMessage>
+  providerId: (chatId: string) => Effect.Effect<string | undefined>
+  runtime: {
+    context: () => Promise<Context.Context<R | ApiClient>>
+    runPromise: <A, E>(effect: Effect.Effect<A, E, R | ApiClient>) => Promise<A>
+  }
+  send?: (
+    send: ChatSend
+  ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown, R | ApiClient>
+}
+
+export const createChatInstance = <R>({
+  autoApprove,
+  data,
+  host,
+  toolRuns,
+}: {
+  autoApprove: (input: {
+    chat: Chat<AppUIMessage>
+    connectionResourceId: string
+    input: ChatTools['execute']['input']
+    toolCallId: string
+    transcript: AppUIMessage[]
+  }) => Effect.Effect<void, unknown, R | ApiClient>
+  data: ChatInstanceData
+  host: ChatInstanceHost<R>
+  toolRuns: ChatToolRuns<R>
+}): Chat<AppUIMessage> => {
+  const getLocalTools = () =>
+    data.subagent ? Promise.resolve(undefined) : host.localTools()
+
+  const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
+    generateId: SecureRandom.uuidV7Unsafe,
+    id: data.chatId,
+    onError: host.onError,
+    onFinish: host.onFinish,
+    onToolCall: ({ toolCall }) => {
+      void host.runtime.runPromise(
+        toolRuns.answer(chat, toolCall, data.connectionResourceId)
+      )
+      if (!toolCall.dynamic && toolCall.toolName === 'execute') {
+        void host.runtime.runPromise(
+          autoApprove({
+            chat,
+            connectionResourceId: data.connectionResourceId,
+            input: toolCall.input,
+            toolCallId: toolCall.toolCallId,
+            transcript: chat.messages,
+          })
+        )
+      }
+    },
+    // WARN(race): A read that answers after Stop completes the step; without this gate the SDK sends the stopped turn on.
+    sendAutomaticallyWhen: (options) =>
+      !toolRuns.isStopped(data.chatId) &&
+      lastAssistantMessageIsCompleteWithToolCalls(options),
+    transport: {
+      reconnectToStream: async ({ abortSignal }) => {
+        const pick = host.modelPick(data.model)
+        const providerId = await host.runtime.runPromise(
+          host.providerId(data.chatId)
+        )
+        const localTools = await getLocalTools()
+        const [probe, chunks] = Stream.toReadableStreamWith(
+          Stream.unwrap(
+            ApiClient.pipe(
+              Effect.map((api) =>
+                api.AttachChatStream({
+                  chatId: data.chatId,
+                  localTools,
+                  providerId,
+                  ...pick,
+                })
+              )
+            )
+          ),
+          await host.runtime.context(),
+          { signal: abortSignal }
+        ).tee()
+        const reader = probe.getReader()
+        const { done } = await reader.read()
+        void reader.cancel()
+        return done ? null : chunks
+      },
+      sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+        // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
+        if (
+          trigger === 'regenerate-message' ||
+          messages.at(-1)?.role === 'user'
+        ) {
+          toolRuns.proceed(data.chatId)
+        }
+        const pick = host.modelPick(data.model)
+        const stream = Effect.fn(function* stream(
+          failedProviders: FailedProvider[] = []
+        ) {
+          const providerId = yield* host.providerId(data.chatId)
+          const localTools = yield* Effect.promise(getLocalTools)
+          const api = yield* ApiClient
+          return Stream.toReadableStreamWith(
+            api.StreamChat({
+              chatId: data.chatId,
+              connectionResourceId: data.connectionResourceId,
+              failedProviders: failedProviders.map(({ id, status }) => ({
+                id,
+                status,
+              })),
+              localTools,
+              messages: messages.slice(-1),
+              providerId,
+              subagent: data.subagent,
+              ...pick,
+            }),
+            Context.empty(),
+            { signal: abortSignal }
+          )
+        })
+        return host.runtime.runPromise(
+          host.send
+            ? host.send({
+                abortSignal,
+                messageId,
+                messages,
+                pick,
+                stream,
+                trigger,
+              })
+            : stream()
+        )
+      },
+    },
+  })
+  return chat
+}

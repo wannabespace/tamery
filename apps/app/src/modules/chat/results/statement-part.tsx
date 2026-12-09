@@ -1,4 +1,5 @@
 import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
+import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
@@ -15,7 +16,7 @@ import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dial
 
 import { preparedWriteQuery, WriteApproval } from '../approval/write-approval'
 import { skippedRunsStore } from '../stores'
-import type { ChatToolPart, ToolPartActions } from '../tools/chat-tool-types'
+import type { ToolPartActions } from '../tools/chat-tool-types'
 import { decidedElsewhereStore } from '../tools/tool-call-claim'
 import { getStatus, isAnsweredByApp, isSkipped } from '../tools/tool-status'
 import type { StatementSource } from './statement-card'
