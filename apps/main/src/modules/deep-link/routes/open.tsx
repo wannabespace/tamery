@@ -14,12 +14,17 @@ import { OpenStatus } from '../open-status'
 
 const { useLoaderData, useSearch } = getRouteApi('/open')
 
-const getOpenMessage = (clientType: 'web' | 'desktop' | 'cli' | undefined) => {
+const getOpenMessage = (
+  clientType: 'web' | 'desktop' | 'cli' | 'mobile' | undefined
+) => {
   if (clientType === 'cli') {
     return 'You can close this tab and return to the Tamery CLI.'
   }
   if (clientType === 'desktop') {
     return 'You can open the desktop app and leave this page.'
+  }
+  if (clientType === 'mobile') {
+    return 'You can close this page and return to the Tamery iPhone app.'
   }
   return 'You can continue in Tamery or close this page.'
 }
@@ -58,7 +63,7 @@ const OpenPage = () => {
 export const Route = createFileRoute('/open')({
   component: OpenPage,
   validateSearch: z.object({
-    type: z.enum(['web', 'desktop', 'cli']).optional(),
+    type: z.enum(['web', 'desktop', 'cli', 'mobile']).optional(),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {

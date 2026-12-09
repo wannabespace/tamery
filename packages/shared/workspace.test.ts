@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   isDefaultWorkspaceMetadata,
+  resolveActiveWorkspace,
   serializeWorkspaceMetadata,
 } from './workspace'
 
@@ -30,5 +31,32 @@ describe('isDefaultWorkspaceMetadata', () => {
     '{"default":null}',
   ])('reads %p as another workspace', (metadata) => {
     expect(isDefaultWorkspaceMetadata(metadata)).toBe(false)
+  })
+})
+
+describe('resolveActiveWorkspace', () => {
+  const personal = {
+    id: 'personal',
+    metadata: serializeWorkspaceMetadata({ default: true }),
+  }
+  const team = { id: 'team', metadata: null }
+
+  it('prefers the active workspace', () => {
+    expect(resolveActiveWorkspace([personal, team], 'team')).toBe(team)
+  })
+
+  it.each([null, 'gone'])(
+    'falls back to the default workspace for %p',
+    (activeId) => {
+      expect(resolveActiveWorkspace([team, personal], activeId)).toBe(personal)
+    }
+  )
+
+  it('takes the first workspace when none is the default', () => {
+    expect(resolveActiveWorkspace([team], null)).toBe(team)
+  })
+
+  it('answers null for no workspaces', () => {
+    expect(resolveActiveWorkspace([], null)).toBeNull()
   })
 })

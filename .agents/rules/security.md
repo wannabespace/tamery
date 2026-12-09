@@ -52,10 +52,10 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Device key
 
-- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
+- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
 - **A device keeps its starting key** until sign-out; `fullSignOut` resets it only after collections are cleared.
 - Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
-- A refused keychain read fails `KeychainLocked`, never `DeviceKeyUnusable` (that signs out and orphans every string). Inside effects a decrypted string stays `Redacted` until a promise boundary or parser needs it.
+- A refused keychain read fails `KeychainLocked`, never `DeviceKeyUnusable` (that signs out and orphans every string). A decrypted string stays `Redacted` until a promise boundary or parser needs it.
 
 ## MCP server
 
@@ -63,16 +63,16 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - **Main is the only access gate** (per connection, per device; absent is `ask`), read on every call; main holds no connections. A client's `initialize` name is never access control; the token is.
 - **Nothing runs before an `ask` is approved.** The only earlier query is an `EXPLAIN` of one statement opening with a data verb (no `ANALYZE` or procedure call), cancelled after seconds; planning may still call existing functions (accepted). A rollback is never a safe preview.
 - **Read-only is two layers**: `readsOnly` (a denylist), then a read-only, rolled-back transaction (ClickHouse `readonly=2`; SQL Server none). A hard guarantee needs a read-only login. The tokenizer must read quotes, comments and names exactly as the engine: a misread can hide a `COMMIT`.
-- Free-plan runs are counted only by the API, failing open offline.
+- Only the API counts Free-plan runs, failing open offline.
 - A failed log write never fails a call (agents would retry committed writes); logs never hold a connection string.
-- Accepted: a port squatter can collect tokens.
+- Accepted: a port squatter collects tokens.
 
 ## Auth
 
 - **Bearer tokens are signed**: store the `set-auth-token` header, never a sign-in body's raw `token`.
 - **A sign-in challenge (`account.challenge.*`) gets a session only for a device that registered it** (its own `listen`, before opening the browser). `newUser` is decided server-side: a client flag would silence the new-sign-in email.
 - **The new-sign-in email goes only to an unseen device** (browser + OS + IP city); a Redis failure counts as new.
-- **Server-side session checks ask `/auth/get-session` only with a session cookie** (`getSessionCookie`): main and share SSR share one egress IP's rate bucket, so a cookieless scanner would sign everyone out. Only the proxy is exempt (`x-proxy-token`). Accepted: a junk-cookie flood makes visitors look signed out until it ends.
+- **Server-side session checks ask `/auth/get-session` only with a session cookie** (`getSessionCookie`): main and share SSR share one egress IP's rate bucket, so a cookieless scanner would sign everyone out. Only the proxy is exempt (`x-proxy-token`). Accepted: a junk-cookie flood signs visitors out until it ends.
 
 ## Proxy API
 
@@ -81,7 +81,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Secrets and environment
 
-- Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext.
+- Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`.
 - **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields; driver `error` events through `logDriverError`, never `console.error` (pg-pool's client prints its `password`). Better Auth's `logger`, alert emails, spans and PostHog `$exception`s too: Drizzle and Postgres errors carry bound values.
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/net/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
 - Config secrets are `Schema.Redacted`, so a log or error prints `<redacted>`.

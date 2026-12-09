@@ -1,6 +1,9 @@
 import { Stack } from 'expo-router'
 
+import { AccountButton } from './account-button'
 import { fonts, useTheme } from './theme'
+
+const renderAccountButton = () => <AccountButton />
 
 export const TabStack = ({ title }: { title: string }) => {
   const { colors } = useTheme()
@@ -23,7 +26,10 @@ export const TabStack = ({ title }: { title: string }) => {
         headerTransparent: true,
       }}
     >
-      <Stack.Screen name="index" options={{ title }} />
+      <Stack.Screen
+        name="index"
+        options={{ headerRight: renderAccountButton, title }}
+      />
     </Stack>
   )
 }

@@ -9,7 +9,7 @@
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |
 | Schemas | zod, except Effect code (Effect Schema). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
-| Geo-IP | DB-IP Lite in-process; user IPs never go to a lookup service. Not GeoLite2 (EULA demands deleting old copies). CC BY 4.0: UI showing a result links to DB-IP. |
+| Geo-IP | DB-IP Lite in-process, never GeoLite2 (EULA); user IPs never reach a lookup service. CC BY 4.0: UI showing a result links to DB-IP. |
 | Table page state | Selection and drafts live in `tableSessionStore`, never `tablePageStore` (every cell subscribes). |
 
 ## Collections and sync
@@ -124,8 +124,8 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ## Mobile (`apps/mobile`)
 
-- Routes in `src/app`, the kit in `src/ui`, features in `src/modules/<name>`.
 - `index.ts` loads `src/polyfills.ts` first (Hermes gaps, Buffer, crypto): `core-js` only as `core-js/modules/*`. A package's phone seam is `<name>.mobile.ts`.
+- Sign-in is the CLI's challenge flow; `x-app-version` stays >= 1.0.0, or the API answers legacy oRPC.
 
 ## Desktop processes
 

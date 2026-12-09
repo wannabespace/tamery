@@ -1,11 +1,50 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
+import { View } from 'react-native'
+import { useSubscription } from 'seitu/react'
 
-import { useTheme } from '~/ui/theme'
+import { updateRequired } from '~/core/auth/update-required'
+import { useSessionBoundary } from '~/modules/session/session-boundary'
+import { SessionFailed } from '~/modules/session/session-failed'
+import { fonts, useTheme } from '~/ui/theme'
+import { UpdateRequired } from '~/ui/update-required'
 
 export default function RootLayout() {
   const { colors, scheme } = useTheme()
+  const session = useSessionBoundary()
+  const isUpdateRequired = useSubscription(updateRequired)
   const navigationTheme = scheme === 'dark' ? DarkTheme : DefaultTheme
+  const isSignedIn = session.status === 'signedIn'
+
+  let content = <View style={{ backgroundColor: colors.body, flex: 1 }} />
+  if (isUpdateRequired) {
+    content = <UpdateRequired />
+  } else if (session.status === 'failed') {
+    content = <SessionFailed message={session.message} />
+  } else if (isSignedIn || session.status === 'signedOut') {
+    content = (
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={isSignedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="settings"
+            options={{
+              headerShown: true,
+              headerTitleStyle: {
+                color: colors.foreground,
+                fontFamily: fonts.semibold,
+              },
+              presentation: 'modal',
+              title: 'Settings',
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={!isSignedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
+    )
+  }
 
   return (
     <ThemeProvider
@@ -22,7 +61,7 @@ export default function RootLayout() {
       }}
     >
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      {content}
     </ThemeProvider>
   )
 }

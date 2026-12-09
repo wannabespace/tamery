@@ -1,0 +1,55 @@
+import { router } from 'expo-router'
+
+import type { Availability } from '~/core/connection/availability'
+import { AVAILABILITY_LABELS } from '~/core/connection/availability'
+import type { ConnectionString } from '~/core/connection/connection-strings'
+import type { Connection } from '~/core/connection/sync'
+import { ListRow } from '~/ui/list-row'
+import { StatusPill } from '~/ui/status-pill'
+
+import { EngineIcon } from './engine-icon'
+import { getEngineLabel } from './engine-label'
+
+const TONES = {
+  'needs-password': 'warning',
+  'needs-string': 'warning',
+  ready: 'success',
+  resolving: 'mutedForeground',
+  unsupported: 'mutedForeground',
+} as const
+
+interface ConnectionListRowProps {
+  availability: Availability
+  connection: Connection
+  separated: boolean
+  string: ConnectionString | null
+}
+
+export const ConnectionListRow = ({
+  availability,
+  connection,
+  separated,
+  string,
+}: ConnectionListRowProps) => (
+  <ListRow
+    chevron
+    badge={
+      <StatusPill
+        label={AVAILABILITY_LABELS[availability.status].label}
+        tone={TONES[availability.status]}
+      />
+    }
+    leading={<EngineIcon type={connection.type} />}
+    onPress={() =>
+      router.push({
+        params: { id: connection.id },
+        pathname: '/connection/[id]',
+      })
+    }
+    separated={separated}
+    subtitle={
+      string?.displayUrl ?? getEngineLabel(connection.type, connection.provider)
+    }
+    title={connection.name}
+  />
+)
