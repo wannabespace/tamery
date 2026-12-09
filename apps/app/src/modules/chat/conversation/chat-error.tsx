@@ -45,7 +45,7 @@ const ChatErrorText = ({ error }: { error: Error }) => {
       </>
     )
   }
-  if (isServerError(error)) {
+  if (isServerError(error) || !error.message) {
     return (
       <>
         <AlertTitle>Tamery couldn’t answer</AlertTitle>
