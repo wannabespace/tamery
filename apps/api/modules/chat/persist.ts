@@ -4,7 +4,11 @@ import type {
   AppMessagePart,
   AppUIMessage,
 } from '@tamery/ai/message'
-import { messagesFromPartRows, waitsForUser } from '@tamery/ai/message'
+import {
+  lastMessageAwaitsUser,
+  messagesFromPartRows,
+  waitsForUser,
+} from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/ai/safe-storage'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
@@ -18,7 +22,11 @@ import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
 import { ChatCompaction } from './compaction'
-import { chatsMessagesChannel, chatsMessagesPartsChannel } from './publishers'
+import {
+  chatsChannel,
+  chatsMessagesChannel,
+  chatsMessagesPartsChannel,
+} from './publishers'
 
 const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
   'errorText',
@@ -41,9 +49,75 @@ const make = Effect.gen(function* makeChatPersist() {
   const db = yield* Db
   const partEvents = yield* chatsMessagesPartsChannel
   const messageEvents = yield* chatsMessagesChannel
+  const chatEvents = yield* chatsChannel
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
   const chatStream = yield* ChatStream
+
+  const refreshActivity = Effect.fn(function* refreshActivity({
+    chatId,
+    userId,
+  }: {
+    chatId: string
+    userId: string
+  }) {
+    const chat = yield* db.query.chats.findFirst({
+      columns: { lastMessageAt: true, status: true },
+      where: { id: { eq: chatId }, userId: { eq: userId } },
+      with: {
+        messages: {
+          columns: { createdAt: true },
+          limit: 1,
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          with: { parts: { columns: { part: true } } },
+        },
+      },
+    })
+    if (!chat) {
+      return
+    }
+    const [last] = chat.messages
+    const lastMessageAt = last?.createdAt ?? null
+    const status =
+      last && lastMessageAwaitsUser(last.parts.map(({ part }) => part))
+        ? 'waiting'
+        : null
+    if (
+      status === chat.status &&
+      lastMessageAt?.getTime() === chat.lastMessageAt?.getTime()
+    ) {
+      return
+    }
+    const [updated] = yield* db
+      .update(chats)
+      .set({ lastMessageAt, status })
+      .where(eq(chats.id, chatId))
+      .returning()
+    if (updated) {
+      yield* chatEvents.publish(userId, { type: 'update', value: updated })
+    }
+  })
+
+  // WARN(sync): Message and part changes go out only through here, or the chat list keeps a stale order and status.
+  const publishChanges = ({
+    chatId,
+    messages = [],
+    parts = [],
+    userId,
+  }: {
+    chatId: string
+    messages?: Parameters<typeof messageEvents.publish>[1][]
+    parts?: Parameters<typeof partEvents.publish>[1][]
+    userId: string
+  }) =>
+    Effect.all(
+      [
+        ...messages.map((change) => messageEvents.publish(userId, change)),
+        ...parts.map((change) => partEvents.publish(userId, change)),
+        refreshActivity({ chatId, userId }),
+      ],
+      { discard: true }
+    )
 
   // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
   const patchMetadata = Effect.fn(function* patchMetadata(data: {
@@ -72,9 +146,10 @@ const make = Effect.gen(function* makeChatPersist() {
       })
     )
     if (updated) {
-      yield* messageEvents.publish(data.userId, {
-        type: 'update',
-        value: updated,
+      yield* publishChanges({
+        chatId: updated.chatId,
+        messages: [{ type: 'update', value: updated }],
+        userId: data.userId,
       })
     }
     return updated
@@ -125,12 +200,11 @@ const make = Effect.gen(function* makeChatPersist() {
         : Effect.void
       return Effect.all(
         [
-          ...parts.map(({ id }) =>
-            partEvents.publish(data.userId, { key: id, type: 'delete' })
-          ),
-          ...deleted.map((id) =>
-            messageEvents.publish(data.userId, { key: id, type: 'delete' })
-          ),
+          publishChanges({
+            ...data,
+            messages: deleted.map((key) => ({ key, type: 'delete' })),
+            parts: parts.map(({ id }) => ({ key: id, type: 'delete' })),
+          }),
           cleared,
         ],
         { discard: true }
@@ -305,13 +379,11 @@ const make = Effect.gen(function* makeChatPersist() {
         })
       )
 
-      return Effect.all(
-        [
-          ...(message ? [messageEvents.publish(data.userId, message)] : []),
-          ...parts.map((part) => partEvents.publish(data.userId, part)),
-        ],
-        { discard: true }
-      )
+      return publishChanges({
+        ...data,
+        messages: message ? [message] : [],
+        parts,
+      })
     }),
     isStopped: (chatId: string) =>
       db.query.chatsMessages
@@ -394,11 +466,10 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
       )
-      yield* Effect.forEach(
-        updated.flat(),
-        (value) => partEvents.publish(data.userId, { type: 'update', value }),
-        { discard: true }
-      )
+      yield* publishChanges({
+        ...data,
+        parts: updated.flat().map((value) => ({ type: 'update', value })),
+      })
       // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
       if (
         (yield* chatStream.resumesStop(
