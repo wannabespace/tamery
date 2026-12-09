@@ -10,6 +10,7 @@ import { resultGrid } from '~/core/table/result-grid'
 import { ResultGrid } from '../results/result-grid'
 import { TablePeek } from '../results/table-peek'
 import { ToolCard } from '../tools/tool-card'
+import { SpecView } from './spec-view'
 
 const unquote = (name: string) => name.replaceAll(/["`[\]]/gu, '')
 
@@ -36,6 +37,7 @@ export const useResponseSlots = (): ResponseSlots => {
 
   return {
     linkPreview: true,
+    spec: (code) => <SpecView code={code} />,
     table: ({ aligns, columns, rows }) => (
       <ToolCard>
         <ResultGrid

@@ -20,6 +20,8 @@
     "@hugeicons/core-free-icons": "catalog:",
     "@hugeicons/react": "catalog:",
     "@journeyapps/wa-sqlite": "catalog:",
+    "@json-render/core": "catalog:",
+    "@json-render/react": "catalog:",
     "@paper-design/shaders-react": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@tamery/ai": "workspace:*",

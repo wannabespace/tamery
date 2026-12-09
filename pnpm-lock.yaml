@@ -239,6 +239,12 @@ catalogs:
     '@journeyapps/wa-sqlite':
       specifier: ^2.0.10
       version: 2.0.10
+    '@json-render/core':
+      specifier: 0.23.2
+      version: 0.23.2
+    '@json-render/react':
+      specifier: 0.23.2
+      version: 0.23.2
     '@libsql/client':
       specifier: ^0.18.0
       version: 0.18.0
@@ -963,6 +969,12 @@ importers:
       '@journeyapps/wa-sqlite':
         specifier: 'catalog:'
         version: 2.0.10
+      '@json-render/core':
+        specifier: 'catalog:'
+        version: 0.23.2(zod@4.6.7)
+      '@json-render/react':
+        specifier: 'catalog:'
+        version: 0.23.2(react@19.3.1)(zod@4.6.7)
       '@paper-design/shaders-react':
         specifier: 'catalog:'
         version: 0.0.84(@types/react@19.3.3)(react@19.3.1)
@@ -3658,6 +3670,16 @@ packages:
 
   '@js-joda/core@6.1.0':
     resolution: {integrity: sha512-H8NTMRDJqad/leyv/D/A3kSOsf5/58Ydj4DJGDyaCWk9OU/zuZOLhndVffJgQjsgrn5GC0znHMHie7TfvPPG4w==}
+
+  '@json-render/core@0.23.2':
+    resolution: {integrity: sha512-2BRXjS2uWLLmlPnlw9kvtCYJFSmnYqBhUyqf6dx7MheKhedGoz80rf4s0XTdGDVue2MLwnFqpcamcEnHi1HLeQ==}
+    peerDependencies:
+      zod: ^4.0.0
+
+  '@json-render/react@0.23.2':
+    resolution: {integrity: sha512-DzHB+UekHk5acxjFU2+qleFhCncOmYLEZXXQT6D3hlE0PsJ/kKEb2be0WfwqFJ0ypDC0DQmnKp3/pQDlW64oAQ==}
+    peerDependencies:
+      react: ^19.2.3
 
   '@kobalte/core@0.13.14':
     resolution: {integrity: sha512-SBVB1lnvYbYt2x3t7fG0lo5fGLEbHQ6PII3NDPva8vD5e2v53On84ZVQiuIk0XI/55R4GQhden7Yem+R/XR8uQ==}
@@ -13616,6 +13638,17 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@js-joda/core@6.1.0': {}
+
+  '@json-render/core@0.23.2(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
+
+  '@json-render/react@0.23.2(react@19.3.1)(zod@4.6.7)':
+    dependencies:
+      '@json-render/core': 0.23.2(zod@4.6.7)
+      react: 19.3.1
+    transitivePeerDependencies:
+      - zod
 
   '@kobalte/core@0.13.14(solid-js@1.9.20)':
     dependencies:

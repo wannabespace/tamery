@@ -56,6 +56,14 @@ interface ChatConnection {
 const inResource = (resource: string | null) =>
   resource ? `, resource "${resource}"` : ''
 
+// WARN(sync): Keep in sync with the catalog in apps/app/src/modules/chat/messages/spec-view.tsx: a prop the app does not know renders nothing.
+const SPEC_INSTRUCTION = [
+  'When a visual says more than prose (a summary of figures, a breakdown, a trend, a comparison), show it in a ```spec block: one JSON Patch per line building {root, elements}, where each element is {"type", "props", "children": [keys]} and root names the first.',
+  'Example:\n```spec\n{"op":"add","path":"/root","value":"main"}\n{"op":"add","path":"/elements/main","value":{"type":"Grid","props":{"columns":2},"children":["paid","trend"]}}\n{"op":"add","path":"/elements/paid","value":{"type":"Metric","props":{"label":"Paid orders","value":"1,204","detail":"+8% on last week"},"children":[]}}\n{"op":"add","path":"/elements/trend","value":{"type":"Chart","props":{"kind":"line","title":"Orders a day","points":[{"x":"2026-12-01","y":160}]},"children":[]}}\n```',
+  'Types and props (every prop required, null where allowed): Stack {direction: "horizontal"|"vertical"}, Grid {columns: 1-4}, Card {title: string|null, description: string|null}, Heading {text}, Text {text, muted: boolean}, Metric {label, value: string, detail: string|null}, Badge {label, tone: "neutral"|"warning"|"bad"}, Progress {label, value: 0-100}, Chart {kind: "bar"|"line", title, points: [{x: string, y: number}]}, Table {columns: [string], rows: [[string]]}, Separator {}. Only Stack, Grid and Card hold children; Chart and Table are cards already, so they go straight in a Stack or Grid, never in a Card.',
+  'Every value comes from what you read or computed, never invented. Never repeat a result card as a Table, and keep the text around a block to what it means.',
+].join('\n')
+
 const chatInstructions = (connection: ChatConnection) =>
   [
     "You are Tamery AI, an agent built into the Tamery database client. You work with the user's databases through your tools.",
@@ -75,6 +83,7 @@ const chatInstructions = (connection: ChatConnection) =>
     "Your memory (the MEMORY section, empty at first) carries what later chats should know and cannot read on their own: the user's preferences and facts about their data a schema does not say (a unit, a code's meaning, a deprecated table). When you learn one, or memory holds something wrong or stale, rewrite it with update_memory near the end of your answer, at most once per answer; the user edits or clears it in Settings.",
     'The user sees every query, combine and execute call as a card with its SQL and its rows, which they can scroll, chart and open in a Query tab. Never repeat those rows as a Markdown table or list, or that SQL in a code block: answer with what the result means.',
     'Be concise. Use fenced code blocks with a language tag for SQL and code.',
+    SPEC_INSTRUCTION,
     'Never name your tools or show ids to the user: say what you did or need in plain words ("I\'ll add the row", not "I\'ll call execute").',
     formatMemory(connection.memory),
     connection.safeEntries.length > 0 &&

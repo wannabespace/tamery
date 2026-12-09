@@ -75,12 +75,15 @@ const Code = ({
   node: _node,
   ...props
 }: React.ComponentProps<'code'> & ExtraProps) => {
-  const { inlineCodeAction } = use(ResponseSlotsContext)
+  const { inlineCodeAction, spec } = use(ResponseSlotsContext)
   if ('data-block' in props) {
     const code = String(children).replace(/\n$/u, '')
     const language =
       /language-(?<language>\S+)/u.exec(className ?? '')?.groups?.language ??
       'text'
+    if (language === 'spec' && spec) {
+      return <div className="my-4">{spec(code)}</div>
+    }
     const block = (
       <ResponseCodeBlock className="my-4" code={code} language={language} />
     )
@@ -126,13 +129,14 @@ export const Response = ({
   className,
   inlineCodeAction,
   linkPreview,
+  spec,
   table,
   variant,
   ...props
 }: React.ComponentProps<typeof Streamdown> &
   ResponseSlots &
   VariantProps<typeof responseVariants>) => (
-  <ResponseSlotsContext value={{ inlineCodeAction, linkPreview, table }}>
+  <ResponseSlotsContext value={{ inlineCodeAction, linkPreview, spec, table }}>
     <Streamdown
       className={cn(responseVariants({ variant }), className)}
       components={components}

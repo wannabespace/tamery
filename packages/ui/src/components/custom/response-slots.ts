@@ -10,6 +10,7 @@ export interface ResponseSlots {
     render: (button: React.ReactElement) => React.ReactNode
   } | null
   linkPreview?: boolean
+  spec?: (code: string) => React.ReactNode
   table?: (table: {
     aligns: ColumnAlign[]
     columns: string[]
