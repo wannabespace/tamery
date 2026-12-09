@@ -77,12 +77,10 @@ const resolveConnectionString = Effect.fn(function* resolveConnectionString(
       return resolved.success
     }
     const { failure } = resolved
-    if (
-      !(
-        Predicate.isTagged(failure, 'NeedsSecrets') ||
-        Predicate.isTagged(failure, 'Unconfirmed')
-      )
-    ) {
+    if (!(
+      Predicate.isTagged(failure, 'NeedsSecrets') ||
+      Predicate.isTagged(failure, 'Unconfirmed')
+    )) {
       return yield* Effect.fail(failure)
     }
     const code = failure._tag

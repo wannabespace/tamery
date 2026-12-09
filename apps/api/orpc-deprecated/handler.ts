@@ -24,7 +24,7 @@ const errorLogData = (error: unknown) => ({
 })
 
 const handler = new RPCHandler(router, {
-  errorStatusMap: ERROR_STATUS,
+  errorStatuses: ERROR_STATUS,
   // WARN(engine): `interceptors` never sees a stream's errors: they throw after the response is sent.
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {
