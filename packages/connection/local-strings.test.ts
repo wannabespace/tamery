@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { Effect, Redacted } from 'effect'
 
-import type { LocalString } from './local-strings'
+import type { ConnectionString } from './local-strings'
 import { makeLocalStrings } from './local-strings'
 
 const at = (seconds: number) => new Date(seconds * 1000)
@@ -13,7 +13,7 @@ const setup = (
     | { connectionString: string; status: 'modified'; updatedAt: Date }
   )[]
 ) => {
-  const records = new Map<string, LocalString>()
+  const records = new Map<string, ConnectionString>()
   const asked: { id: string; version?: Date }[] = []
   const changed: string[] = []
   const hooks: { beforeAnswer: (() => void) | null } = { beforeAnswer: null }
@@ -33,7 +33,7 @@ const setup = (
       has: (id) => records.has(id),
       insert: (record) => records.set(record.connectionId, record),
       update: (id, change) => {
-        const draft = { ...records.get(id) } as LocalString
+        const draft = { ...records.get(id) } as ConnectionString
         change(draft)
         records.set(id, draft)
       },

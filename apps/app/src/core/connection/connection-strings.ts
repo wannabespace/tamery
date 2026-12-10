@@ -1,6 +1,6 @@
 import { makeLocalStrings } from '@tamery/connection/local-strings'
 import type {
-  LocalString,
+  ConnectionString,
   LocalStringInput,
 } from '@tamery/connection/local-strings'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
@@ -18,8 +18,6 @@ import { DeviceEncryption } from '~/core/storage/device-encryption'
 import { PERSISTED_SCHEMA_VERSION } from '~/core/storage/sync'
 
 import type { Connection, ConnectionResource } from './sync'
-
-export type ConnectionString = LocalString
 
 export type ConnectionStringInput = Pick<
   ConnectionString,

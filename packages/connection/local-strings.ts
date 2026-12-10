@@ -4,7 +4,7 @@ import { ConnectionStringNotFound } from './errors/errors'
 import { connectionSecrets } from './secrets'
 import { describeConnectionString } from './utils'
 
-export type LocalString = ReturnType<typeof describeConnectionString> & {
+export type ConnectionString = ReturnType<typeof describeConnectionString> & {
   connectionId: string
   encrypted: string
   updatedAt: Date
@@ -21,12 +21,12 @@ type ResolveAnswer =
   | { connectionString: string; status: 'modified'; updatedAt: Date }
 
 interface LocalStringStore {
-  get: (connectionId: string) => LocalString | undefined
+  get: (connectionId: string) => ConnectionString | undefined
   has: (connectionId: string) => boolean
-  insert: (record: LocalString) => unknown
+  insert: (record: ConnectionString) => unknown
   update: (
     connectionId: string,
-    change: (draft: LocalString) => void
+    change: (draft: ConnectionString) => void
   ) => unknown
 }
 
@@ -66,7 +66,7 @@ export const makeLocalStrings = <DE, DR, EE, ER, RE, RR>(options: {
       ? Redacted.value(yield* decrypt(data.connectionId))
       : null
     const connectionString = Redacted.value(data.connectionString)
-    const record: LocalString = {
+    const record: ConnectionString = {
       ...describeConnectionString(connectionString),
       connectionId: data.connectionId,
       encrypted: yield* options.encrypt(data.connectionString),

@@ -1,6 +1,6 @@
 import { makeLocalStrings } from '@tamery/connection/local-strings'
 import type {
-  LocalString,
+  ConnectionString,
   LocalStringInput,
 } from '@tamery/connection/local-strings'
 import type { PersistedCollectionUtils } from '@tanstack/db-sqlite-persistence-core'
@@ -16,8 +16,6 @@ import { persistence } from '../storage/database'
 import { DeviceEncryption } from '../storage/device-encryption'
 import { PERSISTED_SCHEMA_VERSION } from '../storage/sync'
 import type { Connection } from './sync'
-
-export type ConnectionString = LocalString
 
 const DEVICE_KEY_INVALID =
   'Your encryption key is invalid. Please sign in again.'

@@ -1,4 +1,8 @@
-import { getDialect } from '@tamery/shared/enums/connection-type'
+import {
+  getDialect,
+  isPhoneDialect,
+} from '@tamery/shared/enums/connection-type'
+import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { ActivityIndicator, View } from 'react-native'
@@ -6,8 +10,6 @@ import { ActivityIndicator, View } from 'react-native'
 import { posthog } from '~/core/analytics/posthog'
 import type { Relation } from '~/core/browse/relations'
 import type { Sort } from '~/core/browse/rows'
-import { isPhoneDialect } from '~/core/connection/availability'
-import type { PhoneDialect } from '~/core/connection/availability'
 import type { Connection } from '~/core/connection/sync'
 import { ConnectionGate } from '~/modules/connections/connection-gate'
 import { useConnection } from '~/modules/connections/use-connection'

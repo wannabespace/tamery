@@ -1,11 +1,11 @@
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { selectPage } from '@tamery/connection/queries/select-page'
 import { filterSpellings } from '@tamery/connection/queries/value-binding'
+import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 import type { ActiveFilter } from '@tamery/shared/filters'
 import { EQUAL_FILTER, toKyselyFilter } from '@tamery/shared/filters'
 import { sql } from 'kysely'
 
-import type { PhoneDialect } from '../connection/availability'
 import type { Condition } from './conditions'
 import { filterRef, toActiveFilters } from './conditions'
 import type { Relation } from './relations'

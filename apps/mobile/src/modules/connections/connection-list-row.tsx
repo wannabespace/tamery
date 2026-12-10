@@ -1,8 +1,8 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import { router } from 'expo-router'
 
 import type { Availability } from '~/core/connection/availability'
 import { AVAILABILITY_LABELS } from '~/core/connection/availability'
-import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
 import { ListRow } from '~/ui/list-row'
 import { StatusPill } from '~/ui/status-pill'
