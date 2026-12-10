@@ -23,6 +23,7 @@ mock.module('../collections', () => ({
   cleanCollections: () => {
     cleaned.count += 1
   },
+  getCollections: () => ({}),
 }))
 mock.module('../runtime', () => ({ runtime: {} }))
 mock.module('react-native', () => ({ Alert: { alert: () => null } }))
