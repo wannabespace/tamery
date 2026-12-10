@@ -8,8 +8,7 @@ import { getCollections } from '~/core/collections'
 import { EmptyState } from '~/ui/empty-state'
 import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
-import { ListSection } from '~/ui/list-section'
-import { Screen } from '~/ui/screen'
+import { GroupedList, ListSection } from '~/ui/list-section'
 import { Skeleton } from '~/ui/skeleton'
 import { space } from '~/ui/theme'
 
@@ -53,24 +52,9 @@ export const ChatsScreen = () => {
     chat.parentChatId ? [] : [chat]
   )
 
-  let body = <Skeleton rows={4} />
-  if (history.length > 0) {
-    body = (
-      <ListSection title="History">
-        {history.map((chat, index) => (
-          <ListRow
-            chevron
-            key={chat.id}
-            onPress={() => open(chat.id, chat.connectionResourceId)}
-            separated={index < history.length - 1}
-            subtitle={formatWhen(chat.lastMessageAt ?? chat.createdAt)}
-            title={chat.title || 'New chat'}
-          />
-        ))}
-      </ListSection>
-    )
-  } else if (!isLoading) {
-    body = (
+  let empty = <Skeleton rows={4} />
+  if (!isLoading) {
+    empty = (
       <EmptyState
         description="Ask about your data in plain language. Tamery writes the query, runs it on this phone and shows the result."
         icon="sparkles"
@@ -81,44 +65,56 @@ export const ChatsScreen = () => {
 
   return (
     <>
-      <Screen
-        contentContainerStyle={{
-          gap: space(4),
-          padding: space(4),
-          paddingBottom: space(40),
-        }}
-      >
-        <ListSection
-          footer={
-            selected
-              ? undefined
-              : 'Open a connection on your computer first, then it shows up here.'
-          }
-          title="New chats ask in"
-        >
-          <ListRow
-            accessory={
-              <Icon
-                name="chevron.up.chevron.down"
-                size={14}
-                tone="mutedForeground"
-              />
-            }
-            disabled={!selected}
-            onPress={() => router.push('/chat/target')}
-            separated={false}
-            subtitle={selected ? selected.engine : undefined}
-            title={
+      <GroupedList
+        empty={empty}
+        header={
+          <ListSection
+            footer={
               selected
-                ? [selected.connectionName, selected.resourceName]
-                    .filter(Boolean)
-                    .join(' · ')
-                : 'No database yet'
+                ? undefined
+                : 'Open a connection on your computer first, then it shows up here.'
             }
+            title="New chats ask in"
+          >
+            <ListRow
+              accessory={
+                <Icon
+                  name="chevron.up.chevron.down"
+                  size={14}
+                  tone="mutedForeground"
+                />
+              }
+              disabled={!selected}
+              onPress={() => router.push('/chat/target')}
+              separated={false}
+              subtitle={selected ? selected.engine : undefined}
+              title={
+                selected
+                  ? [selected.connectionName, selected.resourceName]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'No database yet'
+              }
+            />
+          </ListSection>
+        }
+        keyExtractor={({ id }) => id}
+        paddingBottom={space(40)}
+        renderRow={(chat, separated) => (
+          <ListRow
+            chevron
+            onPress={() => open(chat.id, chat.connectionResourceId)}
+            separated={separated}
+            subtitle={formatWhen(chat.lastMessageAt ?? chat.createdAt)}
+            title={chat.title || 'New chat'}
           />
-        </ListSection>
-        {body}
-      </Screen>
+        )}
+        sections={
+          history.length > 0
+            ? [{ data: history, key: 'history', title: 'History' }]
+            : []
+        }
+      />
       <Composer
         disabled={!selected}
         onSend={(text) => {

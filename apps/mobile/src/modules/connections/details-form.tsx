@@ -39,6 +39,7 @@ export const DetailsForm = ({ connection, mode }: DetailsFormProps) => {
       <SecretField
         accessibilityLabel={copy.placeholder}
         editable={!isPending}
+        enablesReturnKeyAutomatically
         onChangeText={setValue}
         onSubmitEditing={() => save(value, () => setValue(''))}
         placeholder={copy.placeholder}

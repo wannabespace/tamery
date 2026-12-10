@@ -14,6 +14,7 @@ import { GlassButton } from '~/ui/glass-button'
 import { Logo } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { brand, space, useTheme } from '~/ui/theme'
+import { useReducedMotion } from '~/ui/use-reduced-motion'
 
 interface WelcomeProps {
   isPending: boolean
@@ -41,27 +42,23 @@ const SATELLITES: SatelliteProps[] = [
 const Satellite = ({ period, phase, radius, size, sky }: SatelliteProps) => {
   const { colors } = useTheme()
   const turn = useAnimatedValue(phase)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
-    let loop: Animated.CompositeAnimation | undefined
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduced) => {
-        if (!reduced) {
-          loop = Animated.loop(
-            Animated.timing(turn, {
-              duration: period,
-              easing: Easing.linear,
-              toValue: phase + 1,
-              useNativeDriver: true,
-            })
-          )
-          loop.start()
-        }
-        return null
+    if (reduced !== false) {
+      return
+    }
+    const loop = Animated.loop(
+      Animated.timing(turn, {
+        duration: period,
+        easing: Easing.linear,
+        toValue: phase + 1,
+        useNativeDriver: true,
       })
-      .catch(() => null)
-    return () => loop?.stop()
-  }, [period, phase, turn])
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [period, phase, reduced, turn])
 
   return (
     <Animated.View
@@ -124,6 +121,12 @@ const Orbit = () => {
 
 export const Welcome = ({ isPending, message, onContinue }: WelcomeProps) => {
   const insets = useSafeAreaInsets()
+
+  useEffect(() => {
+    if (message) {
+      AccessibilityInfo.announceForAccessibility(message)
+    }
+  }, [message])
 
   return (
     <View

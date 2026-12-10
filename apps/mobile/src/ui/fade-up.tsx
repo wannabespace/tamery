@@ -1,27 +1,27 @@
 import { useEffect } from 'react'
-import { AccessibilityInfo, Animated, useAnimatedValue } from 'react-native'
+import { Animated, useAnimatedValue } from 'react-native'
 import type { ViewProps } from 'react-native'
 
 import { motion } from './theme'
+import { useReducedMotion } from './use-reduced-motion'
 
 export const FadeUp = ({ style, ...props }: ViewProps) => {
   const progress = useAnimatedValue(0)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
-    let animation: Animated.CompositeAnimation | undefined
-    const run = async () => {
-      const reduced = await AccessibilityInfo.isReduceMotionEnabled()
-      animation = Animated.timing(progress, {
-        duration: reduced ? 0 : motion.duration.slow,
-        easing: motion.easing,
-        toValue: 1,
-        useNativeDriver: true,
-      })
-      animation.start()
+    if (reduced === null) {
+      return
     }
-    run().catch(() => null)
-    return () => animation?.stop()
-  }, [progress])
+    const animation = Animated.timing(progress, {
+      duration: reduced ? 0 : motion.duration.slow,
+      easing: motion.easing,
+      toValue: 1,
+      useNativeDriver: true,
+    })
+    animation.start()
+    return () => animation.stop()
+  }, [progress, reduced])
 
   return (
     <Animated.View

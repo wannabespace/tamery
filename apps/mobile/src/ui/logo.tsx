@@ -1,14 +1,9 @@
 import { useEffect } from 'react'
-import {
-  AccessibilityInfo,
-  Animated,
-  StyleSheet,
-  useAnimatedValue,
-  View,
-} from 'react-native'
+import { Animated, StyleSheet, useAnimatedValue, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 
 import { brand } from './theme'
+import { useReducedMotion } from './use-reduced-motion'
 
 // WARN(sync): The five blades are `AppLogo` in packages/ui/src/components/brand/app-logo.tsx; change both together.
 const BLADES = [
@@ -77,30 +72,25 @@ export const Logo = ({
   variant = 'brand',
 }: LogoProps) => {
   const progress = useAnimatedValue(animate ? 0 : 1)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
-    if (!animate) {
+    if (!animate || reduced === null) {
       return
     }
-    let animation: Animated.CompositeAnimation | undefined
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduced) => {
-        if (reduced) {
-          progress.setValue(1)
-          return null
-        }
-        animation = Animated.spring(progress, {
-          damping: 16,
-          stiffness: 60,
-          toValue: 1,
-          useNativeDriver: true,
-        })
-        animation.start()
-        return null
-      })
-      .catch(() => null)
-    return () => animation?.stop()
-  }, [animate, progress])
+    if (reduced) {
+      progress.setValue(1)
+      return
+    }
+    const animation = Animated.spring(progress, {
+      damping: 16,
+      stiffness: 60,
+      toValue: 1,
+      useNativeDriver: true,
+    })
+    animation.start()
+    return () => animation.stop()
+  }, [animate, progress, reduced])
 
   return (
     <View
@@ -152,8 +142,13 @@ const CHASE_REST = 0.3
 
 const Chased = ({ index, variant }: { index: number; variant: Variant }) => {
   const opacity = useAnimatedValue(CHASE_REST)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
+    if (reduced !== false) {
+      opacity.setValue(1)
+      return
+    }
     const chase = Animated.sequence([
       Animated.delay(index * CHASE_STEP),
       Animated.loop(
@@ -173,7 +168,7 @@ const Chased = ({ index, variant }: { index: number; variant: Variant }) => {
     ])
     chase.start()
     return () => chase.stop()
-  }, [index, opacity])
+  }, [index, opacity, reduced])
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>

@@ -2,12 +2,17 @@ import { useEffect } from 'react'
 import { Animated, StyleSheet, useAnimatedValue, View } from 'react-native'
 
 import { radius, space, useTheme } from './theme'
+import { useReducedMotion } from './use-reduced-motion'
 
 export const Skeleton = ({ rows }: { rows: number }) => {
   const { colors } = useTheme()
   const pulse = useAnimatedValue(1)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
+    if (reduced !== false) {
+      return
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
@@ -24,7 +29,7 @@ export const Skeleton = ({ rows }: { rows: number }) => {
     )
     loop.start()
     return () => loop.stop()
-  }, [pulse])
+  }, [pulse, reduced])
 
   return (
     <Animated.View

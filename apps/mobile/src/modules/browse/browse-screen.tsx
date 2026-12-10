@@ -1,7 +1,8 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { RefreshControl, View } from 'react-native'
+import type { ReactElement } from 'react'
+import { RefreshControl } from 'react-native'
 
 import { posthog } from '~/core/analytics/posthog'
 import { getListRelationsSql, groupBySchema } from '~/core/browse/relations'
@@ -15,11 +16,10 @@ import { useResources } from '~/modules/connections/use-resources'
 import { FailureState } from '~/modules/results/failure-state'
 import { EmptyState } from '~/ui/empty-state'
 import { ListRow } from '~/ui/list-row'
-import { ListSection } from '~/ui/list-section'
+import { GroupedList } from '~/ui/list-section'
 import { OfflineBanner } from '~/ui/offline-banner'
 import { Screen } from '~/ui/screen'
 import { Skeleton } from '~/ui/skeleton'
-import { space } from '~/ui/theme'
 
 import { DatabaseChip } from './database-chip'
 import { RelationIcon } from './relation-icon'
@@ -37,6 +37,40 @@ const openQuery = (id: string, database: string | null) =>
     params: { database: database ?? undefined, id },
     pathname: '/connection/[id]/query',
   })
+
+const NotBrowsable = ({
+  onQuery,
+  type,
+}: {
+  onQuery: () => void
+  type: Connection['type']
+}) =>
+  canQuery(type) ? (
+    <EmptyState
+      action={{ label: 'Run a query', onPress: onQuery }}
+      description="Browsing tables is not on iPhone for this engine yet. You can still run a query."
+      icon="tablecells"
+      title="Tables are not available yet"
+    />
+  ) : (
+    <EmptyState
+      description="Browsing this engine is not on iPhone yet. Open it on your computer."
+      icon="tablecells"
+      title="Tables are not available yet"
+    />
+  )
+
+const NoRelations = ({ isSearching }: { isSearching: boolean }) => (
+  <EmptyState
+    description={
+      isSearching
+        ? 'No table or view matches your search.'
+        : 'This database has no tables or views yet.'
+    }
+    icon="tablecells"
+    title={isSearching ? 'No matches' : 'No tables'}
+  />
+)
 
 const BrowseBody = ({
   availability,
@@ -67,73 +101,31 @@ const BrowseBody = ({
     name.toLowerCase().includes(needle)
   )
 
-  let body = <Skeleton rows={5} />
-  if (error) {
-    body = <FailureState failure={error} onRetry={() => refetch()} />
-  } else if (!isPending && matching.length === 0) {
-    body = (
-      <EmptyState
-        description={
-          needle
-            ? 'No table or view matches your search.'
-            : 'This database has no tables or views yet.'
-        }
-        icon="tablecells"
-        title={needle ? 'No matches' : 'No tables'}
+  const isListed = availability.status === 'ready' && sql !== null
+  let empty: ReactElement
+  if (availability.status !== 'ready') {
+    empty = (
+      <ConnectionGate availability={availability} connectionId={id}>
+        {null}
+      </ConnectionGate>
+    )
+  } else if (!sql) {
+    empty = (
+      <NotBrowsable
+        onQuery={() => openQuery(id, database.resourceName)}
+        type={type}
       />
     )
-  } else if (!isPending) {
-    body = (
-      <View style={{ gap: space(5) }}>
-        {groupBySchema(matching).map(([schema, relations]) => (
-          <ListSection key={schema} title={schema}>
-            {relations.map((relation, index) => (
-              <ListRow
-                accessibilityLabel={`${relation.name}, ${KIND_LABELS[relation.kind]}`}
-                chevron
-                key={relation.name}
-                leading={<RelationIcon kind={relation.kind} />}
-                onPress={() =>
-                  router.push({
-                    params: {
-                      database: database.resourceName ?? undefined,
-                      id,
-                      kind: relation.kind,
-                      schema: relation.schema,
-                      table: relation.name,
-                    },
-                    pathname: '/connection/[id]/table',
-                  })
-                }
-                separated={index < relations.length - 1}
-                subtitle={
-                  relation.kind === 'table'
-                    ? undefined
-                    : KIND_LABELS[relation.kind]
-                }
-                title={relation.name}
-              />
-            ))}
-          </ListSection>
-        ))}
-      </View>
-    )
+  } else if (error) {
+    empty = <FailureState failure={error} onRetry={() => refetch()} />
+  } else if (isPending) {
+    empty = <Skeleton rows={5} />
+  } else {
+    empty = <NoRelations isSearching={needle !== ''} />
   }
 
   return (
-    <Screen
-      contentContainerStyle={{ gap: space(4), padding: space(4) }}
-      refreshControl={
-        sql ? (
-          <RefreshControl
-            onRefresh={() => {
-              void refetch()
-            }}
-            refreshing={isFetching && !isPending}
-          />
-        ) : undefined
-      }
-    >
+    <>
       <Stack.Screen
         options={{
           headerLargeTitleEnabled: false,
@@ -166,39 +158,65 @@ const BrowseBody = ({
           placeholder="Search tables"
         />
       ) : null}
-      <OfflineBanner />
-      <ConnectionGate availability={availability} connectionId={id}>
-        {sql ? (
+      <GroupedList
+        empty={empty}
+        header={
           <>
-            {database.choices.length > 1 ? (
+            <OfflineBanner />
+            {isListed && database.choices.length > 1 ? (
               <DatabaseChip
                 name={database.resourceName ?? 'Default'}
                 onPress={() => database.pick()}
               />
             ) : null}
-            {body}
           </>
-        ) : (
-          <EmptyState
-            action={
-              canQuery(type)
-                ? {
-                    label: 'Run a query',
-                    onPress: () => openQuery(id, database.resourceName),
-                  }
-                : undefined
+        }
+        keyExtractor={(relation) => `${relation.schema}.${relation.name}`}
+        refreshControl={
+          sql ? (
+            <RefreshControl
+              onRefresh={() => {
+                void refetch()
+              }}
+              refreshing={isFetching && !isPending}
+            />
+          ) : undefined
+        }
+        renderRow={(relation, separated) => (
+          <ListRow
+            accessibilityLabel={`${relation.name}, ${KIND_LABELS[relation.kind]}`}
+            chevron
+            leading={<RelationIcon kind={relation.kind} />}
+            onPress={() =>
+              router.push({
+                params: {
+                  database: database.resourceName ?? undefined,
+                  id,
+                  kind: relation.kind,
+                  schema: relation.schema,
+                  table: relation.name,
+                },
+                pathname: '/connection/[id]/table',
+              })
             }
-            description={
-              canQuery(type)
-                ? 'Browsing tables is not on iPhone for this engine yet. You can still run a query.'
-                : 'Browsing this engine is not on iPhone yet. Open it on your computer.'
+            separated={separated}
+            subtitle={
+              relation.kind === 'table' ? undefined : KIND_LABELS[relation.kind]
             }
-            icon="tablecells"
-            title="Tables are not available yet"
+            title={relation.name}
           />
         )}
-      </ConnectionGate>
-    </Screen>
+        sections={
+          isListed && !error && !isPending
+            ? groupBySchema(matching).map(([schema, relations]) => ({
+                data: relations,
+                key: schema,
+                title: schema,
+              }))
+            : []
+        }
+      />
+    </>
   )
 }
 

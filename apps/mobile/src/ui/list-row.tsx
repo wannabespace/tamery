@@ -40,16 +40,18 @@ export const ListRow = ({
 
   return (
     <Pressable
+      // WARN(engine): A grouped row hides its accessory from VoiceOver, so a static row with a control or status leaves its parts reachable instead.
+      accessible={!!onPress || !accessory}
       accessibilityLabel={
         accessibilityLabel ??
         [title, subtitle, value].filter(Boolean).join(', ')
       }
       accessibilityRole={onPress ? 'button' : undefined}
-      disabled={disabled || !onPress}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         alignItems: 'center',
-        backgroundColor: pressed ? colors.accent : 'transparent',
+        backgroundColor: pressed && onPress ? colors.accent : 'transparent',
         flexDirection: 'row',
         gap: space(3),
         minHeight: subtitle || badge ? 64 : 52,
