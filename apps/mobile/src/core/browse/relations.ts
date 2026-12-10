@@ -1,5 +1,4 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { quoteIdentifier } from '@tamery/sql/identifier'
 
 import type { PhoneDialect } from '../connection/availability'
 import { isPhoneDialect } from '../connection/availability'
@@ -58,11 +57,3 @@ export const groupBySchema = (relations: readonly Relation[]) => {
   }
   return [...schemas]
 }
-
-export const TABLE_PAGE_SIZE = 100
-
-export const getPageSql = (
-  dialect: PhoneDialect,
-  { page, relation }: { page: number; relation: Relation }
-) =>
-  `SELECT * FROM ${quoteIdentifier(relation.schema, dialect)}.${quoteIdentifier(relation.name, dialect)} LIMIT ${TABLE_PAGE_SIZE + 1} OFFSET ${page * TABLE_PAGE_SIZE}`
