@@ -1,12 +1,10 @@
 import * as WebBrowser from 'expo-web-browser'
 import type { Token, Tokens } from 'marked'
 import { lexer } from 'marked'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
 import { fonts, radius, space, useTheme } from '~/ui/theme'
-
-const MONO = 'Menlo'
 
 // WARN(security): Model text carries untrusted data: a `tamery://`, `tel:` or another app's link would act for the user, so only web links open.
 const WEB_LINK = /^https:\/\//iu
@@ -46,7 +44,7 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
             size="sm"
             style={{
               backgroundColor: colors.accent,
-              fontFamily: MONO,
+              fontFamily: fonts.mono,
             }}
           >
             {(token as Tokens.Codespan).text}
@@ -97,15 +95,17 @@ const CodeBlock = ({ text }: { text: string }) => {
     <ScrollView
       horizontal
       style={{
-        backgroundColor: colors.muted,
-        borderRadius: radius.xl,
+        backgroundColor: colors.background,
+        borderColor: colors.border,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
         flexGrow: 0,
       }}
     >
       <Text
         selectable
         size="xs"
-        style={{ fontFamily: MONO, padding: space(3) }}
+        style={{ fontFamily: fonts.mono, padding: space(3) }}
       >
         {text}
       </Text>
@@ -122,8 +122,8 @@ const Table = ({ token }: { token: Tokens.Table }) => {
       horizontal
       style={{
         borderColor: colors.border,
-        borderRadius: radius.xl,
-        borderWidth: 1,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
         flexGrow: 0,
       }}
     >
@@ -132,15 +132,24 @@ const Table = ({ token }: { token: Tokens.Table }) => {
           <View
             key={rowIndex}
             style={{
-              backgroundColor: rowIndex === 0 ? colors.accent : undefined,
+              borderTopColor: colors.border,
+              borderTopWidth: rowIndex === 0 ? 0 : StyleSheet.hairlineWidth,
               flexDirection: 'row',
             }}
           >
             {row.map((cell, cellIndex) => (
-              <View key={cellIndex} style={{ minWidth: 96, padding: space(2) }}>
+              <View
+                key={cellIndex}
+                style={{
+                  minWidth: 96,
+                  paddingHorizontal: space(3),
+                  paddingVertical: space(2),
+                }}
+              >
                 <Text
                   size="xs"
-                  weight={rowIndex === 0 ? 'semibold' : 'regular'}
+                  tone={rowIndex === 0 ? 'mutedForeground' : 'foreground'}
+                  weight={rowIndex === 0 ? 'medium' : 'regular'}
                 >
                   <Inline tokens={cell.tokens} />
                 </Text>
@@ -161,7 +170,7 @@ const Block = ({ token }: { token: Token }) => {
     case 'text': {
       const { tokens } = token as Tokens.Paragraph
       return (
-        <Text selectable>
+        <Text selectable style={{ lineHeight: 24 }}>
           <Inline tokens={tokens ?? []} />
         </Text>
       )

@@ -52,9 +52,9 @@ export const Skeleton = ({ rows }: { rows: number }) => {
           <View
             style={{
               backgroundColor: colors.accent,
-              borderRadius: 13,
-              height: 44,
-              width: 44,
+              borderRadius: 10,
+              height: 36,
+              width: 36,
             }}
           />
           <View style={{ flex: 1, gap: space(2) }}>

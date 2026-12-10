@@ -1,13 +1,20 @@
 import type { ChatTools } from '@tamery/ai/tools'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Pressable, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
 import { capture } from '~/core/chat/capture'
 import { GlassButton } from '~/ui/glass-button'
 import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
-import { fonts, radius, space, textSizes, useTheme } from '~/ui/theme'
+import {
+  fonts,
+  maxFontScale,
+  radius,
+  space,
+  textSizes,
+  useTheme,
+} from '~/ui/theme'
 
 import { ToolCard } from './tool-card'
 
@@ -68,63 +75,75 @@ export const AskUser = ({
               {question.description}
             </Text>
           ) : null}
-          {question.options.map((option) => {
-            const selected = chosen[index]?.includes(option.label)
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                key={option.label}
-                onPress={() => toggle(index, option.label, !!question.multiple)}
-                style={{
-                  alignItems: 'center',
-                  backgroundColor: selected
-                    ? `${colors.primary}22`
-                    : colors.accent,
-                  borderColor: selected ? colors.primary : 'transparent',
-                  borderRadius: radius.xl,
-                  borderWidth: 1,
-                  flexDirection: 'row',
-                  gap: space(2),
-                  padding: space(3),
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text size="sm" weight="medium">
-                    {option.label}
-                  </Text>
-                  {option.description ? (
-                    <Text size="xs" tone="mutedForeground">
-                      {option.description}
-                    </Text>
-                  ) : null}
-                </View>
-                {selected ? (
-                  <Icon name="checkmark" size={16} tone="primary" />
-                ) : null}
-              </Pressable>
-            )
-          })}
-          <TextInput
-            onChangeText={(text) =>
-              setOwn((current) =>
-                current.map((value, ownIndex) =>
-                  ownIndex === index ? text : value
-                )
-              )
-            }
-            placeholder="Or write your own"
-            placeholderTextColor={colors.mutedForeground}
+          <View
             style={{
-              ...textSizes.sm,
-              backgroundColor: colors.accent,
+              borderColor: colors.border,
               borderRadius: radius.xl,
-              color: colors.foreground,
-              fontFamily: fonts.regular,
-              padding: space(3),
+              borderWidth: StyleSheet.hairlineWidth,
+              overflow: 'hidden',
             }}
-            value={own[index]}
-          />
+          >
+            {question.options.map((option, optionIndex) => {
+              const selected = !!chosen[index]?.includes(option.label)
+              return (
+                <Pressable
+                  accessibilityRole={question.multiple ? 'checkbox' : 'radio'}
+                  accessibilityState={{ checked: selected }}
+                  key={option.label}
+                  onPress={() =>
+                    toggle(index, option.label, !!question.multiple)
+                  }
+                  style={({ pressed }) => ({
+                    alignItems: 'center',
+                    backgroundColor: pressed ? colors.accent : undefined,
+                    borderTopColor: colors.border,
+                    borderTopWidth:
+                      optionIndex === 0 ? 0 : StyleSheet.hairlineWidth,
+                    flexDirection: 'row',
+                    gap: space(3),
+                    minHeight: 44,
+                    paddingHorizontal: space(3),
+                    paddingVertical: space(2.5),
+                  })}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text size="sm">{option.label}</Text>
+                    {option.description ? (
+                      <Text size="xs" tone="mutedForeground">
+                        {option.description}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {selected ? (
+                    <Icon name="checkmark" size={15} tone="primary" />
+                  ) : null}
+                </Pressable>
+              )
+            })}
+            <TextInput
+              maxFontSizeMultiplier={maxFontScale.body}
+              onChangeText={(text) =>
+                setOwn((current) =>
+                  current.map((value, ownIndex) =>
+                    ownIndex === index ? text : value
+                  )
+                )
+              }
+              placeholder="Or write your own"
+              placeholderTextColor={colors.mutedForeground}
+              style={{
+                ...textSizes.sm,
+                borderTopColor: colors.border,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                color: colors.foreground,
+                fontFamily: fonts.regular,
+                minHeight: 44,
+                paddingHorizontal: space(3),
+                paddingVertical: space(2.5),
+              }}
+              value={own[index]}
+            />
+          </View>
         </View>
       ))}
       <GlassButton

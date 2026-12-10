@@ -1,13 +1,14 @@
 import { TextInput } from 'react-native'
 import type { TextInputProps } from 'react-native'
 
-import { fonts, radius, space, textSizes, useTheme } from './theme'
+import { fonts, maxFontScale, space, textSizes, useTheme } from './theme'
 
 export const CodeField = ({ style, ...props }: TextInputProps) => {
   const { colors } = useTheme()
 
   return (
     <TextInput
+      maxFontSizeMultiplier={maxFontScale.body}
       autoCapitalize="none"
       autoCorrect={false}
       multiline
@@ -16,13 +17,12 @@ export const CodeField = ({ style, ...props }: TextInputProps) => {
       style={[
         textSizes.sm,
         {
-          backgroundColor: colors.input,
-          borderRadius: radius.xl,
           color: colors.foreground,
           fontFamily: fonts.mono,
           maxHeight: 200,
-          minHeight: 112,
-          padding: space(3.5),
+          minHeight: 96,
+          padding: space(4),
+          paddingBottom: space(2),
           textAlignVertical: 'top',
         },
         style,

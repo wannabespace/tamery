@@ -17,14 +17,11 @@ export const ListSection = ({ children, footer, title }: ListSectionProps) => {
     <View style={{ gap: space(2) }}>
       {title ? (
         <Text
-          size="2xs"
-          style={{
-            letterSpacing: 0.8,
-            paddingHorizontal: space(4),
-            textTransform: 'uppercase',
-          }}
+          accessibilityRole="header"
+          size="xs"
+          style={{ paddingHorizontal: space(4) }}
           tone="mutedForeground"
-          weight="semibold"
+          weight="medium"
         >
           {title}
         </Text>

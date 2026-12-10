@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { Alert, Switch, View } from 'react-native'
+import { Alert, Pressable, Switch, View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
@@ -7,13 +7,12 @@ import { signOut } from '~/core/auth/sign-out'
 import { runtime } from '~/core/runtime'
 import { analyticsEnabled } from '~/core/storage/preferences'
 import { Avatar } from '~/ui/avatar'
-import { GlassButton } from '~/ui/glass-button'
 import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
 import { Screen } from '~/ui/screen'
 import { Text } from '~/ui/text'
-import { space } from '~/ui/theme'
+import { space, useTheme } from '~/ui/theme'
 
 import { useSession } from '../session/use-session'
 import { useWorkspaces } from '../workspace/use-workspaces'
@@ -22,6 +21,7 @@ export const SettingsScreen = () => {
   const session = useSession()
   const { active, select, workspaces } = useWorkspaces()
   const isAnalyticsOn = useSubscription(analyticsEnabled)
+  const { colors } = useTheme()
 
   return (
     <Screen contentContainerStyle={{ gap: space(5), padding: space(4) }}>
@@ -33,11 +33,21 @@ export const SettingsScreen = () => {
             paddingVertical: space(3),
           }}
         >
-          <Avatar name={session.user.name} size={72} />
-          <Text size="xl" weight="bold">
+          <Avatar name={session.user.name} size={64} />
+          <Text
+            numberOfLines={2}
+            size="xl"
+            style={{ textAlign: 'center' }}
+            weight="semibold"
+          >
             {session.user.name}
           </Text>
-          <Text size="sm" tone="mutedForeground">
+          <Text
+            numberOfLines={1}
+            size="sm"
+            style={{ maxWidth: '100%' }}
+            tone="mutedForeground"
+          >
             {session.user.email}
           </Text>
         </View>
@@ -54,7 +64,7 @@ export const SettingsScreen = () => {
               ) : null
             }
             key={workspace.id}
-            leading={<Avatar name={workspace.name} size={44} />}
+            leading={<Avatar name={workspace.name} size={36} />}
             onPress={() => select(workspace.id)}
             separated={index < workspaces.length - 1}
             subtitle={workspace.role}
@@ -76,6 +86,7 @@ export const SettingsScreen = () => {
                   void posthog.capture('analytics_enabled')
                 }
               }}
+              trackColor={{ true: colors.primary }}
               value={isAnalyticsOn}
             />
           }
@@ -83,24 +94,32 @@ export const SettingsScreen = () => {
           title="Share usage analytics"
         />
       </ListSection>
-      <Text size="xs" style={{ textAlign: 'center' }} tone="mutedForeground">
-        Signing out removes synced data and saved passwords from this iPhone.
-      </Text>
-      <GlassButton
-        destructive
-        label="Sign out"
-        onPress={() => {
-          void runtime.runPromise(
-            signOut().pipe(
-              Effect.catchTag('KeychainLocked', (locked) =>
-                Effect.sync(() =>
-                  Alert.alert('Could not sign out', locked.message)
+      <ListSection footer="Signing out removes synced data and saved passwords from this iPhone.">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void runtime.runPromise(
+              signOut().pipe(
+                Effect.catchTag('KeychainLocked', (locked) =>
+                  Effect.sync(() =>
+                    Alert.alert('Could not sign out', locked.message)
+                  )
                 )
               )
             )
-          )
-        }}
-      />
+          }}
+          style={({ pressed }) => ({
+            alignItems: 'center',
+            backgroundColor: pressed ? colors.accent : 'transparent',
+            minHeight: 52,
+            justifyContent: 'center',
+          })}
+        >
+          <Text size="base" tone="destructive" weight="medium">
+            Sign out
+          </Text>
+        </Pressable>
+      </ListSection>
     </Screen>
   )
 }

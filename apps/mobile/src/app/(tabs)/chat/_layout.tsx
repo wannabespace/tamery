@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router'
 
 import { TabStack } from '~/ui/tab-stack'
+import { useTheme } from '~/ui/theme'
 
 const SHEET = {
   headerLargeTitleEnabled: false,
@@ -11,15 +12,18 @@ const SHEET = {
 }
 
 export default function ChatLayout() {
+  const { colors } = useTheme()
+  const sheet = { ...SHEET, headerStyle: { backgroundColor: colors.body } }
+
   return (
     <TabStack title="Chat">
       <Stack.Screen
         name="[id]"
         options={{ headerLargeTitleEnabled: false, title: 'Chat' }}
       />
-      <Stack.Screen name="model" options={{ ...SHEET, title: 'Model' }} />
-      <Stack.Screen name="target" options={{ ...SHEET, title: 'Ask in' }} />
-      <Stack.Screen name="usage" options={{ ...SHEET, title: 'Usage' }} />
+      <Stack.Screen name="model" options={{ ...sheet, title: 'Model' }} />
+      <Stack.Screen name="target" options={{ ...sheet, title: 'Ask in' }} />
+      <Stack.Screen name="usage" options={{ ...sheet, title: 'Usage' }} />
     </TabStack>
   )
 }

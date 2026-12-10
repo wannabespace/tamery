@@ -15,10 +15,27 @@
           "NSAllowsArbitraryLoads": true
         },
         "NSLocalNetworkUsageDescription": "Tamery connects to databases on your local network."
+      },
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
       }
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-mark.png",
+          "imageWidth": 112,
+          "backgroundColor": "#f3f3f4",
+          "dark": {
+            "image": "./assets/splash-mark.png",
+            "backgroundColor": "#191a1c"
+          }
+        }
+      ],
       [
         "expo-build-properties",
         {

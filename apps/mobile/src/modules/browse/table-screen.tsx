@@ -12,7 +12,7 @@ import type { Connection } from '~/core/connection/sync'
 import { ConnectionGate } from '~/modules/connections/connection-gate'
 import { useConnection } from '~/modules/connections/use-connection'
 import { FailureState } from '~/modules/results/failure-state'
-import { PAGE_BAR_HEIGHT, PageBar } from '~/modules/results/page-bar'
+import { PageBar } from '~/modules/results/page-bar'
 import { ResultGrid } from '~/modules/results/result-grid'
 import { EmptyState } from '~/ui/empty-state'
 import { Pinwheel } from '~/ui/logo'
@@ -77,7 +77,7 @@ const TableBody = ({
   } else if (data) {
     body = (
       <ResultGrid
-        bottomInset={PAGE_BAR_HEIGHT}
+        bottomInset={space(16)}
         columns={data.columns}
         rows={data.rows}
       />
@@ -106,7 +106,6 @@ const TableBody = ({
       <View style={{ paddingHorizontal: space(4), paddingTop: space(2) }}>
         <OfflineBanner />
       </View>
-      {body}
       {data && data.rows.length > 0 ? (
         <PageBar
           hasNext={data.hasNext && !isFetching}
@@ -116,6 +115,7 @@ const TableBody = ({
           page={page}
         />
       ) : null}
+      {body}
     </View>
   )
 }

@@ -68,6 +68,7 @@ export const WriteApproval = ({
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         <View style={{ flex: 1 }}>
           <GlassButton
+            compact
             disabled={approval === 'run' || isPending}
             label="Decline"
             loading={isPending && !variables.approved}
@@ -79,6 +80,7 @@ export const WriteApproval = ({
         </View>
         <View style={{ flex: 1 }}>
           <GlassButton
+            compact
             disabled={isDesktopOnly || approval === 'run' || isPending}
             label="Run"
             loading={isPending && variables.approved}

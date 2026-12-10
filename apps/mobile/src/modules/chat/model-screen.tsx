@@ -2,7 +2,7 @@ import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { modelGroups, SORTS, CHAT_MODEL_SORTS } from '@tamery/chat/model-sort'
 import { useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { ActivityIndicator, Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { capture } from '~/core/chat/capture'
@@ -16,6 +16,8 @@ import {
 import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
+import { Pinwheel } from '~/ui/logo'
+import { Press } from '~/ui/press'
 import { Screen } from '~/ui/screen'
 import { Text } from '~/ui/text'
 import { radius, space, useTheme } from '~/ui/theme'
@@ -48,26 +50,28 @@ const Segment = ({
   const { colors } = useTheme()
 
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      hitSlop={space(1)}
       onPress={onPress}
       style={{
         alignItems: 'center',
-        backgroundColor: selected ? colors.primary : colors.accent,
+        backgroundColor: selected ? `${colors.primary}1f` : colors.accent,
         borderRadius: radius.full,
-        paddingHorizontal: space(3),
-        paddingVertical: space(1.5),
+        justifyContent: 'center',
+        minHeight: 36,
+        paddingHorizontal: space(3.5),
       }}
     >
       <Text
-        size="xs"
-        tone={selected ? 'primaryForeground' : 'foreground'}
+        size="sm"
+        tone={selected ? 'primary' : 'mutedForeground'}
         weight="medium"
       >
         {label}
       </Text>
-    </Pressable>
+    </Press>
   )
 }
 
@@ -122,9 +126,15 @@ export const ModelScreen = () => {
           subtitle="Tamery picks the model for each question"
           title="Auto"
         />
-        {isLoading ? <ActivityIndicator style={{ padding: space(4) }} /> : null}
+        {isLoading ? (
+          <View style={{ alignItems: 'center', padding: space(4) }}>
+            <Pinwheel size={24} />
+          </View>
+        ) : null}
         {isError ? (
-          <ListRow separated={false} title="Couldn’t load the models" />
+          <Text size="sm" style={{ padding: space(4) }} tone="mutedForeground">
+            Couldn’t load the models
+          </Text>
         ) : null}
       </ListSection>
       {current && current.efforts.length > 1 ? (

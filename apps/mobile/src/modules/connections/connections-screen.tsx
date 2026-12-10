@@ -48,11 +48,9 @@ export const ConnectionsScreen = () => {
   } else if (synced) {
     body = (
       <EmptyState
-        description="Connections you add in Tamery on your computer sync here and stay up to date."
+        description="Connections you add in Tamery on your computer show up here."
         icon="cylinder.split.1x2"
-        title={
-          active ? `No connections in ${active.name}` : 'No connections yet'
-        }
+        title="No connections in this workspace"
       />
     )
   }

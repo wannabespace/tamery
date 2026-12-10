@@ -150,7 +150,7 @@ export const Logo = ({
 const CHASE_STEP = 120
 const CHASE_REST = 0.3
 
-const Chased = ({ index }: { index: number }) => {
+const Chased = ({ index, variant }: { index: number; variant: Variant }) => {
   const opacity = useAnimatedValue(CHASE_REST)
 
   useEffect(() => {
@@ -177,19 +177,25 @@ const Chased = ({ index }: { index: number }) => {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
-      <Blade index={index} variant="brand" />
+      <Blade index={index} variant={variant} />
     </Animated.View>
   )
 }
 
-export const Pinwheel = ({ size = 28 }: { size?: number }) => (
+export const Pinwheel = ({
+  size = 28,
+  variant = 'brand',
+}: {
+  size?: number
+  variant?: Variant
+}) => (
   <View
     accessibilityLabel="Loading"
     accessibilityRole="progressbar"
     style={{ height: size, width: size }}
   >
     {BLADES.map((_, index) => (
-      <Chased index={index} key={index} />
+      <Chased index={index} key={index} variant={variant} />
     ))}
   </View>
 )

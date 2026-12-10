@@ -1,12 +1,12 @@
 import type { QueryExecuteResult } from '@tamery/connection/queries'
 import type { ReactNode } from 'react'
-import { ActivityIndicator, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FailureState } from '~/modules/results/failure-state'
 import { ResultGrid } from '~/modules/results/result-grid'
 import { EmptyState } from '~/ui/empty-state'
-import { useTheme } from '~/ui/theme'
+import { Pinwheel } from '~/ui/logo'
 
 interface QueryResultsProps {
   data: QueryExecuteResult | undefined
@@ -38,13 +38,12 @@ export const QueryResults = ({
   onRetry,
   running,
 }: QueryResultsProps) => {
-  const { colors } = useTheme()
   const set = getShownSet(data)
 
   if (running) {
     return (
       <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.mutedForeground} />
+        <Pinwheel size={32} />
       </View>
     )
   }

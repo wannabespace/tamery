@@ -1,7 +1,8 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isToolUIPart } from 'ai'
-import { ActivityIndicator, View } from 'react-native'
+import { View } from 'react-native'
 
+import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { radius, space, useTheme } from '~/ui/theme'
 
@@ -30,16 +31,14 @@ export const MessageView = ({
       <View
         style={{
           alignSelf: 'flex-end',
-          backgroundColor: colors.primary,
+          backgroundColor: colors.accent,
           borderRadius: radius['3xl'],
           maxWidth: '85%',
           paddingHorizontal: space(4),
           paddingVertical: space(2.5),
         }}
       >
-        <Text selectable tone="primaryForeground">
-          {text.join('\n')}
-        </Text>
+        <Text selectable>{text.join('\n')}</Text>
       </View>
     )
   }
@@ -58,7 +57,9 @@ export const MessageView = ({
         )
       )}
       {isLast && isWorking && parts.length === 0 ? (
-        <ActivityIndicator style={{ alignSelf: 'flex-start' }} />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Pinwheel size={20} />
+        </View>
       ) : null}
     </View>
   )

@@ -2,9 +2,12 @@ import { View } from 'react-native'
 
 import { Text } from './text'
 import type { ColorName } from './theme'
-import { radius, space, useTheme } from './theme'
+import { space, useTheme } from './theme'
+
+const HEX = /^#[\da-f]{6}$/iu
 
 interface StatusPillProps {
+  color?: string | null
   label: string
   tone: Extract<
     ColorName,
@@ -12,30 +15,32 @@ interface StatusPillProps {
   >
 }
 
-export const StatusPill = ({ label, tone }: StatusPillProps) => {
+export const StatusPill = ({ color, label, tone }: StatusPillProps) => {
   const { colors } = useTheme()
 
   return (
     <View
       style={{
         alignItems: 'center',
-        backgroundColor: `${colors[tone]}22`,
-        borderRadius: radius.full,
         flexDirection: 'row',
+        flexShrink: 1,
         gap: space(1.5),
-        paddingHorizontal: space(2.5),
-        paddingVertical: space(1),
       }}
     >
       <View
         style={{
-          backgroundColor: colors[tone],
-          borderRadius: radius.full,
+          backgroundColor: color && HEX.test(color) ? color : colors[tone],
+          borderRadius: 3,
           height: 6,
           width: 6,
         }}
       />
-      <Text size="2xs" tone={tone} weight="semibold">
+      <Text
+        numberOfLines={1}
+        size="xs"
+        style={{ flexShrink: 1 }}
+        tone={tone === 'mutedForeground' ? tone : 'foreground'}
+      >
         {label}
       </Text>
     </View>

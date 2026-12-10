@@ -71,20 +71,23 @@ export const fonts = {
 }
 
 export const textSizes = {
-  '3xl': { fontSize: 36, letterSpacing: -1.2, lineHeight: 40 },
+  '3xl': { fontSize: 34, letterSpacing: -1, lineHeight: 40 },
   '4xl': { fontSize: 46, letterSpacing: -1.8, lineHeight: 48 },
-  '2xl': { fontSize: 28, letterSpacing: -0.7, lineHeight: 34 },
+  '2xl': { fontSize: 28, letterSpacing: -0.6, lineHeight: 34 },
   '2xs': { fontSize: 11, lineHeight: 14 },
-  base: { fontSize: 17, lineHeight: 24 },
+  base: { fontSize: 17, lineHeight: 22 },
   lg: { fontSize: 20, letterSpacing: -0.3, lineHeight: 26 },
   sm: { fontSize: 15, lineHeight: 20 },
-  xl: { fontSize: 24, letterSpacing: -0.5, lineHeight: 30 },
+  xl: { fontSize: 22, letterSpacing: -0.4, lineHeight: 28 },
   xs: { fontSize: 13, lineHeight: 18 },
 }
 
+export const maxFontScale = { body: 2, data: 1.3, display: 1.25 }
+
 export const motion = {
-  duration: { base: 200, fast: 150, slow: 300 },
+  duration: { base: 200, fast: 150, press: 120, slow: 300 },
   easing: Easing.bezier(0.32, 0.72, 0, 1),
+  out: Easing.bezier(0.23, 1, 0.32, 1),
 }
 
 export const useTheme = () => {

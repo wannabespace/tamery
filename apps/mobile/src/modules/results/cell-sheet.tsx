@@ -1,21 +1,16 @@
-import { Modal, ScrollView, Share, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
+import { ScrollView, Share, useWindowDimensions, View } from 'react-native'
+import { createStore } from 'seitu'
+import { useSubscription } from 'seitu/react'
 
 import type { Cell } from '~/core/browse/cell'
 import { GlassButton } from '~/ui/glass-button'
-import { StatusPill } from '~/ui/status-pill'
 import { Text } from '~/ui/text'
-import { fonts, radius, space, textSizes, useTheme } from '~/ui/theme'
+import { fonts, space, textSizes } from '~/ui/theme'
 
-export interface CellSelection {
+interface CellSelection {
   cell: Cell
   column: string
-}
-
-interface CellSheetProps {
-  onClose: () => void
-  open: boolean
-  selection: CellSelection | null
 }
 
 const KIND_LABELS = {
@@ -25,91 +20,68 @@ const KIND_LABELS = {
   text: 'Text',
 }
 
-export const CellSheet = ({ onClose, open, selection }: CellSheetProps) => {
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
+const shownCell = createStore<CellSelection | null>(null)
+
+export const openCell = (selection: CellSelection) => {
+  shownCell.set(selection)
+  router.push('/cell')
+}
+
+export const CellSheet = () => {
+  const selection = useSubscription(shownCell)
+  const { height } = useWindowDimensions()
+  if (!selection) {
+    return null
+  }
+  const { cell, column } = selection
+  const isNull = cell.kind === 'null'
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="pageSheet"
-      visible={open}
+    <View
+      collapsable={false}
+      style={{
+        gap: space(4),
+        paddingBottom: space(5),
+        paddingHorizontal: space(5),
+        paddingTop: space(6),
+      }}
     >
-      {selection ? (
-        <View
-          style={{
-            backgroundColor: colors.body,
-            flex: 1,
-            gap: space(4),
-            padding: space(5),
-            paddingBottom: Math.max(insets.bottom, space(5)),
-          }}
+      <View
+        style={{ alignItems: 'baseline', flexDirection: 'row', gap: space(3) }}
+      >
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          size="lg"
+          style={{ flex: 1 }}
+          weight="semibold"
         >
-          <View
-            style={{
-              alignItems: 'center',
-              flexDirection: 'row',
-              gap: space(3),
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              size="lg"
-              style={{ flex: 1 }}
-              weight="semibold"
-            >
-              {selection.column}
-            </Text>
-            <StatusPill
-              label={KIND_LABELS[selection.cell.kind]}
-              tone={
-                selection.cell.kind === 'null' ? 'mutedForeground' : 'primary'
-              }
-            />
-          </View>
-          <ScrollView
-            style={{
-              backgroundColor: colors.background,
-              borderRadius: radius['2xl'],
-              flexGrow: 0,
-            }}
-            contentContainerStyle={{ padding: space(4) }}
-          >
-            <Text
-              selectable
-              style={{
-                ...textSizes.sm,
-                fontFamily:
-                  selection.cell.kind === 'text' ? fonts.regular : fonts.mono,
-              }}
-              tone={
-                selection.cell.kind === 'null'
-                  ? 'mutedForeground'
-                  : 'foreground'
-              }
-            >
-              {selection.cell.text}
-            </Text>
-          </ScrollView>
-          <View
-            style={{ flexDirection: 'row', gap: space(3), marginTop: 'auto' }}
-          >
-            <View style={{ flex: 1 }}>
-              <GlassButton
-                disabled={selection.cell.kind === 'null'}
-                label="Share"
-                onPress={() => {
-                  void Share.share({ message: selection.cell.text })
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <GlassButton label="Done" onPress={onClose} prominent />
-            </View>
-          </View>
-        </View>
-      ) : null}
-    </Modal>
+          {column}
+        </Text>
+        <Text size="xs" tone="mutedForeground">
+          {KIND_LABELS[cell.kind]}
+        </Text>
+      </View>
+      <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.55 }}>
+        <Text
+          selectable
+          style={
+            cell.kind === 'text'
+              ? { ...textSizes.base, fontFamily: fonts.regular }
+              : { ...textSizes.sm, fontFamily: fonts.mono }
+          }
+          tone={isNull ? 'mutedForeground' : 'foreground'}
+        >
+          {cell.text}
+        </Text>
+      </ScrollView>
+      <GlassButton
+        disabled={isNull}
+        label="Share"
+        onPress={() => {
+          void Share.share({ message: cell.text })
+        }}
+      />
+    </View>
   )
 }

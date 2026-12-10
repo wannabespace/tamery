@@ -8,6 +8,7 @@ import type { ColorName } from './theme'
 import { space, useTheme } from './theme'
 
 interface GlassButtonProps {
+  compact?: boolean
   destructive?: boolean
   disabled?: boolean
   label: string
@@ -17,6 +18,7 @@ interface GlassButtonProps {
 }
 
 export const GlassButton = ({
+  compact,
   destructive,
   disabled,
   label,
@@ -26,8 +28,11 @@ export const GlassButton = ({
 }: GlassButtonProps) => {
   const { colors } = useTheme()
   const blocked = disabled || loading
+  const tinted = prominent && !disabled
   let tone: ColorName = 'foreground'
-  if (prominent) {
+  if (disabled) {
+    tone = 'mutedForeground'
+  } else if (prominent) {
     tone = 'primaryForeground'
   } else if (destructive) {
     tone = 'destructive'
@@ -40,29 +45,34 @@ export const GlassButton = ({
       accessibilityState={{ busy: loading, disabled: blocked }}
       disabled={blocked}
       onPress={() => {
-        void Haptics.impactAsync(
-          prominent
-            ? Haptics.ImpactFeedbackStyle.Medium
-            : Haptics.ImpactFeedbackStyle.Light
-        )
+        if (prominent) {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        }
         onPress?.()
       }}
-      style={{ opacity: disabled ? 0.5 : 1 }}
     >
       <Glass
         isInteractive
         style={{
           alignItems: 'center',
-          height: 52,
+          height: compact ? 44 : 52,
           justifyContent: 'center',
-          paddingHorizontal: space(6),
+          paddingHorizontal: space(compact ? 6 : 5),
         }}
-        tintColor={prominent ? colors.primary : undefined}
+        tintColor={tinted ? colors.primary : undefined}
       >
         {loading ? (
-          <Pinwheel size={24} />
+          <Pinwheel
+            size={compact ? 20 : 24}
+            variant={tinted ? 'glass' : 'brand'}
+          />
         ) : (
-          <Text size="base" tone={tone} weight="semibold">
+          <Text
+            numberOfLines={1}
+            size="base"
+            tone={tone}
+            weight={tinted ? 'semibold' : 'medium'}
+          >
             {label}
           </Text>
         )}

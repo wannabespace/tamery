@@ -1,6 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
 import { View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
@@ -11,12 +13,21 @@ import { SessionFailed } from '~/modules/session/session-failed'
 import { fonts, useTheme } from '~/ui/theme'
 import { UpdateRequired } from '~/ui/update-required'
 
+void SplashScreen.preventAutoHideAsync()
+SplashScreen.setOptions({ duration: 240, fade: true })
+
 export default function RootLayout() {
   const { colors, scheme } = useTheme()
   const session = useSessionBoundary()
   const isUpdateRequired = useSubscription(updateRequired)
   const navigationTheme = scheme === 'dark' ? DarkTheme : DefaultTheme
   const isSignedIn = session.status === 'signedIn'
+
+  useEffect(() => {
+    if (isUpdateRequired || session.status !== 'loading') {
+      void SplashScreen.hideAsync()
+    }
+  }, [isUpdateRequired, session.status])
 
   let content = <View style={{ backgroundColor: colors.body, flex: 1 }} />
   if (isUpdateRequired) {
@@ -28,6 +39,15 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={isSignedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="cell"
+            options={{
+              contentStyle: { backgroundColor: 'transparent' },
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+            }}
+          />
           <Stack.Screen
             name="settings"
             options={{
