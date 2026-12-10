@@ -52,6 +52,15 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="filter"
+            options={{
+              contentStyle: { backgroundColor: 'transparent' },
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+            }}
+          />
+          <Stack.Screen
             name="settings"
             options={{
               headerShown: true,

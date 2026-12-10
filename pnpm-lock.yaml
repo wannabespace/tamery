@@ -1729,6 +1729,9 @@ importers:
       expo-web-browser:
         specifier: ~58.1.0
         version: 58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))
+      kysely:
+        specifier: 'catalog:'
+        version: 0.29.9
       marked:
         specifier: ^18.2.1
         version: 18.2.1

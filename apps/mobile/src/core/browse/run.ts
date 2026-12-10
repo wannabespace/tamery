@@ -66,11 +66,12 @@ interface RunInput {
   query: string
   readOnly?: boolean
   resourceName: string | null
+  values?: unknown[]
 }
 
 export const execute = Effect.fn(function* execute(
   connection: Connection,
-  { query, readOnly, resourceName }: RunInput
+  { query, readOnly, resourceName, values }: RunInput
 ) {
   const secrets = yield* Effect.result(
     getCollections().connectionStringsCollection.utils.decrypt(connection.id)
@@ -90,15 +91,17 @@ export const execute = Effect.fn(function* execute(
   } satisfies EngineTarget
   const engine = yield* Engine
   const queryId = crypto.randomUUID()
-  return yield* engine.execute(target, { query, queryId, readOnly }).pipe(
-    Effect.onInterrupt(() => Effect.ignore(engine.cancel(target, queryId))),
-    Effect.catch((error) =>
-      Effect.andThen(
-        toRunFailed(error, connection, secrets.success),
-        Effect.fail
+  return yield* engine
+    .execute(target, { query, queryId, readOnly, values })
+    .pipe(
+      Effect.onInterrupt(() => Effect.ignore(engine.cancel(target, queryId))),
+      Effect.catch((error) =>
+        Effect.andThen(
+          toRunFailed(error, connection, secrets.success),
+          Effect.fail
+        )
       )
     )
-  )
 })
 
 export const runQuery = async (
