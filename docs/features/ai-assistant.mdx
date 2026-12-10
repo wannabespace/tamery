@@ -58,6 +58,16 @@ When a query is slow, the agent reads its plan, recommends an index, and creates
 
 With [MCP servers](/features/mcp-servers) added in **Settings → AI**, the agent also uses the tools of other apps, such as Jira or Paper. Every call to another app waits for **Run**, even in **Auto** mode.
 
+### Files on your computer
+
+In the desktop app, the agent can read the code of the app that uses your database, such as its migrations and models, and change it.
+
+Click the folder button under the message box and pick a folder. It belongs to the connection and stays on this computer; click its name to choose another or remove it.
+
+The agent lists, searches and reads the folder's text files of up to 1 MB on its own, and what it reads is stored with the chat. It can't open anything outside the folder, files and folders whose name starts with a dot, such as `.env`, or key files such as `.pem`. Listing and searching also leave out folders such as `node_modules` and `dist`.
+
+Every change to a file shows as a card with the lines it removes and adds, and waits for **Run**, even in **Auto** mode. Subagents and messages from other chats never reach the folder. A [coding agent](/features/your-own-agent) doesn't use it.
+
 ### Approve changes
 
 In **Ask** mode, the default, a statement that changes data or schema waits for you to click **Run** or **Decline**. Statements that belong together come as one transaction.

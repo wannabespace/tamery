@@ -104,9 +104,15 @@ mock.module('~/core/collections', () => ({
     },
   }),
 }))
+const editFile = mock(() => Promise.resolve({ saved: true }))
 const recorded = mock((_call: AgentCallInput) => Promise.resolve())
 Object.assign(globalThis, {
-  window: { electron: { agentActivity: { record: recorded } } },
+  window: {
+    electron: {
+      agentActivity: { record: recorded },
+      folders: { edit: editFile },
+    },
+  },
 })
 const recordedFor = (statement: string) =>
   recorded.mock.calls
@@ -116,7 +122,7 @@ const recordedFor = (statement: string) =>
 const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
 mock.module('./reachability', () => ({
-  getUnreachableReason: (input: { connectionId?: string }) =>
+  getUnreachableReason: ({ input }: { input: { connectionId?: string } }) =>
     Effect.succeed(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
@@ -128,6 +134,7 @@ mock.module('../session/chat-instance', () => ({
   chatInstanceHost: () => ({}),
 }))
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
+const { DECLINED_EDIT, fileEdits } = await import('./file-edits')
 const { getPendingCalls, isTurnStopped } =
   await import('@tamery/chat/pending-calls')
 const { decidedElsewhereStore, heldToolCallsStore, toolCallClaims, toolRuns } =
@@ -226,6 +233,55 @@ test('Run on a change left pending before a reload runs it once and sends the an
     output: [{ affectedRows: 1 }],
     state: 'output-available',
     toolCallId: 'ship',
+  })
+})
+
+test('a file changes only after Run, once, and not at all when declined', async () => {
+  const input = { newText: 'b', oldText: 'a', path: 'src/orders.ts' }
+  const askToEdit = async (toolCallId: string) => {
+    const { chat, sent } = createChat([
+      step({
+        input,
+        toolCallId,
+        toolName: 'edit_file',
+        type: 'tool-input-available',
+      }),
+    ])
+    await chat.sendMessage({ text: 'Rename it' })
+    await Bun.sleep(10)
+    expect(editFile).not.toHaveBeenCalled()
+    const decide = (approved: boolean) =>
+      runtime.runPromise(
+        fileEdits.decide({
+          approved,
+          call: { input, toolCallId, toolName: 'edit_file' },
+          chat,
+          connectionResourceId: 'resource',
+          transcript: chat.messages,
+        })
+      )
+    return { decide, sent }
+  }
+
+  const declined = await askToEdit('declined-edit')
+  await declined.decide(false)
+  await declined.decide(true)
+  await Bun.sleep(10)
+  expect(editFile).not.toHaveBeenCalled()
+  expect(declined.sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
+    errorText: DECLINED_EDIT,
+    state: 'output-error',
+  })
+
+  const approved = await askToEdit('approved-edit')
+  await Promise.all([approved.decide(true), approved.decide(true)])
+  await Bun.sleep(10)
+  expect(editFile.mock.calls).toEqual([
+    [{ ...input, connectionId: 'connection' }],
+  ] as never)
+  expect(approved.sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
+    output: { saved: true },
+    state: 'output-available',
   })
 })
 
@@ -868,7 +924,7 @@ test('a step that never opens the connection is not held while it is unreachable
   claimToolCall.mockClear()
   expect(
     await runtime.runPromise(
-      toolCallClaims.claimRead('chat', {
+      toolCallClaims.claimRead('chat', 'resource', {
         input: { connectionId: LOCAL_ONLY, table: 'orders' },
         toolCallId: 'open-on-local',
         toolName: 'open_table',
@@ -886,7 +942,7 @@ test('Try again runs a read this window held through its own claim', async () =>
   chat.messages = transcript
   expect(
     await runtime.runPromise(
-      toolCallClaims.claimRead(chat.id, {
+      toolCallClaims.claimRead(chat.id, 'resource', {
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: 'query',
@@ -899,7 +955,12 @@ test('Try again runs a read this window held through its own claim', async () =>
   const { part: retried } = pendingRead('held-here', 'connection')
   expect(
     await runtime.runPromise(
-      toolCallClaims.retry({ chat, part: retried, transcript })
+      toolCallClaims.retry({
+        chat,
+        connectionResourceId: 'resource',
+        part: retried,
+        transcript,
+      })
     )
   ).toMatchObject({ toolCallId: 'held-here' })
   unanswered.delete('held-here')

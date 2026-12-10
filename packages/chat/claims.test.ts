@@ -21,7 +21,7 @@ const {
   heldToolCallsStore,
   toolCallClaims: claims,
 } = createToolCallClaims({
-  unreachableReason: (input) =>
+  unreachableReason: ({ input }) =>
     Effect.succeed(
       (input as { connectionId: string }).connectionId === 'far'
         ? UNREACHABLE
@@ -72,7 +72,7 @@ test('a read this app cannot reach is held with its reason and stays undecided',
 
   expect(
     await runtime.runPromise(
-      claims.claimRead('chat', {
+      claims.claimRead('chat', 'resource', {
         input: { connectionId: 'far' },
         toolCallId: 'far-read',
         toolName: 'query',
@@ -92,7 +92,12 @@ test('a takeover never resumes a step that does more than read', async () => {
 
   expect(
     await runtime.runPromise(
-      claims.resume({ chat, part: spawned, transcript: transcriptOf(spawned) })
+      claims.resume({
+        chat,
+        connectionResourceId: 'resource',
+        part: spawned,
+        transcript: transcriptOf(spawned),
+      })
     )
   ).toBeNull()
   expect(heldToolCallsStore.get().spawned).toBe(NOT_RESUMED)
@@ -105,7 +110,12 @@ test('a takeover resumes a read whose claim it wins', async () => {
 
   expect(
     await runtime.runPromise(
-      claims.resume({ chat, part: read, transcript: transcriptOf(read) })
+      claims.resume({
+        chat,
+        connectionResourceId: 'resource',
+        part: read,
+        transcript: transcriptOf(read),
+      })
     )
   ).toMatchObject({ toolCallId: 'orphan', toolName: 'query' })
   expect(claims.isDecided('orphan')).toBe(true)

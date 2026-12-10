@@ -13,7 +13,7 @@ const createClient = () => {
     capture: () => {},
     checkWrite: () => Effect.void,
     instance: () => ({
-      localTools: () => Promise.resolve(undefined),
+      local: () => Promise.resolve({}),
       modelPick: (model = 'auto') => ({ model }),
       providerId: () => Effect.succeed(undefined),
     }),

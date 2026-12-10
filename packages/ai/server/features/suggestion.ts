@@ -4,10 +4,9 @@ import { Effect } from 'effect'
 
 import { CHAT_LIMITS } from '../../limits'
 import type { AppUIMessage } from '../../message'
-import { textFromMessage } from '../../message'
+import { lastMessageAwaitsUser, textFromMessage } from '../../message'
 import { section } from '../../prompt'
 import { providerCall } from '../../provider-error'
-import { SKIPPED } from '../../tools'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor } from '../models/own-key'
 
@@ -32,15 +31,7 @@ export const generateNextPrompt = (data: {
   const answered = data.messages.at(-1)
   const question = asked ? textFromMessage(asked) : ''
   const answer = answered?.role === 'assistant' ? textFromMessage(answered) : ''
-  const leavesWaiting = answered?.parts.some(
-    (part) =>
-      ((part.type === 'tool-execute' || part.type === 'tool-ask_user') &&
-        part.state === 'input-available') ||
-      (part.type === 'tool-execute' &&
-        part.state === 'output-error' &&
-        part.errorText === SKIPPED)
-  )
-  if (!(question && answer) || leavesWaiting) {
+  if (!(question && answer) || lastMessageAwaitsUser(answered?.parts ?? [])) {
     return Effect.succeed(null)
   }
 

@@ -12,6 +12,7 @@ export const AttachChatStream = makeRpc('AttachChatStream', {
     chatId: Uuid7,
     effort: Schema.optional(chatEffort),
     fast: Schema.optional(Schema.Boolean),
+    hasFolder: Schema.optional(Schema.Boolean),
     localTools: LocalTools,
     model: Schema.optional(Schema.String),
     providerId: Schema.optional(Uuid7),

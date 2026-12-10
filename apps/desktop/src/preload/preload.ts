@@ -207,6 +207,15 @@ contextBridge.exposeInMainWorld('electron', {
     'encrypt',
     'reset',
   ]),
+  folders: namespaceBridge('folders', [
+    'clear',
+    'edit',
+    'get',
+    'list',
+    'pick',
+    'read',
+    'search',
+  ]),
   localDatabases: namespaceBridge('localDatabases', ['find', 'unlock']),
   localSkills: namespaceBridge('localSkills', ['list']),
   machine: {

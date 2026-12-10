@@ -1,4 +1,5 @@
 import type { Chat } from '@ai-sdk/react'
+import { isFileTool } from '@tamery/ai/file-tools'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
@@ -16,8 +17,17 @@ interface ClaimedCall {
   toolName: string
 }
 
+export type UnreachableReason = (
+  call: Pick<ClaimedCall, 'input' | 'toolName'> & {
+    connectionResourceId: string
+  }
+) => Effect.Effect<string | null>
+
 export const NOT_RESUMED =
   'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, click Continue.'
+
+export const FOLDER_ELSEWHERE =
+  'This step reads a folder on your computer. Open the chat in the desktop app where you picked the folder.'
 
 const WINDOW_ID = SecureRandom.uuidV7Unsafe()
 /** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
@@ -55,7 +65,7 @@ export type ToolCallClaims = ReturnType<
 export const createToolCallClaims = ({
   unreachableReason,
 }: {
-  unreachableReason: (input: unknown) => Effect.Effect<string | null>
+  unreachableReason: UnreachableReason
 }) => {
   const decided = new Set<string>()
   const heldHere = new Set<string>()
@@ -80,15 +90,18 @@ export const createToolCallClaims = ({
   const hold = (toolCallId: string, reason: string) =>
     heldToolCallsStore.set((calls) => ({ ...calls, [toolCallId]: reason }))
 
-  const isUnreachable = Effect.fn(function* isUnreachable({
-    input,
-    toolCallId,
-    toolName,
-  }: ClaimedCall) {
-    if (!DATABASE_TOOLS.has(toolName)) {
+  const isUnreachable = Effect.fn(function* isUnreachable(
+    connectionResourceId: string,
+    { input, toolCallId, toolName }: ClaimedCall
+  ) {
+    if (!DATABASE_TOOLS.has(toolName) && !isFileTool(toolName)) {
       return false
     }
-    const reason = yield* unreachableReason(input)
+    const reason = yield* unreachableReason({
+      connectionResourceId,
+      input,
+      toolName,
+    })
     if (reason) {
       hold(toolCallId, reason)
     }
@@ -137,10 +150,11 @@ export const createToolCallClaims = ({
   // WARN(race): Marks the call decided before awaiting, so the pending-call scan never resumes a read being claimed; a held or lost call stays open for a later takeover.
   const claimRead = Effect.fn(function* claimRead(
     chatId: string,
+    connectionResourceId: string,
     call: ClaimedCall
   ) {
     decided.add(call.toolCallId)
-    if (yield* isUnreachable(call)) {
+    if (yield* isUnreachable(connectionResourceId, call)) {
       decided.delete(call.toolCallId)
       heldHere.add(call.toolCallId)
       return false
@@ -157,10 +171,12 @@ export const createToolCallClaims = ({
   // WARN(race): Takes over a read whose window closed before answering it; the server's claim keeps a live window's read from running twice, and other calls are held.
   const resume = Effect.fn(function* resume({
     chat,
+    connectionResourceId,
     part,
     transcript,
   }: {
     chat: Chat<AppUIMessage>
+    connectionResourceId: string
     part: ChatToolPart
     transcript: AppUIMessage[]
   }) {
@@ -176,7 +192,7 @@ export const createToolCallClaims = ({
       hold(call.toolCallId, NOT_RESUMED)
       return null
     }
-    if (yield* isUnreachable(call)) {
+    if (yield* isUnreachable(connectionResourceId, call)) {
       return null
     }
     const claimed = yield* requestClaim(
@@ -218,22 +234,26 @@ export const createToolCallClaims = ({
     // WARN(race): A call this window streamed and held as unreachable runs through its own claim again; others go through the takeover, which never reruns more than a read.
     retry: Effect.fn(function* retry({
       chat,
+      connectionResourceId,
       part,
       transcript,
     }: {
       chat: Chat<AppUIMessage>
+      connectionResourceId: string
       part: ChatToolPart
       transcript: AppUIMessage[]
     }) {
       if (!heldHere.delete(part.toolCallId)) {
-        return yield* resume({ chat, part, transcript })
+        return yield* resume({ chat, connectionResourceId, part, transcript })
       }
       const call = {
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: getToolName(part),
       }
-      return (yield* claimRead(chat.id, call)) ? call : null
+      return (yield* claimRead(chat.id, connectionResourceId, call))
+        ? call
+        : null
     }),
   }
 

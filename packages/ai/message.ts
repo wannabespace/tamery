@@ -106,6 +106,7 @@ export const isMcpToolPart = (
 /** WARN(contract): By name, so the caller rules out an agent's own call (`providerExecuted`), whose ACP kind may be `execute`. */
 export const waitsForUser = (toolName: string) =>
   toolName === 'ask_user' ||
+  toolName === 'edit_file' ||
   toolName === 'execute' ||
   toolName.startsWith(MCP_TOOL_PREFIX)
 

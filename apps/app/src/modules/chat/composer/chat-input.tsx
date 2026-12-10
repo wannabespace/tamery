@@ -35,6 +35,7 @@ import {
   releaseStandIn,
   standInText,
 } from '../composer-stand-in'
+import { FolderPicker } from '../folder/folder-picker'
 import { MentionHighlight } from '../mentions/mention-highlight'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import { usePromptMentions } from '../mentions/prompt-mentions'
@@ -386,6 +387,7 @@ export const ChatInput = ({
                 </Tooltip>
                 <ModelPicker chatId={chatId} />
                 <ApprovalModePicker />
+                <FolderPicker />
               </>
             )}
             <div className="ml-auto flex items-center gap-1">

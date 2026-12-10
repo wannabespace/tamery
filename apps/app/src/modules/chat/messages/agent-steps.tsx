@@ -23,6 +23,7 @@ const isLegwork = (part: AppMessagePart) => {
   switch (part.type) {
     case 'tool-ask_user':
     case 'tool-combine':
+    case 'tool-edit_file':
     case 'tool-execute':
     case 'tool-message_chat':
     case 'tool-query':

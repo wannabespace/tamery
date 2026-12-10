@@ -6,6 +6,7 @@ import { APICallError } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { Effect } from 'effect'
 
+import { FILE_TOOLS } from '../../file-tools'
 import type { AppUIMessage } from '../../message'
 import type { ChatProvider } from '../models/own-key'
 import type { ChatCandidate } from './auto-model'
@@ -171,7 +172,11 @@ const STEP_DEFAULTS = {
   telemetry: () => ({}),
 }
 
-const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
+const send = async (
+  messages: AppUIMessage[] = [HI],
+  isSubagent = false,
+  hasFolder = false
+) => {
   calls.length = 0
   const stream = await streamChatStep({
     connection: {
@@ -195,6 +200,7 @@ const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
         },
       },
     ],
+    hasFolder,
     isSubagent,
     messages,
     onEnd: () => Effect.void,
@@ -576,6 +582,24 @@ describe('chat step', () => {
   test('every step gets the tools the window answers', async () => {
     const { tools } = await send()
     expect(tools).toContain('execute')
+  })
+
+  test("only a lead turn of a window with a folder gets the user's files", async () => {
+    const relayed: AppUIMessage = {
+      ...HI,
+      parts: [
+        { data: { chatId: 'c2', title: null }, type: 'data-sender' },
+        ...HI.parts,
+      ],
+    }
+    const lead = await send([HI], false, true)
+    const noFolder = await send()
+    const subagent = await send([HI], true, true)
+    const relayedTurn = await send([relayed], false, true)
+    const offered = [lead, noFolder, subagent, relayedTurn].map(({ tools }) =>
+      FILE_TOOLS.filter((name) => tools.includes(name))
+    )
+    expect(offered).toEqual([[...FILE_TOOLS], [], [], []])
   })
 
   test('only a chat the user started may message other chats', async () => {

@@ -1,10 +1,10 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isToolUIPart } from 'ai'
-import type { Effect } from 'effect'
 
 import type { ChatApprovalHost } from './auto-approval'
 import { createAutoApproval } from './auto-approval'
+import type { UnreachableReason } from './claims'
 import { createToolCallClaims } from './claims'
 import type { ChatInstanceData, ChatInstanceHost } from './instance'
 import { createChatInstance } from './instance'
@@ -18,7 +18,7 @@ export type ChatHost<R> = ChatToolHost<R> &
     cachedChats?: number
     instance: (data: ChatInstanceData) => Omit<ChatInstanceHost<R>, 'runtime'>
     runtime: ChatInstanceHost<R>['runtime']
-    unreachableReason: (input: unknown) => Effect.Effect<string | null>
+    unreachableReason: UnreachableReason
   }
 
 const isIdle = (chat: Chat<AppUIMessage>) =>

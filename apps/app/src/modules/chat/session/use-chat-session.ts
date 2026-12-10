@@ -14,7 +14,9 @@ import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
+import { fileEdits } from '../tools/file-edits'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
+import type { WaitingCall } from '../tools/waiting-calls'
 import { useChatCore } from './chat-client'
 import { deliverMessage } from './deliver'
 import { mentionPart } from './message-parts'
@@ -110,10 +112,19 @@ export const useChatSession = ({
     compaction: chat?.compaction ?? null,
     decide: {
       ...coreDecide,
-      mcp: (data: {
+      file: (data: {
         approved: boolean
-        call: { input: unknown; toolCallId: string; toolName: string }
+        call: WaitingCall<ChatTools['edit_file']['input']>
       }) =>
+        runtime.runPromise(
+          fileEdits.decide({
+            ...data,
+            chat: instance,
+            connectionResourceId,
+            transcript: proceed(),
+          })
+        ),
+      mcp: (data: { approved: boolean; call: WaitingCall }) =>
         runtime.runPromise(
           mcpToolRuns.decide({
             ...data,

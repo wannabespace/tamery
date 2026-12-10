@@ -108,6 +108,7 @@ const make = Effect.gen(function* makeChatTurn() {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
       failedProviders?: FailedProvider[]
+      hasFolder?: boolean
       localTools?: Parameters<McpServers['Service']['chatTools']>[1]
       payer: AiPayer
       persistTurn?: Effect.Effect<void, E>
@@ -250,6 +251,7 @@ const make = Effect.gen(function* makeChatTurn() {
           connection: data.chat.connection,
           failedProviders: continued.failedProviders,
           fast: data.settings.fast,
+          hasFolder: data.hasFolder,
           isSubagent: data.chat.isSubagent,
           mcpTools,
           messages: afterCompaction(sent, compacted),

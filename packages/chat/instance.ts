@@ -41,7 +41,7 @@ export interface ChatSend {
 }
 
 export interface ChatInstanceHost<R> {
-  localTools: () => Promise<StreamChatPayload['localTools']>
+  local: () => Promise<Pick<StreamChatPayload, 'hasFolder' | 'localTools'>>
   modelPick: (model?: string) => ChatSend['pick']
   onError?: ChatOnErrorCallback
   onFinish?: ChatOnFinishCallback<AppUIMessage>
@@ -72,8 +72,7 @@ export const createChatInstance = <R>({
   host: ChatInstanceHost<R>
   toolRuns: ChatToolRuns<R>
 }): Chat<AppUIMessage> => {
-  const getLocalTools = () =>
-    data.subagent ? Promise.resolve(undefined) : host.localTools()
+  const getLocal = () => (data.subagent ? Promise.resolve({}) : host.local())
 
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
     generateId: SecureRandom.uuidV7Unsafe,
@@ -106,15 +105,15 @@ export const createChatInstance = <R>({
         const providerId = await host.runtime.runPromise(
           host.providerId(data.chatId)
         )
-        const localTools = await getLocalTools()
+        const local = await getLocal()
         const [probe, chunks] = Stream.toReadableStreamWith(
           Stream.unwrap(
             ApiClient.pipe(
               Effect.map((api) =>
                 api.AttachChatStream({
                   chatId: data.chatId,
-                  localTools,
                   providerId,
+                  ...local,
                   ...pick,
                 })
               )
@@ -141,7 +140,7 @@ export const createChatInstance = <R>({
           failedProviders: FailedProvider[] = []
         ) {
           const providerId = yield* host.providerId(data.chatId)
-          const localTools = yield* Effect.promise(getLocalTools)
+          const local = yield* Effect.promise(getLocal)
           const api = yield* ApiClient
           return Stream.toReadableStreamWith(
             api.StreamChat({
@@ -151,10 +150,10 @@ export const createChatInstance = <R>({
                 id,
                 status,
               })),
-              localTools,
               messages: messages.slice(-1),
               providerId,
               subagent: data.subagent,
+              ...local,
               ...pick,
             }),
             Context.empty(),

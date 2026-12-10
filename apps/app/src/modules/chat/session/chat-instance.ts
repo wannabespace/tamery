@@ -21,6 +21,7 @@ import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
+import { getFolder } from '../folder/folder'
 import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
@@ -160,7 +161,10 @@ export const onChatFinish = (
 export const chatInstanceHost = (
   data: ChatInstanceData
 ): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
-  localTools: getLocalMcpTools,
+  local: async () => ({
+    hasFolder: !!(await getFolder(data.connectionResourceId)),
+    localTools: await getLocalMcpTools(),
+  }),
   modelPick,
   onError: (error) => {
     if (isChatBlockError(error)) {
