@@ -7,11 +7,26 @@ import { GlassIconButton } from '~/ui/glass-icon-button'
 import { fonts, space, textSizes, useTheme } from '~/ui/theme'
 import { useKeyboardHeight } from '~/ui/use-keyboard-height'
 
-export const Composer = () => {
+interface ComposerProps {
+  disabled?: boolean
+  isWorking?: boolean
+  onSend: (text: string) => void
+  onStop?: () => void
+  placeholder?: string
+}
+
+export const Composer = ({
+  disabled,
+  isWorking,
+  onSend,
+  onStop,
+  placeholder = 'Ask Tamery',
+}: ComposerProps) => {
   const { colors } = useTheme()
   const [value, setValue] = useState('')
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const text = value.trim()
 
   return (
     <View
@@ -35,9 +50,10 @@ export const Composer = () => {
         }}
       >
         <TextInput
+          editable={!disabled}
           multiline
           onChangeText={setValue}
-          placeholder="Ask Tamery"
+          placeholder={placeholder}
           placeholderTextColor={colors.mutedForeground}
           style={{
             ...textSizes.base,
@@ -49,12 +65,25 @@ export const Composer = () => {
           }}
           value={value}
         />
-        <GlassIconButton
-          disabled={value.trim() === ''}
-          icon="arrow.up"
-          label="Send"
-          prominent
-        />
+        {isWorking && !text ? (
+          <GlassIconButton
+            icon="stop.fill"
+            label="Stop"
+            onPress={onStop}
+            prominent
+          />
+        ) : (
+          <GlassIconButton
+            disabled={disabled || text === ''}
+            icon="arrow.up"
+            label="Send"
+            onPress={() => {
+              onSend(text)
+              setValue('')
+            }}
+            prominent
+          />
+        )}
       </Glass>
     </View>
   )

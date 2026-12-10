@@ -1,0 +1,119 @@
+import type { AppMessagePart } from '@tamery/ai/message'
+import { SKIPPED } from '@tamery/ai/tools'
+import { getToolName, isToolUIPart } from 'ai'
+
+import { Text } from '~/ui/text'
+
+import { AskUser } from './ask-user'
+import { ResultTable } from './result-table'
+import { Statement, ToolCard } from './tool-card'
+import type { useChatSession } from './use-chat-session'
+import { WriteApproval } from './write-approval'
+
+type Decide = ReturnType<typeof useChatSession>['decide']
+
+const isRunning = (state: string) =>
+  state === 'input-streaming' || state === 'input-available'
+
+const humanName = (name: string) => name.replaceAll('_', ' ')
+
+export const ToolPart = ({
+  decide,
+  part,
+}: {
+  decide: Decide
+  part: AppMessagePart
+}) => {
+  if (!isToolUIPart(part)) {
+    return null
+  }
+  const failure =
+    part.state === 'output-error' ? (
+      <Text
+        size="sm"
+        tone={part.errorText === SKIPPED ? 'warning' : 'destructive'}
+      >
+        {part.errorText}
+      </Text>
+    ) : null
+
+  switch (part.type) {
+    case 'tool-query': {
+      return (
+        <ToolCard
+          icon="tablecells"
+          running={isRunning(part.state)}
+          title="Query"
+        >
+          {part.input?.statement ? (
+            <Statement text={part.input.statement} />
+          ) : null}
+          {part.state === 'output-available' ? (
+            <ResultTable sets={part.output} />
+          ) : null}
+          {failure}
+        </ToolCard>
+      )
+    }
+    case 'tool-execute': {
+      if (part.state === 'input-available') {
+        return (
+          <WriteApproval
+            decide={decide.write}
+            input={part.input}
+            toolCallId={part.toolCallId}
+          />
+        )
+      }
+      return (
+        <ToolCard
+          icon="pencil.and.list.clipboard"
+          running={part.state === 'input-streaming'}
+          title="Change"
+        >
+          {part.input?.statement ? (
+            <Statement text={part.input.statement} />
+          ) : null}
+          {part.state === 'output-available' ? (
+            <ResultTable sets={part.output} />
+          ) : null}
+          {failure}
+        </ToolCard>
+      )
+    }
+    case 'tool-ask_user': {
+      if (part.state === 'input-available') {
+        return (
+          <AskUser
+            answer={decide.answer}
+            questions={part.input.questions}
+            toolCallId={part.toolCallId}
+          />
+        )
+      }
+      return (
+        <ToolCard icon="questionmark.bubble" title="Question">
+          {part.state === 'output-available'
+            ? part.output.answers.map((answer, index) => (
+                <Text key={index} size="sm" tone="mutedForeground">
+                  {answer.question}: {answer.answer.join(', ')}
+                </Text>
+              ))
+            : null}
+          {failure}
+        </ToolCard>
+      )
+    }
+    default: {
+      return (
+        <ToolCard
+          icon="wrench.and.screwdriver"
+          running={isRunning(part.state)}
+          title={humanName(getToolName(part))}
+        >
+          {failure}
+        </ToolCard>
+      )
+    }
+  }
+}

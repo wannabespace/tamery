@@ -1,4 +1,9 @@
 import { expireSession } from './auth/session'
+import {
+  createChatsCollection,
+  createChatsMessagesCollection,
+  createChatsMessagesPartsCollection,
+} from './chat/sync'
 import { createConnectionStringsCollection } from './connection/connection-strings'
 import {
   createConnectionsCollection,
@@ -11,6 +16,13 @@ const createCollections = () => {
   const connectionStringsCollection = createConnectionStringsCollection()
 
   return {
+    chatsCollection: createChatsCollection(() => expireSession()),
+    chatsMessagesCollection: createChatsMessagesCollection(() =>
+      expireSession()
+    ),
+    chatsMessagesPartsCollection: createChatsMessagesPartsCollection(() =>
+      expireSession()
+    ),
     connectionStringsCollection,
     connectionsCollection: createConnectionsCollection(
       connectionStringsCollection,

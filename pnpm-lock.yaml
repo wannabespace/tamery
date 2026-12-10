@@ -1615,9 +1615,15 @@ importers:
       '@libsql/client':
         specifier: 'catalog:'
         version: 0.18.0
+      '@tamery/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@tamery/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@tamery/chat':
+        specifier: workspace:*
+        version: link:../../packages/chat
       '@tamery/connection':
         specifier: workspace:*
         version: link:../../packages/connection
@@ -1642,6 +1648,9 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
+      ai:
+        specifier: 'catalog:'
+        version: 7.0.189(zod@4.6.7)
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1714,6 +1723,9 @@ importers:
       expo-web-browser:
         specifier: ~58.1.0
         version: 58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))
+      marked:
+        specifier: ^18.2.1
+        version: 18.2.1
       mysql2:
         specifier: 'catalog:'
         version: 3.26.1(@types/node@26.1.1)
