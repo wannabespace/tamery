@@ -22,7 +22,7 @@
 - A dead backend shows as a **CORS error** (portless's 502); `bun --watch` stays down after a crash and ignores `node_modules`: restart `dev` after installing a package.
 - Bun calling portless HTTPS outside `portless run` needs `--use-system-ca`; an Electron utility process `NODE_USE_SYSTEM_CA=1`.
 - `scripts/setup-dev.ts` never overwrites `.env`: delete and rerun to resync. Dev URLs between services never go in `.env`: `setupPortlessEnvs` fills them.
-- Mobile: `pnpm --filter @tamery/mobile ios` (Xcode 26+) builds the dev client and runs Metro; `dev` is Metro only. A `patches/` file needs each Dockerfile's `COPY`.
+- Mobile (`pnpm --filter @tamery/mobile`): `ios` (Xcode 26+) dev client + Metro, `dev` Metro, `beta` EAS TestFlight. A `patches/` file needs each Dockerfile's `COPY`.
 - Icons come only from `pnpm icons` over `brand/`, never edited by hand.
 - The dev app pairs only with a machine from this checkout (`pnpm --filter @tamery/cli tamery machine`); stop an installed one first (same port).
 
