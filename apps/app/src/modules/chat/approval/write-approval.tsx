@@ -1,6 +1,7 @@
 import type { ChatTools } from '@tamery/ai/tools'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
 import {
@@ -22,7 +23,6 @@ import { agentDatabase } from '~/core/agent/database'
 import { posthog } from '~/core/analytics/posthog'
 import { queryClient } from '~/core/api/query-client'
 import { runtime } from '~/core/runtime/runtime'
-import { plural } from '~/utils/plural'
 
 import type { StatementSource } from '../results/statement-card'
 import { approvalModeValue, hasDecidedChangeValue } from '../stores'

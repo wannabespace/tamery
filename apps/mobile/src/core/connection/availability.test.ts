@@ -18,6 +18,7 @@ const connection = (
 const string = (
   overrides: Partial<NonNullable<Parameters<typeof getAvailability>[1]>> = {}
 ) => ({
+  isFile: false,
   isInternal: false,
   isPasswordPopulated: true,
   missingSecrets: [],
@@ -57,16 +58,31 @@ test('a Full connection to an engine the phone does not open goes through the cl
   expect(getAvailability(mongo(), null)).toEqual({ status: 'resolving' })
 })
 
-test('SQLite is a file on the computer unless a remote provider hosts it', () => {
+test('a string without a host is a file on the computer, whatever the provider says', () => {
+  const sqlite = connection({ type: ConnectionType.SQLite })
+  expect(getAvailability(sqlite, string({ isFile: true }))).toEqual({
+    reason: 'file',
+    status: 'unsupported',
+  })
+  expect(getAvailability(sqlite, string())).toEqual({ status: 'ready' })
   expect(
-    getAvailability(connection({ type: ConnectionType.SQLite }), string())
+    getAvailability(
+      connection({ syncType: SyncType.Cloud, type: ConnectionType.DuckDB }),
+      string({ isFile: true })
+    )
+  ).toEqual({ reason: 'file', status: 'unsupported' })
+})
+
+test('before its string arrives, SQLite no provider hosts is taken for a file', () => {
+  expect(
+    getAvailability(connection({ type: ConnectionType.SQLite }), null)
   ).toEqual({ reason: 'file', status: 'unsupported' })
   expect(
     getAvailability(
       connection({ provider: Provider.Turso, type: ConnectionType.SQLite }),
-      string()
+      null
     )
-  ).toEqual({ status: 'ready' })
+  ).toEqual({ status: 'resolving' })
 })
 
 test('SSH tunnels never open on the phone', () => {

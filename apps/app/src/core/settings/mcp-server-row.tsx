@@ -1,4 +1,5 @@
 import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
@@ -9,7 +10,6 @@ import { posthog } from '~/core/analytics/posthog'
 import { rpc } from '~/core/api/rpc'
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { plural } from '~/utils/plural'
 
 const getDescription = (
   server: McpServer,

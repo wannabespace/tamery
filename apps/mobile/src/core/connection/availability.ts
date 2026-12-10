@@ -1,32 +1,21 @@
 import {
   Dialect,
   getDialect,
-  Provider,
+  isPhoneDialect,
 } from '@tamery/shared/enums/connection-type'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
-import { REFUSALS } from '../engine/errors'
+import type { NotOnPhone } from '../engine/errors'
 import type { ConnectionString } from './connection-strings'
 import type { Connection } from './sync'
 
-// WARN(sync): The engines `loaders.mobile.ts` opens and `mobile` in `apps/app/src/core/catalog/capabilities.ts` lists: change all three together.
-const PHONE_DIALECTS = new Set([
-  Dialect.ClickHouse,
-  Dialect.MySQL,
-  Dialect.Postgres,
+export { isPhoneDialect } from '@tamery/shared/enums/connection-type'
+export type { PhoneDialect } from '@tamery/shared/enums/connection-type'
+
+const FILE_DIALECTS: ReadonlySet<Dialect> = new Set([
+  Dialect.DuckDB,
   Dialect.SQLite,
-] as const)
-
-export type PhoneDialect =
-  typeof PHONE_DIALECTS extends Set<infer D> ? D : never
-
-export const isPhoneDialect = (dialect: Dialect): dialect is PhoneDialect =>
-  (PHONE_DIALECTS as Set<Dialect>).has(dialect)
-
-const REMOTE_SQLITE_PROVIDERS: ReadonlySet<Provider | null> = new Set([
-  Provider.CloudflareD1,
-  Provider.Turso,
 ])
 
 export type Availability =
@@ -34,46 +23,66 @@ export type Availability =
   | { status: 'resolving' }
   | { status: 'needs-password' }
   | { status: 'needs-string' }
-  | {
-      reason: 'engine' | 'file' | 'private-host' | 'ssh'
-      status: 'unsupported'
-    }
+  | { reason: NotOnPhone['reason']; status: 'unsupported' }
 
 type AvailabilityConnection = Pick<
   Connection,
   'isPasswordExists' | 'provider' | 'syncType'
 > & { type: ConnectionType }
 
+type DescribedString = Pick<
+  ConnectionString,
+  'isFile' | 'isInternal' | 'usesSsh'
+>
+
+// WARN(security): Only a Full connection on a public host reaches the cloud proxy, as on the web: the phone never sends it a string.
+export const getRefusal = (
+  { syncType, type }: Pick<AvailabilityConnection, 'syncType' | 'type'>,
+  { isFile, isInternal, usesSsh }: DescribedString
+): NotOnPhone['reason'] | null => {
+  const dialect = getDialect(type)
+  if (usesSsh) {
+    return 'ssh'
+  }
+  if (isFile && FILE_DIALECTS.has(dialect)) {
+    return 'file'
+  }
+  if (isPhoneDialect(dialect)) {
+    return null
+  }
+  if (syncType !== SyncType.Cloud) {
+    return 'engine'
+  }
+  return isInternal ? 'private-host' : null
+}
+
 export const getAvailability = (
   connection: AvailabilityConnection,
   string: Pick<
     ConnectionString,
-    'isInternal' | 'isPasswordPopulated' | 'missingSecrets' | 'usesSsh'
+    | 'isFile'
+    | 'isInternal'
+    | 'isPasswordPopulated'
+    | 'missingSecrets'
+    | 'usesSsh'
   > | null
 ): Availability => {
-  const dialect = getDialect(connection.type)
-
-  const onDevice = isPhoneDialect(dialect)
-
-  if (!onDevice && connection.syncType !== SyncType.Cloud) {
-    return { reason: 'engine', status: 'unsupported' }
-  }
-  if (
-    dialect === Dialect.SQLite &&
-    !REMOTE_SQLITE_PROVIDERS.has(connection.provider)
-  ) {
-    return { reason: 'file', status: 'unsupported' }
-  }
-  if (string?.usesSsh) {
-    return { reason: 'ssh', status: 'unsupported' }
+  // WARN(security): Without a string, a file engine no provider hosts is taken for a file; a string decides by its host.
+  const reason = getRefusal(
+    connection,
+    string ?? {
+      isFile: connection.provider === null,
+      isInternal: false,
+      usesSsh: false,
+    }
+  )
+  if (reason) {
+    return { reason, status: 'unsupported' }
   }
   if (!string) {
     return connection.syncType === SyncType.CloudWithoutConnectionString
       ? { status: 'needs-string' }
       : { status: 'resolving' }
-  }
-  if (!onDevice && string.isInternal) {
-    return { reason: 'private-host', status: 'unsupported' }
   }
   if (connection.isPasswordExists && !string.isPasswordPopulated) {
     return { status: 'needs-password' }
@@ -118,15 +127,4 @@ export const AVAILABILITY_LABELS: Record<
     label: 'Not on iPhone',
     tone: 'mutedForeground',
   },
-}
-
-export const UNSUPPORTED_DETAILS: Record<
-  Extract<Availability, { status: 'unsupported' }>['reason'],
-  string
-> = {
-  engine:
-    'This engine does not run on an iPhone yet. Open it on your computer.',
-  file: REFUSALS.file,
-  'private-host': REFUSALS.privateHost,
-  ssh: 'SSH tunnels only open on your computer.',
 }

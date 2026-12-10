@@ -120,7 +120,6 @@ export type CapabilityFlag =
   | 'foreignKeyOnUpdate'
   | 'ilike'
   | 'materializedViews'
-  | 'mobile'
   | 'renameColumns'
   | 'renameConstraints'
   | 'renameSchema'

@@ -10,11 +10,11 @@ import {
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
+import { plural } from '@tamery/shared/utils'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 import { Response } from '@tamery/ui/components/response'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
-import { plural } from '~/utils/plural'
 
 import { LinkedChatPart } from '../chat-links/linked-chat-part'
 import { ChatDisclosure } from '../messages/chat-disclosure'

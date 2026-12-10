@@ -1,13 +1,13 @@
 import { SourceCodeIcon } from '@hugeicons/core-free-icons'
 import type { AgentCall } from '@tamery/shared/ai/agent-activity'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { formatDistanceStrict } from 'date-fns'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { formatDuration } from '~/utils/duration'
-import { plural } from '~/utils/plural'
 
 import { CallTitle } from './call-title'
 

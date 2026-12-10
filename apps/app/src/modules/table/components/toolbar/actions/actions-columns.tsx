@@ -4,7 +4,7 @@ import {
   Tick02Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { pick } from '@tamery/shared/utils'
+import { pick, plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import {
   Command,
@@ -30,7 +30,6 @@ import {
 import { useSubscription } from 'seitu/react'
 
 import { useObjectNames } from '~/core/catalog/names'
-import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../../columns'
 import { orderColumns, useTablePageStore } from '../../../store'

@@ -1,4 +1,4 @@
-import { pick } from '@tamery/shared/utils'
+import { pick, plural } from '@tamery/shared/utils'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
@@ -18,7 +18,6 @@ import {
 } from '~/core/table/session'
 import { createTransformer } from '~/core/transformers/create-transformer'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
-import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../columns'
 import { tableGridRef } from '../../grid-ref'

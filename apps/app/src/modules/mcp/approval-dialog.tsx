@@ -1,4 +1,5 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +16,6 @@ import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { getQueryLanguage } from '~/core/runtime/language'
-import { plural } from '~/utils/plural'
 
 import { approval } from './approval'
 

@@ -1,5 +1,6 @@
 import { CrownIcon, SproutIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'
@@ -29,7 +30,6 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { checkOrUpgrade } from '~/core/user/permissions'
-import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../../columns'
 import {

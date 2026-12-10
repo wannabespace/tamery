@@ -2,6 +2,7 @@ import { HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
+import { plural } from '@tamery/shared/utils'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
   Questionnaire,
@@ -23,7 +24,6 @@ import { useMutation } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
-import { plural } from '~/utils/plural'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import type { ToolPartActions } from './chat-tool-types'

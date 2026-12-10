@@ -3,11 +3,9 @@ import { Stack, useLocalSearchParams } from 'expo-router'
 import { Alert, View } from 'react-native'
 
 import { getCollections } from '~/core/collections'
-import {
-  AVAILABILITY_LABELS,
-  UNSUPPORTED_DETAILS,
-} from '~/core/connection/availability'
+import { AVAILABILITY_LABELS } from '~/core/connection/availability'
 import { forgetConnectionDetails } from '~/core/connection/save-details'
+import { REFUSALS } from '~/core/engine/errors'
 import { GlassButton } from '~/ui/glass-button'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
@@ -67,7 +65,7 @@ export const ConnectionScreen = () => {
         tone="mutedForeground"
       >
         {availability.status === 'unsupported'
-          ? UNSUPPORTED_DETAILS[availability.reason]
+          ? REFUSALS[availability.reason]
           : detail}
       </Text>
       {availability.status === 'needs-password' ? (

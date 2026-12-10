@@ -1,4 +1,5 @@
 import type { QueryExecuteResult } from '@tamery/connection/queries'
+import { plural } from '@tamery/shared/utils'
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -72,7 +73,7 @@ export const QueryResults = ({
           description={
             set.affectedRows === null
               ? 'The statement ran and returned no rows.'
-              : `${set.affectedRows} ${set.affectedRows === 1 ? 'row' : 'rows'} affected.`
+              : `${plural(set.affectedRows, 'row')} affected.`
           }
           icon="checkmark.circle"
           title="Done"

@@ -1,3 +1,4 @@
+import { plural } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -9,7 +10,6 @@ import {
 } from '~/core/runtime/query'
 import { runtime } from '~/core/runtime/runtime'
 import { useSaveHotkey } from '~/hooks/use-save-hotkey'
-import { plural } from '~/utils/plural'
 
 import { getGates } from './context'
 import type { diagramDrafts } from './drafts'

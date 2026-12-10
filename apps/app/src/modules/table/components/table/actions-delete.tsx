@@ -1,5 +1,6 @@
 import { Alert02Icon, Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import type { GridRow } from '@tamery/table'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import {
@@ -42,7 +43,6 @@ import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
 import { tableTabId } from '~/core/tabs/ids'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
-import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../columns'
 import { tickedRowCount } from '../../row-selection'

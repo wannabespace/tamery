@@ -1,4 +1,5 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import { Stack } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Keyboard, StyleSheet, View } from 'react-native'
@@ -130,7 +131,7 @@ export const QueryScreen = ({
                     style={{ flexShrink: 1 }}
                     tone="mutedForeground"
                   >
-                    {set.rows.length} {set.rows.length === 1 ? 'row' : 'rows'} ·{' '}
+                    {plural(set.rows.length, 'row')} ·{' '}
                     {Math.round(data.duration)} ms
                     {data.result.length > 1
                       ? ` · last of ${data.result.length}`

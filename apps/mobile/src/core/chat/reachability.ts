@@ -4,9 +4,9 @@ import { getCollections } from '../collections'
 import {
   AVAILABILITY_LABELS,
   getAvailability,
-  UNSUPPORTED_DETAILS,
 } from '../connection/availability'
 import type { Connection } from '../connection/sync'
+import { REFUSALS } from '../engine/errors'
 
 export const getUnreachableMessage = (connection: Connection) => {
   const availability = getAvailability(
@@ -19,7 +19,7 @@ export const getUnreachableMessage = (connection: Connection) => {
       return null
     }
     case 'unsupported': {
-      return UNSUPPORTED_DETAILS[availability.reason]
+      return REFUSALS[availability.reason]
     }
     default: {
       return AVAILABILITY_LABELS[availability.status].detail

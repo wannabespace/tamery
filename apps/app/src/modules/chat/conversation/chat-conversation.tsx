@@ -6,6 +6,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import { plural } from '@tamery/shared/utils'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   Item,
@@ -24,7 +25,6 @@ import { toast } from 'sonner'
 import { posthog } from '~/core/analytics/posthog'
 import { trackMutation } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
-import { plural } from '~/utils/plural'
 
 import { CHAT_COLUMN } from '../chat-column'
 import {

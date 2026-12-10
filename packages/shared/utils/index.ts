@@ -49,6 +49,9 @@ export const silently = async (fn: () => MaybePromise<unknown>) => {
 export const pseudoRandom = (seed: number) =>
   Math.abs(Math.sin(seed * 127.1 + 311.7)) % 1
 
+export const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`
+
 export const uppercaseFirst = (string: string) =>
   string.charAt(0).toUpperCase() + string.slice(1)
 

@@ -146,6 +146,7 @@ export const describeConnectionString = (connectionString: string) => {
       database,
       host,
     }),
+    isFile: !host,
     isInternal: isInternalHost(host),
     isPasswordPopulated: !!password,
     missingSecrets: connectionSecrets.missing(searchParams),

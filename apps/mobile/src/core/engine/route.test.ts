@@ -60,10 +60,10 @@ test.each([
     })
     expect(
       await route(type, connectionString, SyncType.CloudWithoutSecrets)
-    ).toMatchObject({ _tag: 'NotOnPhone', reason: 'not-synced' })
+    ).toMatchObject({ _tag: 'NotOnPhone', reason: 'engine' })
     expect(
       await route(type, connectionString, SyncType.CloudWithoutConnectionString)
-    ).toMatchObject({ _tag: 'NotOnPhone', reason: 'not-synced' })
+    ).toMatchObject({ _tag: 'NotOnPhone', reason: 'engine' })
   }
 )
 

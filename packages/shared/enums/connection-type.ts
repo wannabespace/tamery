@@ -49,6 +49,18 @@ export type SqlDialect = {
 export const isSqlDialect = (dialect: Dialect): dialect is SqlDialect =>
   dialectLanguage[dialect] === QueryLanguage.SQL
 
+export const PHONE_DIALECTS = [
+  Dialect.ClickHouse,
+  Dialect.MySQL,
+  Dialect.Postgres,
+  Dialect.SQLite,
+] as const
+
+export type PhoneDialect = (typeof PHONE_DIALECTS)[number]
+
+export const isPhoneDialect = (dialect: Dialect): dialect is PhoneDialect =>
+  (PHONE_DIALECTS as readonly Dialect[]).includes(dialect)
+
 const DIALECT_OF_TYPE: Record<ConnectionType, Dialect> = {
   [ConnectionType.ClickHouse]: Dialect.ClickHouse,
   [ConnectionType.DuckDB]: Dialect.DuckDB,
