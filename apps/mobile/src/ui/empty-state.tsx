@@ -1,12 +1,11 @@
 import type { SymbolViewProps } from 'expo-symbols'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 
 import { FadeUp } from './fade-up'
 import { GlassButton } from './glass-button'
 import { Icon } from './icon'
-import { Logo } from './logo'
 import { Text } from './text'
-import { radius, space, useTheme } from './theme'
+import { space } from './theme'
 
 interface EmptyStateProps {
   action?: { label: string; onPress: () => void }
@@ -15,77 +14,51 @@ interface EmptyStateProps {
   title: string
 }
 
-const TILE = 88
-
 export const EmptyState = ({
   action,
   description,
   icon,
   title,
-}: EmptyStateProps) => {
-  const { colors } = useTheme()
-
-  return (
-    <FadeUp
-      style={{
-        alignItems: 'center',
-        flex: 1,
-        gap: space(2),
-        justifyContent: 'center',
-        padding: space(8),
-        paddingBottom: space(32),
-      }}
+}: EmptyStateProps) => (
+  <FadeUp
+    style={{
+      alignItems: 'center',
+      flex: 1,
+      gap: space(1),
+      justifyContent: 'center',
+      paddingBottom: space(24),
+      paddingHorizontal: space(8),
+      paddingTop: space(16),
+    }}
+  >
+    <View style={{ marginBottom: space(3) }}>
+      <Icon name={icon} size={32} tone="mutedForeground" />
+    </View>
+    <Text
+      accessibilityRole="header"
+      size="base"
+      style={{ textAlign: 'center' }}
+      weight="semibold"
     >
-      <View
-        style={{
-          alignItems: 'center',
-          height: 220,
-          justifyContent: 'center',
-          marginBottom: space(2),
-          width: 220,
-        }}
-      >
-        <View style={{ opacity: 0.1, position: 'absolute' }}>
-          <Logo color={colors.foreground} size={220} variant="mono" />
-        </View>
-        <View
-          style={{
-            alignItems: 'center',
-            backgroundColor: colors.input,
-            borderColor: colors.border,
-            borderRadius: radius['3xl'],
-            borderWidth: StyleSheet.hairlineWidth,
-            height: TILE,
-            justifyContent: 'center',
-            shadowColor: colors.primary,
-            shadowOffset: { height: 10, width: 0 },
-            shadowOpacity: 0.18,
-            shadowRadius: 24,
-            width: TILE,
-          }}
-        >
-          <Icon name={icon} size={34} tone="primary" />
-        </View>
+      {title}
+    </Text>
+    <Text
+      numberOfLines={8}
+      size="sm"
+      style={{ maxWidth: 280, textAlign: 'center' }}
+      tone="mutedForeground"
+    >
+      {description}
+    </Text>
+    {action ? (
+      <View style={{ marginTop: space(5) }}>
+        <GlassButton
+          compact
+          label={action.label}
+          onPress={() => action.onPress()}
+          prominent
+        />
       </View>
-      <Text size="xl" style={{ textAlign: 'center' }} weight="bold">
-        {title}
-      </Text>
-      <Text
-        size="base"
-        style={{ maxWidth: 300, textAlign: 'center' }}
-        tone="mutedForeground"
-      >
-        {description}
-      </Text>
-      {action ? (
-        <View style={{ marginTop: space(3) }}>
-          <GlassButton
-            label={action.label}
-            onPress={() => action.onPress()}
-            prominent
-          />
-        </View>
-      ) : null}
-    </FadeUp>
-  )
-}
+    ) : null}
+  </FadeUp>
+)

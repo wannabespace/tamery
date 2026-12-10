@@ -8,6 +8,7 @@ import type { ColorName } from './theme'
 import { space, useTheme } from './theme'
 
 interface GlassButtonProps {
+  compact?: boolean
   destructive?: boolean
   disabled?: boolean
   label: string
@@ -17,6 +18,7 @@ interface GlassButtonProps {
 }
 
 export const GlassButton = ({
+  compact,
   destructive,
   disabled,
   label,
@@ -40,29 +42,35 @@ export const GlassButton = ({
       accessibilityState={{ busy: loading, disabled: blocked }}
       disabled={blocked}
       onPress={() => {
-        void Haptics.impactAsync(
-          prominent
-            ? Haptics.ImpactFeedbackStyle.Medium
-            : Haptics.ImpactFeedbackStyle.Light
-        )
+        if (prominent) {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        }
         onPress?.()
       }}
-      style={{ opacity: disabled ? 0.5 : 1 }}
+      style={{ opacity: disabled ? 0.45 : 1 }}
     >
       <Glass
         isInteractive
         style={{
           alignItems: 'center',
-          height: 52,
+          height: compact ? 44 : 52,
           justifyContent: 'center',
-          paddingHorizontal: space(6),
+          paddingHorizontal: space(compact ? 6 : 5),
         }}
         tintColor={prominent ? colors.primary : undefined}
       >
         {loading ? (
-          <Pinwheel size={24} />
+          <Pinwheel
+            size={compact ? 20 : 24}
+            variant={prominent ? 'glass' : 'brand'}
+          />
         ) : (
-          <Text size="base" tone={tone} weight="semibold">
+          <Text
+            numberOfLines={1}
+            size="base"
+            tone={tone}
+            weight={prominent ? 'semibold' : 'medium'}
+          >
             {label}
           </Text>
         )}

@@ -1,10 +1,8 @@
-import { View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Pressable, StyleSheet, View } from 'react-native'
 
-import { Glass } from '~/ui/glass'
-import { GlassIconButton } from '~/ui/glass-icon-button'
+import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
-import { space } from '~/ui/theme'
+import { space, useTheme } from '~/ui/theme'
 
 interface PageBarProps {
   hasNext: boolean
@@ -14,7 +12,35 @@ interface PageBarProps {
   page: number
 }
 
-export const PAGE_BAR_HEIGHT = 72
+const Step = ({
+  disabled,
+  icon,
+  label,
+  onPress,
+}: {
+  disabled: boolean
+  icon: 'chevron.backward' | 'chevron.forward'
+  label: string
+  onPress: () => void
+}) => (
+  <Pressable
+    accessibilityLabel={label}
+    accessibilityRole="button"
+    accessibilityState={{ disabled }}
+    disabled={disabled}
+    hitSlop={space(1)}
+    onPress={onPress}
+    style={{
+      alignItems: 'center',
+      height: 44,
+      justifyContent: 'center',
+      opacity: disabled ? 0.3 : 1,
+      width: 44,
+    }}
+  >
+    <Icon name={icon} size={16} />
+  </Pressable>
+)
 
 export const PageBar = ({
   hasNext,
@@ -23,45 +49,34 @@ export const PageBar = ({
   onPrevious,
   page,
 }: PageBarProps) => {
-  const insets = useSafeAreaInsets()
+  const { colors } = useTheme()
 
   return (
     <View
-      pointerEvents="box-none"
       style={{
         alignItems: 'center',
-        bottom: insets.bottom,
-        left: 0,
-        padding: space(3),
-        position: 'absolute',
-        right: 0,
+        borderBottomColor: colors.border,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        flexDirection: 'row',
+        paddingLeft: space(4),
+        paddingRight: space(1),
       }}
     >
-      <Glass
-        radius="full"
-        style={{
-          alignItems: 'center',
-          flexDirection: 'row',
-          gap: space(3),
-          padding: space(1.5),
-        }}
-      >
-        <GlassIconButton
-          disabled={page === 0}
-          icon="chevron.left"
-          label="Previous page"
-          onPress={onPrevious}
-        />
-        <Text size="sm" weight="medium">
-          {label}
-        </Text>
-        <GlassIconButton
-          disabled={!hasNext}
-          icon="chevron.right"
-          label="Next page"
-          onPress={onNext}
-        />
-      </Glass>
+      <Text numeric size="xs" style={{ flex: 1 }} tone="mutedForeground">
+        {label}
+      </Text>
+      <Step
+        disabled={page === 0}
+        icon="chevron.backward"
+        label="Previous page"
+        onPress={onPrevious}
+      />
+      <Step
+        disabled={!hasNext}
+        icon="chevron.forward"
+        label="Next page"
+        onPress={onNext}
+      />
     </View>
   )
 }

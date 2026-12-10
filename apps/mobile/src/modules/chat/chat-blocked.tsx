@@ -1,16 +1,15 @@
 import type { ChatBlock } from '@tamery/chat/access'
 import * as WebBrowser from 'expo-web-browser'
 import { useEffect } from 'react'
-import { AppState, View } from 'react-native'
+import { AppState, StyleSheet, View } from 'react-native'
 
 import { capture } from '~/core/chat/capture'
 import { refreshAi } from '~/core/chat/queries'
 import { env } from '~/core/env'
-import { Glass } from '~/ui/glass'
 import { GlassButton } from '~/ui/glass-button'
 import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
-import { space } from '~/ui/theme'
+import { radius, space, useTheme } from '~/ui/theme'
 
 const BLOCKS = {
   'needs-plan': {
@@ -35,6 +34,7 @@ const BLOCKS = {
 
 export const ChatBlocked = ({ block }: { block: ChatBlock }) => {
   const copy = BLOCKS[block]
+  const { colors } = useTheme()
 
   useEffect(() => {
     capture('ai_chat_blocked_shown', { block, where: 'composer' })
@@ -50,7 +50,16 @@ export const ChatBlocked = ({ block }: { block: ChatBlock }) => {
   }, [])
 
   return (
-    <Glass radius="3xl" style={{ gap: space(3), padding: space(4) }}>
+    <View
+      style={{
+        backgroundColor: colors.background,
+        borderColor: colors.border,
+        borderRadius: radius['2xl'],
+        borderWidth: StyleSheet.hairlineWidth,
+        gap: space(3),
+        padding: space(4),
+      }}
+    >
       <View
         style={{ alignItems: 'center', flexDirection: 'row', gap: space(2) }}
       >
@@ -68,6 +77,6 @@ export const ChatBlocked = ({ block }: { block: ChatBlock }) => {
         }}
         prominent
       />
-    </Glass>
+    </View>
   )
 }

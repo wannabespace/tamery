@@ -28,7 +28,7 @@ import { useRelations } from './use-relations'
 
 const KIND_LABELS = {
   'materialized view': 'Materialized view',
-  table: 'Table',
+  table: undefined,
   view: 'View',
 }
 

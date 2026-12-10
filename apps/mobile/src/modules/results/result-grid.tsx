@@ -1,7 +1,7 @@
-import type { SymbolViewProps } from 'expo-symbols'
 import { useMemo, useState } from 'react'
 import {
   FlatList,
+  PixelRatio,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { posthog } from '~/core/analytics/posthog'
 import { getCell, getPreview } from '~/core/browse/cell'
 import type { Cell } from '~/core/browse/cell'
-import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
 import { space, useTheme } from '~/ui/theme'
 import type { ColorName } from '~/ui/theme'
@@ -21,8 +20,9 @@ import type { ColorName } from '~/ui/theme'
 import { CellSheet } from './cell-sheet'
 import type { CellSelection } from './cell-sheet'
 
-const ROW_HEIGHT = 42
-const HEADER_HEIGHT = 38
+const FONT_SCALE = Math.min(PixelRatio.getFontScale(), 1.3)
+const ROW_HEIGHT = Math.round(44 * FONT_SCALE)
+const HEADER_HEIGHT = Math.round(36 * FONT_SCALE)
 const MIN_COLUMN_WIDTH = 96
 const MAX_COLUMN_WIDTH = 260
 const CHARACTER_WIDTH = 8
@@ -31,14 +31,6 @@ const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu
 
 type ColumnKind = 'boolean' | 'date' | 'json' | 'number' | 'text'
-
-const KIND_ICONS: Record<ColumnKind, SymbolViewProps['name']> = {
-  boolean: 'checkmark.circle',
-  date: 'clock',
-  json: 'curlybraces',
-  number: 'number',
-  text: 'textformat',
-}
 
 interface ResultGridProps {
   bottomInset?: number
@@ -98,7 +90,13 @@ const CellValue = ({
 
   if (cell.kind === 'null') {
     return (
-      <Text mono size="2xs" style={{ opacity: 0.6 }} tone="mutedForeground">
+      <Text
+        maxFontSizeMultiplier={1.3}
+        mono
+        size="2xs"
+        style={{ opacity: 0.6 }}
+        tone="mutedForeground"
+      >
         NULL
       </Text>
     )
@@ -114,7 +112,7 @@ const CellValue = ({
             width: 8,
           }}
         />
-        <Text mono size="sm">
+        <Text maxFontSizeMultiplier={1.3} mono size="sm">
           {preview}
         </Text>
       </View>
@@ -122,9 +120,7 @@ const CellValue = ({
   }
   let tone: ColorName = 'foreground'
   let mono = true
-  if (kind === 'number') {
-    tone = 'info'
-  } else if (kind === 'date' || cell.kind === 'binary' || UUID.test(preview)) {
+  if (kind === 'date' || cell.kind === 'binary' || UUID.test(preview)) {
     tone = 'mutedForeground'
   } else if (kind === 'text') {
     mono = false
@@ -132,8 +128,10 @@ const CellValue = ({
 
   return (
     <Text
+      maxFontSizeMultiplier={1.3}
       mono={mono}
       numberOfLines={1}
+      numeric
       size={mono ? 'xs' : 'sm'}
       style={{ textAlign: kind === 'number' ? 'right' : 'left' }}
       tone={tone}
@@ -164,14 +162,13 @@ export const ResultGrid = ({
       ),
     [cells, columns, rows]
   )
+  const [selection, setSelection] = useState<CellSelection | null>(null)
   const { width: screenWidth } = useWindowDimensions()
   const measured = useMemo(() => measure(columns, cells), [cells, columns])
   const measuredTotal = measured.reduce((sum, width) => sum + width, 0)
   const stretch = Math.max(1, screenWidth / Math.max(measuredTotal, 1))
   const widths = measured.map((width) => width * stretch)
   const total = measuredTotal * stretch
-  const [selection, setSelection] = useState<CellSelection | null>(null)
-  const [open, setOpen] = useState(false)
 
   return (
     <View style={{ flex: 1 }}>
@@ -195,24 +192,20 @@ export const ResultGrid = ({
                 key={`${column}:${index}`}
                 style={{
                   alignItems: 'center',
-                  flexDirection:
-                    kinds[index] === 'number' ? 'row-reverse' : 'row',
-                  gap: space(1.5),
+                  flexDirection: 'row',
+                  justifyContent:
+                    kinds[index] === 'number' ? 'flex-end' : 'flex-start',
                   paddingHorizontal: space(3),
                   width: widths[index],
                 }}
               >
-                <Icon
-                  name={KIND_ICONS[kinds[index] ?? 'text']}
-                  size={11}
-                  tone="mutedForeground"
-                />
                 <Text
+                  maxFontSizeMultiplier={1.3}
                   numberOfLines={1}
                   size="xs"
                   style={{ flexShrink: 1 }}
                   tone="mutedForeground"
-                  weight="semibold"
+                  weight="medium"
                 >
                   {column}
                 </Text>
@@ -246,7 +239,6 @@ export const ResultGrid = ({
                     key={index}
                     onPress={() => {
                       setSelection({ cell, column: columns[index] ?? '' })
-                      setOpen(true)
                       void posthog.capture('cell_opened')
                     }}
                     style={({ pressed }) => ({
@@ -269,11 +261,9 @@ export const ResultGrid = ({
           />
         </View>
       </ScrollView>
-      <CellSheet
-        onClose={() => setOpen(false)}
-        open={open}
-        selection={selection}
-      />
+      {selection ? (
+        <CellSheet onClose={() => setSelection(null)} selection={selection} />
+      ) : null}
     </View>
   )
 }

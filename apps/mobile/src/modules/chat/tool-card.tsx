@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Icon } from '~/ui/icon'
+import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
-import { radius, space, useTheme } from '~/ui/theme'
+import { fonts, radius, space, textSizes, useTheme } from '~/ui/theme'
 
 export const ToolCard = ({
   children,
@@ -24,7 +25,7 @@ export const ToolCard = ({
         backgroundColor: colors.background,
         borderColor: colors.border,
         borderRadius: radius['2xl'],
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         gap: space(3),
         padding: space(3),
       }}
@@ -32,16 +33,17 @@ export const ToolCard = ({
       <View
         style={{ alignItems: 'center', flexDirection: 'row', gap: space(2) }}
       >
-        <Icon name={icon} size={16} tone="mutedForeground" />
+        <Icon name={icon} size={14} tone="mutedForeground" />
         <Text
-          size="sm"
+          numberOfLines={1}
+          size="xs"
           style={{ flex: 1 }}
           tone="mutedForeground"
           weight="medium"
         >
           {title}
         </Text>
-        {running ? <ActivityIndicator /> : null}
+        {running ? <Pinwheel size={16} /> : null}
       </View>
       {children}
     </View>
@@ -54,12 +56,16 @@ export const Statement = ({ text }: { text: string }) => {
   return (
     <View
       style={{
-        backgroundColor: colors.muted,
-        borderRadius: radius.xl,
+        backgroundColor: colors.body,
+        borderRadius: radius.md,
         padding: space(3),
       }}
     >
-      <Text selectable size="xs" style={{ fontFamily: 'Menlo' }}>
+      <Text
+        selectable
+        style={{ ...textSizes.xs, fontFamily: fonts.mono }}
+        tone="foreground"
+      >
         {text}
       </Text>
     </View>

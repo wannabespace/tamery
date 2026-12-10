@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 
 import { Text } from './text'
-import { radius, space, useTheme } from './theme'
+import { space, useTheme } from './theme'
 
 const HEX = /^#[\da-f]{6}$/iu
 
@@ -12,18 +12,31 @@ interface ChipProps {
 
 export const Chip = ({ color, label }: ChipProps) => {
   const { colors } = useTheme()
-  const tint = color && HEX.test(color) ? color : colors.mutedForeground
 
   return (
     <View
       style={{
-        backgroundColor: `${tint}24`,
-        borderRadius: radius.sm,
-        paddingHorizontal: space(2),
-        paddingVertical: 3,
+        alignItems: 'center',
+        flexDirection: 'row',
+        flexShrink: 1,
+        gap: space(1.5),
       }}
     >
-      <Text size="2xs" style={{ color: tint }} weight="semibold">
+      <View
+        style={{
+          backgroundColor:
+            color && HEX.test(color) ? color : colors.mutedForeground,
+          borderRadius: 3,
+          height: 6,
+          width: 6,
+        }}
+      />
+      <Text
+        numberOfLines={1}
+        size="xs"
+        style={{ flexShrink: 1 }}
+        tone="mutedForeground"
+      >
         {label}
       </Text>
     </View>

@@ -49,8 +49,8 @@ export const UsageScreen = () => {
       <ListSection title="This chat">
         <ListRow
           separated={false}
-          subtitle={show(cost, money)}
           title="Spent in this chat"
+          value={show(cost, money)}
         />
       </ListSection>
       <ListSection
@@ -63,17 +63,17 @@ export const UsageScreen = () => {
       >
         <ListRow
           separated
-          subtitle={show(
+          title="Included this month"
+          value={show(
             credits,
             ({ included }) =>
               `${money(included.spent)} of ${money(included.budget)}`
           )}
-          title="Included this month"
         />
         <ListRow
           separated={false}
-          subtitle={show(credits, ({ balance }) => money(balance))}
           title="Credits left"
+          value={show(credits, ({ balance }) => money(balance))}
         />
       </ListSection>
       <ListSection title="AI providers">

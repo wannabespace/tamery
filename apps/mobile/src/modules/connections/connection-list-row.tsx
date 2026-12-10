@@ -19,6 +19,23 @@ const TONES = {
   unsupported: 'mutedForeground',
 } as const
 
+const Badge = ({
+  availability,
+  connection,
+}: Pick<ConnectionListRowProps, 'availability' | 'connection'>) => {
+  if (availability.status !== 'ready') {
+    return (
+      <StatusPill
+        label={AVAILABILITY_LABELS[availability.status].label}
+        tone={TONES[availability.status]}
+      />
+    )
+  }
+  return connection.label ? (
+    <Chip color={connection.color} label={connection.label} />
+  ) : null
+}
+
 interface ConnectionListRowProps {
   availability: Availability
   connection: Connection
@@ -33,19 +50,7 @@ export const ConnectionListRow = ({
   string,
 }: ConnectionListRowProps) => (
   <ListRow
-    accessory={
-      connection.label ? (
-        <Chip color={connection.color} label={connection.label} />
-      ) : null
-    }
-    badge={
-      availability.status === 'ready' ? null : (
-        <StatusPill
-          label={AVAILABILITY_LABELS[availability.status].label}
-          tone={TONES[availability.status]}
-        />
-      )
-    }
+    badge={<Badge availability={availability} connection={connection} />}
     chevron
     leading={
       <EngineIcon provider={connection.provider} type={connection.type} />

@@ -1,8 +1,8 @@
-import { ActionSheetIOS, Pressable } from 'react-native'
+import { ActionSheetIOS, View } from 'react-native'
 
 import { Avatar } from '~/ui/avatar'
-import { Glass } from '~/ui/glass'
 import { Icon } from '~/ui/icon'
+import { Press } from '~/ui/press'
 import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
 
@@ -32,28 +32,32 @@ export const WorkspaceChip = () => {
   }
 
   return (
-    <Pressable
+    <Press
       accessibilityLabel={`Workspace ${active.name}`}
       accessibilityRole="button"
+      hitSlop={space(2)}
       onPress={pick}
       style={{ alignSelf: 'flex-start' }}
     >
-      <Glass
-        isInteractive
+      <View
         style={{
           alignItems: 'center',
           flexDirection: 'row',
-          gap: space(1.5),
-          paddingHorizontal: space(3.5),
-          paddingVertical: space(2),
+          gap: space(2),
+          maxWidth: '100%',
         }}
       >
-        <Avatar name={active.name} size={22} />
-        <Text numberOfLines={1} size="sm" weight="semibold">
+        <Avatar name={active.name} size={24} />
+        <Text
+          numberOfLines={1}
+          size="sm"
+          style={{ flexShrink: 1 }}
+          weight="medium"
+        >
           {active.name}
         </Text>
-        <Icon name="chevron.up.chevron.down" size={12} tone="mutedForeground" />
-      </Glass>
-    </Pressable>
+        <Icon name="chevron.up.chevron.down" size={11} tone="mutedForeground" />
+      </View>
+    </Press>
   )
 }

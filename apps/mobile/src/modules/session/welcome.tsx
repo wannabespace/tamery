@@ -1,28 +1,17 @@
-import * as Haptics from 'expo-haptics'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
-  Pressable,
   useAnimatedValue,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import {
-  ClickHouseMark,
-  MariaDBMark,
-  MongoDBMark,
-  MSSQLMark,
-  MySQLMark,
-  OracleMark,
-  PostgresMark,
-  SQLiteMark,
-} from '~/ui/engine-marks'
 import { FadeUp } from '~/ui/fade-up'
-import { Glass } from '~/ui/glass'
-import { Logo, Pinwheel } from '~/ui/logo'
+import { GlassButton } from '~/ui/glass-button'
+import { Logo } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { brand, space, useTheme } from '~/ui/theme'
 
@@ -32,192 +21,143 @@ interface WelcomeProps {
   onContinue: () => void
 }
 
-const HEADLINE = 'Ask your database anything.'
-const COPY =
-  'The AI agent reads your schema and runs read-only queries on its own. Anything that changes your data waits for you.'
+const LOGO = 128
+const RINGS = [104, 164]
 
-const ENGINES = [
-  { Mark: PostgresMark },
-  { Mark: MySQLMark },
-  { color: '#e8a800', Mark: ClickHouseMark },
-  { Mark: SQLiteMark },
-  { Mark: MongoDBMark },
-  { Mark: MSSQLMark },
-  { Mark: OracleMark },
-  { color: '#c0765a', Mark: MariaDBMark },
-]
-
-const ORBIT = 124
-const CHIP = 52
-const ORBIT_PERIOD = 80_000
-const ON_BRAND = '#ffffff'
-
-const useTurn = () => {
-  const turn = useAnimatedValue(0)
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(turn, {
-        duration: ORBIT_PERIOD,
-        easing: Easing.linear,
-        toValue: 1,
-        useNativeDriver: true,
-      })
-    )
-    loop.start()
-    return () => loop.stop()
-  }, [turn])
-
-  return {
-    counter: turn.interpolate({
-      inputRange: [0, 1],
-      outputRange: ['0deg', '-360deg'],
-    }),
-    rotate: turn.interpolate({
-      inputRange: [0, 1],
-      outputRange: ['0deg', '360deg'],
-    }),
-  }
+interface SatelliteProps {
+  period: number
+  phase: number
+  radius: number
+  size: number
+  sky?: boolean
 }
 
-const Orbit = ({ isDark }: { isDark: boolean }) => {
-  const { counter, rotate } = useTurn()
-  const ring = {
-    alignSelf: 'center',
-    borderColor: '#ffffff1f',
-    borderRadius: 999,
-    borderWidth: 1,
-    position: 'absolute',
-  } as const
+const SATELLITES: SatelliteProps[] = [
+  { period: 48_000, phase: 0.08, radius: 104, size: 7 },
+  { period: 84_000, phase: 0.55, radius: 164, size: 5 },
+  { period: 84_000, phase: 0.9, radius: 164, size: 9, sky: true },
+]
+
+const Satellite = ({ period, phase, radius, size, sky }: SatelliteProps) => {
+  const { colors } = useTheme()
+  const turn = useAnimatedValue(phase)
+
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | undefined
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (!reduced) {
+          loop = Animated.loop(
+            Animated.timing(turn, {
+              duration: period,
+              easing: Easing.linear,
+              toValue: phase + 1,
+              useNativeDriver: true,
+            })
+          )
+          loop.start()
+        }
+        return null
+      })
+      .catch(() => null)
+    return () => loop?.stop()
+  }, [period, phase, turn])
 
   return (
-    <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
-      <View style={{ ...ring, height: ORBIT * 2, width: ORBIT * 2 }} />
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        alignItems: 'center',
+        height: radius * 2,
+        position: 'absolute',
+        transform: [
+          {
+            rotate: turn.interpolate({
+              inputRange: [0, 1],
+              outputRange: ['0deg', '360deg'],
+            }),
+          },
+        ],
+        width: radius * 2,
+      }}
+    >
       <View
         style={{
-          ...ring,
-          height: ORBIT * 3.1,
-          width: ORBIT * 3.1,
-          opacity: 0.6,
+          backgroundColor: sky ? brand.sky : colors.primary,
+          borderRadius: size,
+          height: size,
+          marginTop: -size / 2,
+          width: size,
         }}
       />
-      <Logo animate size={136} variant={isDark ? 'brand' : 'glass'} />
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          height: ORBIT * 2,
-          position: 'absolute',
-          transform: [{ rotate }],
-          width: ORBIT * 2,
-        }}
-      >
-        {ENGINES.map(({ color, Mark }, index) => {
-          const angle = (index / ENGINES.length) * Math.PI * 2
-          return (
-            <Animated.View
-              key={index}
-              style={{
-                left: ORBIT + Math.cos(angle) * ORBIT - CHIP / 2,
-                position: 'absolute',
-                top: ORBIT + Math.sin(angle) * ORBIT - CHIP / 2,
-                transform: [{ rotate: counter }],
-              }}
-            >
-              <Glass
-                radius="xl"
-                style={{
-                  alignItems: 'center',
-                  height: CHIP,
-                  justifyContent: 'center',
-                  width: CHIP,
-                }}
-                tintColor="#ffffffd9"
-              >
-                <Mark color={color} height={28} width={28} />
-              </Glass>
-            </Animated.View>
-          )
-        })}
-      </Animated.View>
+    </Animated.View>
+  )
+}
+
+const Orbit = () => {
+  const { colors } = useTheme()
+  return (
+    <View
+      accessibilityElementsHidden
+      style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}
+    >
+      {RINGS.map((radius) => (
+        <View
+          key={radius}
+          style={{
+            borderColor: `${colors.foreground}14`,
+            borderRadius: radius,
+            borderWidth: 1,
+            height: radius * 2,
+            position: 'absolute',
+            width: radius * 2,
+          }}
+        />
+      ))}
+      {SATELLITES.map((satellite) => (
+        <Satellite key={satellite.phase} {...satellite} />
+      ))}
+      <Logo animate size={LOGO} />
     </View>
   )
 }
 
 export const Welcome = ({ isPending, message, onContinue }: WelcomeProps) => {
-  const { scheme } = useTheme()
   const insets = useSafeAreaInsets()
-  const isDark = scheme === 'dark'
 
   return (
     <View
       style={{
-        backgroundImage: isDark
-          ? `radial-gradient(110% 55% at 50% 30%, ${brand.gradient[2]}66, transparent), linear-gradient(180deg, ${brand.night[0]}, ${brand.night[1]})`
-          : `linear-gradient(170deg, ${brand.gradient[0]} 0%, ${brand.gradient[1]} 34%, ${brand.gradient[2]} 72%, #072f95 100%)`,
         flex: 1,
-        overflow: 'hidden',
         paddingBottom: Math.max(insets.bottom, space(5)),
         paddingHorizontal: space(6),
-        paddingTop: insets.top + space(4),
+        paddingTop: insets.top,
       }}
     >
-      <StatusBar style="light" />
-      <View
-        style={{ alignItems: 'center', flexDirection: 'row', gap: space(2.5) }}
-      >
-        <Logo size={34} variant="glass" />
-        <Text size="xl" style={{ color: ON_BRAND }} weight="bold">
-          Tamery
+      <StatusBar style="auto" />
+      <Orbit />
+      <FadeUp style={{ gap: space(3), paddingBottom: space(8) }}>
+        <Text accessibilityRole="header" size="3xl" weight="semibold">
+          Ask your database anything.
         </Text>
-      </View>
-      <Orbit isDark={isDark} />
-      <FadeUp style={{ gap: space(3), paddingBottom: space(6) }}>
-        <Text size="3xl" style={{ color: ON_BRAND }} weight="bold">
-          {HEADLINE}
-        </Text>
-        <Text size="base" style={{ color: '#ffffffcc' }}>
-          {COPY}
+        <Text size="base" tone="mutedForeground">
+          The agent reads your schema and runs read‑only queries. Anything that
+          changes your data waits for you.
         </Text>
       </FadeUp>
-      <View style={{ gap: space(3) }}>
-        <Pressable
-          accessibilityLabel="Continue"
-          accessibilityRole="button"
-          accessibilityState={{ busy: isPending, disabled: isPending }}
-          disabled={isPending}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-            onContinue()
-          }}
-        >
-          <Glass
-            isInteractive
-            style={{
-              alignItems: 'center',
-              height: 58,
-              justifyContent: 'center',
-            }}
-            tintColor={ON_BRAND}
-          >
-            {isPending ? (
-              <Pinwheel size={26} />
-            ) : (
-              <Text size="base" style={{ color: '#0a2a78' }} weight="semibold">
-                Continue
-              </Text>
-            )}
-          </Glass>
-        </Pressable>
-        <Text
-          size="xs"
-          style={{
-            color: message ? '#ffd6d6' : '#ffffffb3',
-            textAlign: 'center',
-          }}
-        >
-          {message ?? 'You sign in on tamery.app, then come straight back.'}
-        </Text>
-      </View>
+      <GlassButton
+        label="Continue"
+        loading={isPending}
+        onPress={onContinue}
+        prominent
+      />
+      <Text
+        size="xs"
+        style={{ paddingTop: space(3), textAlign: 'center' }}
+        tone={message ? 'destructive' : 'mutedForeground'}
+      >
+        {message ?? 'You sign in on tamery.app, then come straight back.'}
+      </Text>
     </View>
   )
 }

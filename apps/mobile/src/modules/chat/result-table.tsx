@@ -1,5 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
 import { radius, space, useTheme } from '~/ui/theme'
@@ -14,13 +14,36 @@ const cellText = (value: unknown) => {
   return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL)}…` : text
 }
 
-const Cell = ({ header, value }: { header?: boolean; value: unknown }) => (
-  <View style={{ maxWidth: 200, minWidth: 80, padding: space(2) }}>
+const CHARACTER_WIDTH = 7.5
+const MIN_WIDTH = 64
+const MAX_WIDTH = 200
+
+const isNumber = (value: unknown) => typeof value === 'number'
+
+const Cell = ({
+  header,
+  value,
+  width,
+}: {
+  header?: boolean
+  value: unknown
+  width: number
+}) => (
+  <View
+    style={{
+      alignItems: isNumber(value) && !header ? 'flex-end' : 'flex-start',
+      paddingHorizontal: space(2.5),
+      paddingVertical: space(2),
+      width,
+    }}
+  >
     <Text
-      numberOfLines={2}
+      mono={isNumber(value) && !header}
+      numberOfLines={isNumber(value) ? 1 : 2}
+      numeric
       size="xs"
-      tone={value === null && !header ? 'mutedForeground' : 'foreground'}
-      weight={header ? 'semibold' : 'regular'}
+      tone={header || value === null ? 'mutedForeground' : 'foreground'}
+      weight={header ? 'medium' : 'regular'}
     >
       {value === null ? 'NULL' : cellText(value)}
     </Text>
@@ -43,6 +66,20 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
     )
   }
   const shown = set.rows.slice(0, MAX_ROWS)
+  const widths = set.columns.map((column, index) =>
+    Math.min(
+      MAX_WIDTH,
+      Math.max(
+        MIN_WIDTH,
+        (Math.max(
+          column.length,
+          ...shown.map((row) => cellText(row[index] ?? null).length)
+        ) +
+          3) *
+          CHARACTER_WIDTH
+      )
+    )
+  )
 
   return (
     <View style={{ gap: space(1.5) }}>
@@ -50,17 +87,20 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
         horizontal
         style={{
           borderColor: colors.border,
-          borderRadius: radius.xl,
-          borderWidth: 1,
+          borderRadius: radius.lg,
+          borderWidth: StyleSheet.hairlineWidth,
           flexGrow: 0,
         }}
       >
         <View>
-          <View
-            style={{ backgroundColor: colors.accent, flexDirection: 'row' }}
-          >
+          <View style={{ flexDirection: 'row' }}>
             {set.columns.map((column, index) => (
-              <Cell header key={index} value={column} />
+              <Cell
+                header
+                key={index}
+                value={column}
+                width={widths[index] ?? MIN_WIDTH}
+              />
             ))}
           </View>
           {shown.map((row, rowIndex) => (
@@ -68,12 +108,16 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
               key={rowIndex}
               style={{
                 borderTopColor: colors.border,
-                borderTopWidth: 1,
+                borderTopWidth: StyleSheet.hairlineWidth,
                 flexDirection: 'row',
               }}
             >
               {set.columns.map((_, cellIndex) => (
-                <Cell key={cellIndex} value={row[cellIndex] ?? null} />
+                <Cell
+                  key={cellIndex}
+                  value={row[cellIndex] ?? null}
+                  width={widths[cellIndex] ?? MIN_WIDTH}
+                />
               ))}
             </View>
           ))}

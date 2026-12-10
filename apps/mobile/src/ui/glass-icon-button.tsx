@@ -11,6 +11,7 @@ interface GlassIconButtonProps {
   label: string
   onPress?: () => void
   prominent?: boolean
+  size?: number
 }
 
 export const GlassIconButton = ({
@@ -19,6 +20,7 @@ export const GlassIconButton = ({
   label,
   onPress,
   prominent,
+  size = 44,
 }: GlassIconButtonProps) => {
   const { colors } = useTheme()
 
@@ -35,14 +37,15 @@ export const GlassIconButton = ({
         isInteractive
         style={{
           alignItems: 'center',
-          height: 44,
+          height: size,
           justifyContent: 'center',
-          width: 44,
+          width: size,
         }}
         tintColor={prominent ? colors.primary : undefined}
       >
         <Icon
           name={icon}
+          size={size < 44 ? 16 : 22}
           tone={prominent ? 'primaryForeground' : 'foreground'}
         />
       </Glass>

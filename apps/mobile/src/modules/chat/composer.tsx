@@ -45,7 +45,7 @@ export const Composer = ({
           alignItems: 'flex-end',
           flexDirection: 'row',
           gap: space(2),
-          padding: space(1.5),
+          padding: space(1),
           paddingLeft: space(4),
         }}
       >
@@ -61,7 +61,7 @@ export const Composer = ({
             flex: 1,
             fontFamily: fonts.regular,
             maxHeight: 120,
-            paddingVertical: space(2.5),
+            paddingVertical: space(2),
           }}
           value={value}
         />
@@ -71,6 +71,7 @@ export const Composer = ({
             label="Stop"
             onPress={onStop}
             prominent
+            size={36}
           />
         ) : (
           <GlassIconButton
@@ -82,6 +83,7 @@ export const Composer = ({
               setValue('')
             }}
             prominent
+            size={36}
           />
         )}
       </Glass>

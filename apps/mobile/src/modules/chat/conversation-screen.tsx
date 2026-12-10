@@ -2,11 +2,12 @@ import { textFromMessage } from '@tamery/ai/message'
 import { getChatBlock, isChatBlockError } from '@tamery/chat/access'
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router'
 import { Suspense, useEffect, useRef } from 'react'
-import { ActivityIndicator, FlatList, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
 import { GlassButton } from '~/ui/glass-button'
 import { GlassIconButton } from '~/ui/glass-icon-button'
+import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
 
@@ -104,7 +105,9 @@ const Conversation = ({
         ListFooterComponent={
           <View style={{ gap: space(3) }}>
             {session.isWorking && messages.at(-1)?.role === 'user' ? (
-              <ActivityIndicator style={{ alignSelf: 'flex-start' }} />
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Pinwheel size={20} />
+              </View>
             ) : null}
             {pendingCalls.reasons.length > 0 ? (
               <View style={{ gap: space(2) }}>

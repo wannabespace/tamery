@@ -66,6 +66,7 @@ export const WriteApproval = ({
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         <View style={{ flex: 1 }}>
           <GlassButton
+            compact
             disabled={approval === 'run'}
             label="Decline"
             onPress={() => {
@@ -76,6 +77,7 @@ export const WriteApproval = ({
         </View>
         <View style={{ flex: 1 }}>
           <GlassButton
+            compact
             disabled={isDesktopOnly || approval === 'run'}
             label="Run"
             onPress={() => {

@@ -65,29 +65,18 @@ export const ConnectionScreen = () => {
           title="Status"
         />
         <ListRow
-          accessory={
-            <Text size="sm" tone="mutedForeground">
-              {getEngineLabel(connection.type, connection.provider)}
-            </Text>
-          }
           title="Engine"
+          value={getEngineLabel(connection.type, connection.provider)}
         />
         <ListRow
-          accessory={
-            <Text numberOfLines={1} size="sm" tone="mutedForeground">
-              {string?.displayUrl ?? '—'}
-            </Text>
-          }
+          monoSubtitle
           title="Address"
+          value={string?.displayUrl ?? '—'}
         />
         <ListRow
-          accessory={
-            <Text size="sm" tone="mutedForeground">
-              {SYNC_TYPE_LABELS[connection.syncType]}
-            </Text>
-          }
           separated={false}
           title="Synced as"
+          value={SYNC_TYPE_LABELS[connection.syncType]}
         />
       </ListSection>
       <Text

@@ -1,5 +1,5 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import type { SvgProps } from 'react-native-svg'
 
 import {
@@ -49,7 +49,7 @@ interface EngineIconProps {
   type: ConnectionType
 }
 
-export const EngineIcon = ({ provider, size = 44, type }: EngineIconProps) => {
+export const EngineIcon = ({ provider, size = 36, type }: EngineIconProps) => {
   const { colors } = useTheme()
   const key = provider ?? type
   const Mark = MARKS[key]
@@ -59,15 +59,13 @@ export const EngineIcon = ({ provider, size = 44, type }: EngineIconProps) => {
       style={{
         alignItems: 'center',
         backgroundColor: colors.input,
-        borderColor: colors.border,
-        borderRadius: size * 0.3,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: size * 0.28,
         height: size,
         justifyContent: 'center',
         width: size,
       }}
     >
-      <Mark color={MARK_COLORS[key]} height={size * 0.54} width={size * 0.54} />
+      <Mark color={MARK_COLORS[key]} height={size * 0.56} width={size * 0.56} />
     </View>
   )
 }

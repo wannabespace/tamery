@@ -1,11 +1,9 @@
 import type { Token, Tokens } from 'marked'
 import { lexer } from 'marked'
-import { Linking, ScrollView, View } from 'react-native'
+import { Linking, ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
 import { fonts, radius, space, useTheme } from '~/ui/theme'
-
-const MONO = 'Menlo'
 
 const HEADING_SIZES: Record<number, 'lg' | 'xl'> = { 1: 'xl', 2: 'lg' }
 
@@ -42,7 +40,7 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
             size="sm"
             style={{
               backgroundColor: colors.accent,
-              fontFamily: MONO,
+              fontFamily: fonts.mono,
             }}
           >
             {(token as Tokens.Codespan).text}
@@ -89,15 +87,17 @@ const CodeBlock = ({ text }: { text: string }) => {
     <ScrollView
       horizontal
       style={{
-        backgroundColor: colors.muted,
-        borderRadius: radius.xl,
+        backgroundColor: colors.background,
+        borderColor: colors.border,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
         flexGrow: 0,
       }}
     >
       <Text
         selectable
         size="xs"
-        style={{ fontFamily: MONO, padding: space(3) }}
+        style={{ fontFamily: fonts.mono, padding: space(3) }}
       >
         {text}
       </Text>
@@ -114,8 +114,8 @@ const Table = ({ token }: { token: Tokens.Table }) => {
       horizontal
       style={{
         borderColor: colors.border,
-        borderRadius: radius.xl,
-        borderWidth: 1,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
         flexGrow: 0,
       }}
     >
@@ -153,7 +153,7 @@ const Block = ({ token }: { token: Token }) => {
     case 'text': {
       const { tokens } = token as Tokens.Paragraph
       return (
-        <Text selectable>
+        <Text selectable style={{ lineHeight: 24 }}>
           <Inline tokens={tokens ?? []} />
         </Text>
       )

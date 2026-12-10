@@ -2,7 +2,7 @@ import { getDialect } from '@tamery/shared/enums/connection-type'
 import { useQueryClient } from '@tanstack/react-query'
 import { Stack } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Keyboard, View } from 'react-native'
+import { Alert, Keyboard, StyleSheet, View } from 'react-native'
 
 import { checkStatement } from '~/core/browse/statement'
 import type { Connection } from '~/core/connection/sync'
@@ -11,7 +11,7 @@ import { GlassButton } from '~/ui/glass-button'
 import { OfflineBanner } from '~/ui/offline-banner'
 import { StatusPill } from '~/ui/status-pill'
 import { Text } from '~/ui/text'
-import { space, useTheme } from '~/ui/theme'
+import { radius, space, useTheme } from '~/ui/theme'
 
 import { getShownSet, QueryResults } from './query-results'
 import { useQueryRun } from './use-query-run'
@@ -91,46 +91,75 @@ export const QueryScreen = ({
       />
       <View style={{ gap: space(3), padding: space(4) }}>
         <OfflineBanner />
-        <CodeField
-          accessibilityLabel="SQL"
-          onChangeText={setSql}
-          placeholder="SELECT * FROM …"
-          value={sql}
-        />
-        {running ? (
-          <GlassButton
-            label="Stop"
-            onPress={() => queryClient.cancelQueries({ queryKey: ['run'] })}
+        <View
+          style={{
+            backgroundColor: colors.background,
+            borderColor: colors.border,
+            borderRadius: radius['2xl'],
+            borderWidth: StyleSheet.hairlineWidth,
+          }}
+        >
+          <CodeField
+            accessibilityLabel="SQL"
+            onChangeText={setSql}
+            placeholder="SELECT * FROM …"
+            value={sql}
           />
-        ) : (
-          <GlassButton
-            disabled={sql.trim() === ''}
-            label="Run"
-            onPress={() => submit(sql)}
-            prominent
-          />
-        )}
-        {data && !running && set && set.columns.length > 0 ? (
           <View
             style={{
               alignItems: 'center',
               flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: space(2),
+              gap: space(3),
+              padding: space(2),
+              paddingLeft: space(4),
             }}
           >
-            <Text size="xs" tone="mutedForeground">
-              {set.rows.length} {set.rows.length === 1 ? 'row' : 'rows'} ·{' '}
-              {Math.round(data.duration)} ms
-              {data.result.length > 1
-                ? ` · last of ${data.result.length} results`
-                : ''}
-            </Text>
-            {set.truncated ? (
-              <StatusPill label="First rows only" tone="warning" />
-            ) : null}
+            <View
+              style={{
+                alignItems: 'center',
+                flex: 1,
+                flexDirection: 'row',
+                gap: space(2),
+              }}
+            >
+              {data && !running && set && set.columns.length > 0 ? (
+                <>
+                  <Text
+                    numberOfLines={1}
+                    numeric
+                    size="xs"
+                    style={{ flexShrink: 1 }}
+                    tone="mutedForeground"
+                  >
+                    {set.rows.length} {set.rows.length === 1 ? 'row' : 'rows'} ·{' '}
+                    {Math.round(data.duration)} ms
+                    {data.result.length > 1
+                      ? ` · last of ${data.result.length}`
+                      : ''}
+                  </Text>
+                  {set.truncated ? (
+                    <StatusPill label="First rows only" tone="warning" />
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+            {running ? (
+              <GlassButton
+                compact
+                label="Stop"
+                onPress={() => queryClient.cancelQueries({ queryKey: ['run'] })}
+              />
+            ) : (
+              <GlassButton
+                compact
+                disabled={sql.trim() === ''}
+                label="Run"
+                onPress={() => submit(sql)}
+                prominent
+              />
+            )}
           </View>
-        ) : null}
+        </View>
       </View>
       <QueryResults
         data={data}

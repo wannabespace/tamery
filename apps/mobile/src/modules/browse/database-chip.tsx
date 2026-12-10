@@ -1,7 +1,7 @@
-import { Pressable } from 'react-native'
+import { View } from 'react-native'
 
-import { Glass } from '~/ui/glass'
 import { Icon } from '~/ui/icon'
+import { Press } from '~/ui/press'
 import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
 
@@ -11,27 +11,24 @@ interface DatabaseChipProps {
 }
 
 export const DatabaseChip = ({ name, onPress }: DatabaseChipProps) => (
-  <Pressable
+  <Press
     accessibilityLabel={`Database ${name}`}
     accessibilityRole="button"
+    hitSlop={space(2)}
     onPress={onPress}
     style={{ alignSelf: 'flex-start' }}
   >
-    <Glass
-      isInteractive
-      style={{
-        alignItems: 'center',
-        flexDirection: 'row',
-        gap: space(1.5),
-        paddingHorizontal: space(3.5),
-        paddingVertical: space(2),
-      }}
-    >
-      <Icon name="cylinder" size={15} tone="primary" />
-      <Text numberOfLines={1} size="sm" weight="semibold">
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: space(2) }}>
+      <Icon name="cylinder" size={16} tone="mutedForeground" />
+      <Text
+        numberOfLines={1}
+        size="sm"
+        style={{ flexShrink: 1 }}
+        weight="medium"
+      >
         {name}
       </Text>
-      <Icon name="chevron.up.chevron.down" size={12} tone="mutedForeground" />
-    </Glass>
-  </Pressable>
+      <Icon name="chevron.up.chevron.down" size={11} tone="mutedForeground" />
+    </View>
+  </Press>
 )

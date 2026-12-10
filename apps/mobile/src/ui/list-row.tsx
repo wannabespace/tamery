@@ -1,10 +1,11 @@
-import * as Haptics from 'expo-haptics'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Icon } from './icon'
 import { Text } from './text'
 import { space, useTheme } from './theme'
+
+export const LEADING_WIDTH = 36
 
 interface ListRowProps {
   accessory?: ReactNode
@@ -17,6 +18,7 @@ interface ListRowProps {
   separated?: boolean
   subtitle?: string
   title: string
+  value?: string
 }
 
 export const ListRow = ({
@@ -30,31 +32,39 @@ export const ListRow = ({
   separated = true,
   subtitle,
   title,
+  value,
 }: ListRowProps) => {
   const { colors } = useTheme()
 
   return (
     <Pressable
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
       accessibilityRole={onPress ? 'button' : undefined}
       disabled={disabled || !onPress}
-      onPress={() => {
-        void Haptics.selectionAsync()
-        onPress?.()
-      }}
+      onPress={onPress}
       style={({ pressed }) => ({
         alignItems: 'center',
         backgroundColor: pressed ? colors.accent : 'transparent',
         flexDirection: 'row',
         gap: space(3),
-        minHeight: 64,
+        minHeight: subtitle || badge ? 64 : 52,
         paddingHorizontal: space(4),
-        paddingVertical: space(3),
+        paddingVertical: space(2.5),
       })}
     >
-      {leading}
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text numberOfLines={1} size="base" weight="semibold">
+      {leading ? (
+        <View style={{ alignItems: 'center', width: LEADING_WIDTH }}>
+          {leading}
+        </View>
+      ) : null}
+      <View
+        style={{
+          flex: value ? undefined : 1,
+          flexShrink: value ? 0 : 1,
+          gap: 2,
+        }}
+      >
+        <Text numberOfLines={value ? 1 : 2} size="base" weight="medium">
           {title}
         </Text>
         {subtitle || badge ? (
@@ -80,9 +90,22 @@ export const ListRow = ({
           </View>
         ) : null}
       </View>
+      {value ? (
+        <Text
+          ellipsizeMode={monoSubtitle ? 'middle' : 'tail'}
+          mono={monoSubtitle}
+          numberOfLines={1}
+          numeric
+          size="sm"
+          style={{ flex: 1, textAlign: 'right' }}
+          tone="mutedForeground"
+        >
+          {value}
+        </Text>
+      ) : null}
       {accessory}
       {chevron ? (
-        <Icon name="chevron.right" size={13} tone="mutedForeground" />
+        <Icon name="chevron.forward" size={12} tone="mutedForeground" />
       ) : null}
       {separated ? (
         <View
@@ -90,7 +113,7 @@ export const ListRow = ({
             backgroundColor: colors.border,
             bottom: 0,
             height: StyleSheet.hairlineWidth,
-            left: leading ? space(4) + 44 + space(3) : space(4),
+            left: leading ? space(4) + LEADING_WIDTH + space(3) : space(4),
             position: 'absolute',
             right: 0,
           }}
