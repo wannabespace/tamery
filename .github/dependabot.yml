@@ -37,6 +37,9 @@ updates:
       # babel-preset-expo's plugins need Babel 7.
       - dependency-name: "@babel/core"
         versions: [">=8.0.0"]
+      # React Native 0.88 runs only on react 19.3.0, which apps/mobile pins; the web apps already have this one.
+      - dependency-name: "react"
+        versions: ["19.3.1"]
       # The Expo SDK fixes these to one tested set; `npx expo install --fix` moves them together.
       - dependency-name: "expo"
       - dependency-name: "expo-*"
