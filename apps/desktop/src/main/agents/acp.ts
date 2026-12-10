@@ -289,10 +289,11 @@ const make = Effect.gen(function* makeAcp() {
           if (message.update.sessionUpdate === 'usage_update') {
             const read = readLimits(message.update._meta)
             if (Option.isSome(read)) {
-              setLimits(
-                prompt.agentId,
-                read.value['_claude/rateLimit'].unifiedWindows
-              )
+              // WARN(contract): An update carries only some windows; replacing the stored ones would drop the rest from the picker.
+              setLimits(prompt.agentId, {
+                ...limitsStore.get('limits')[prompt.agentId],
+                ...read.value['_claude/rateLimit'].unifiedWindows,
+              })
             }
           }
           send({ kind: 'update', update: message.update })

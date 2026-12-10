@@ -23,7 +23,7 @@ export const getProviderSwitches = (messages: AppUIMessage[]) => {
           ` ${failureReason(entry)}`,
         ]),
       ])
-    } else if (previous && previous.id !== provider.id) {
+    } else if (previous && previous.name !== provider.name) {
       switches.set(id, [
         'Switched to ',
         { name: provider.name },
