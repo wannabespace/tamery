@@ -1,7 +1,6 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { useQueryClient } from '@tanstack/react-query'
 import { Stack } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Keyboard, View } from 'react-native'
 
 import { checkStatement } from '~/core/browse/statement'
@@ -15,7 +14,6 @@ import { space, useTheme } from '~/ui/theme'
 
 import { getShownSet, QueryResults } from './query-results'
 import { useQueryRun } from './use-query-run'
-import type { Run } from './use-query-run'
 
 interface QueryScreenProps {
   connection: Connection
@@ -24,8 +22,6 @@ interface QueryScreenProps {
   source: 'editor' | 'saved'
   title: string
 }
-
-const newRun = (sql: string): Run => ({ nonce: Date.now(), sql })
 
 export const QueryScreen = ({
   connection,
@@ -36,25 +32,28 @@ export const QueryScreen = ({
 }: QueryScreenProps) => {
   const { colors } = useTheme()
   const dialect = getDialect(connection.type)
-  const queryClient = useQueryClient()
   const [sql, setSql] = useState(initialSql)
-  const [run, setRun] = useState<Run | null>(() =>
-    source === 'saved' && checkStatement(dialect, initialSql).kind === 'read'
-      ? newRun(initialSql)
-      : null
-  )
-  const { data, error, fetchStatus, refetch } = useQueryRun({
+  const { data, error, lastRun, run, running, stop } = useQueryRun({
     connection,
     resourceName,
-    run,
     source,
   })
-  const running = fetchStatus === 'fetching'
   const set = getShownSet(data)
+  const autoRun = useRef(
+    source === 'saved' && checkStatement(dialect, initialSql).kind === 'read'
+      ? initialSql
+      : null
+  )
+
+  useEffect(() => {
+    if (autoRun.current) {
+      run({ readOnly: true, sql: autoRun.current })
+    }
+  }, [run])
 
   const start = (statement: string) => {
     Keyboard.dismiss()
-    setRun(newRun(statement))
+    run({ readOnly: false, sql: statement })
   }
 
   const submit = (statement: string) => {
@@ -98,10 +97,7 @@ export const QueryScreen = ({
           value={sql}
         />
         {running ? (
-          <GlassButton
-            label="Stop"
-            onPress={() => queryClient.cancelQueries({ queryKey: ['run'] })}
-          />
+          <GlassButton label="Stop" onPress={stop} />
         ) : (
           <GlassButton
             disabled={sql.trim() === ''}
@@ -135,7 +131,11 @@ export const QueryScreen = ({
       <QueryResults
         data={data}
         error={error}
-        onRetry={() => refetch()}
+        onRetry={() => {
+          if (lastRun) {
+            submit(lastRun.sql)
+          }
+        }}
         running={running}
       />
     </View>

@@ -29,20 +29,36 @@ const setup = (
     builds: 0,
     device: [] as Record<string, unknown>[],
     proxy: [] as Record<string, unknown>[],
+    steps: [] as string[],
   }
+  const deviceRun = (args: Record<string, unknown>) => {
+    calls.device.push(args)
+    return (options.device ?? (() => Effect.succeed(RESULT)))(
+      calls.device.length
+    )
+  }
+  const proxyRun = (payload: Record<string, unknown>) => {
+    calls.proxy.push(payload)
+    return options.proxy?.(payload) ?? Effect.succeed(RESULT)
+  }
+  const step =
+    <A>(name: string, answer: A) =>
+    (args: Record<string, unknown>) =>
+      Effect.sync(() => {
+        calls.steps.push(`${name} ${JSON.stringify(args)}`)
+        return answer
+      })
   const executor = {
-    execute: (args: Record<string, unknown>) => {
-      calls.device.push(args)
-      return (options.device ?? (() => Effect.succeed(RESULT)))(
-        calls.device.length
-      )
-    },
+    beginTransaction: step('begin', { txId: 'tx' }),
+    execute: deviceRun,
+    executeTransaction: deviceRun,
+    rollbackTransaction: step('rollback', undefined),
   } as unknown as typeof Executor.Service
   const proxy = {
-    ExecuteQuery: (payload: Record<string, unknown>) => {
-      calls.proxy.push(payload)
-      return options.proxy?.(payload) ?? Effect.succeed(RESULT)
-    },
+    BeginTransaction: step('begin', { txId: 'tx' }),
+    ExecuteQuery: proxyRun,
+    ExecuteTransactionQuery: proxyRun,
+    RollbackTransaction: step('rollback', undefined),
   } as unknown as typeof ProxyClient.Service
   const executors = Layer.effect(
     Executors,
@@ -285,4 +301,57 @@ test("a refusal from the proxy reaches the caller with the proxy's tag as its re
   expect(outcome).toMatchObject({
     failure: { _tag: 'ProxyRefused', reason: 'PrivateHost' },
   })
+})
+
+test('a read nobody confirmed runs on the device in a read-only transaction that rolls back', async () => {
+  const { calls, run } = setup()
+  const outcome = await run((engine) =>
+    engine.execute(target({ resourceName: 'app' }), {
+      query: 'select f()',
+      readOnly: true,
+    })
+  )
+  expect(outcome).toEqual({ success: RESULT })
+  expect(calls.steps).toEqual([
+    'begin {"accessMode":"read only","connectionString":"postgresql://u:p@db.example.com/app"}',
+    'rollback {"txId":"tx"}',
+  ])
+  expect(calls.device[0]).toMatchObject({ query: 'select f()', txId: 'tx' })
+})
+
+test('a read-only transaction rolls back when its statement fails', async () => {
+  const { calls, run } = setup({
+    device: () =>
+      Effect.fail(
+        toDriverError(
+          Dialect.Postgres,
+          new Error('cannot execute DELETE in a read-only transaction')
+        )
+      ),
+  })
+  const outcome = await run((engine) =>
+    engine.execute(target(), { query: 'select f()', readOnly: true })
+  )
+  expect(outcome).toMatchObject({ failure: { _tag: 'DriverFailure' } })
+  expect(calls.steps.at(-1)).toBe('rollback {"txId":"tx"}')
+})
+
+test('a read nobody confirmed goes through the proxy in a read-only transaction that rolls back', async () => {
+  const { calls, run } = setup()
+  const outcome = await run((engine) =>
+    engine.execute(
+      target({
+        string: 'sqlserver://u:p@db.example.com/app',
+        type: ConnectionType.MSSQL,
+      }),
+      { query: 'select 1', readOnly: true }
+    )
+  )
+  expect(outcome).toEqual({ success: RESULT })
+  expect(calls.steps).toEqual([
+    'begin {"connectionId":"c1","dialect":"mssql","accessMode":"read only"}',
+    'rollback {"dialect":"mssql","txId":"tx"}',
+  ])
+  expect(calls.proxy[0]).toMatchObject({ query: 'select 1', txId: 'tx' })
+  expect(JSON.stringify(calls.steps)).not.toContain('u:p@')
 })
