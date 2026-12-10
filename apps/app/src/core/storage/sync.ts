@@ -1,18 +1,11 @@
+import type { SyncMessage } from '@tamery/shared/sync'
+import { deleteCollectionRows, syncLoop } from '@tamery/shared/sync'
 import { silently } from '@tamery/shared/utils'
 import { NonRetriableError } from '@tanstack/offline-transactions'
 import type { PendingMutation, SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
-import type { Schema, Types } from 'effect'
-import {
-  Deferred,
-  Effect,
-  Exit,
-  Predicate,
-  PubSub,
-  Result,
-  Schedule,
-  Stream,
-} from 'effect'
+import type { Schema, Stream, Types } from 'effect'
+import { Deferred, Effect, Exit, PubSub, Result } from 'effect'
 
 import { posthog } from '../analytics/posthog'
 import type { AppServices } from '../runtime/runtime'
@@ -62,18 +55,7 @@ const createSyncTracker = () => {
 // WARN(contract): Every persisted collection must pass this one version, or they reset each other's tables; bumping it wipes local data.
 export const PERSISTED_SCHEMA_VERSION = 2
 
-export type SyncMessage<T> =
-  | { type: 'insert'; value: T }
-  | { type: 'update'; value: T }
-  | { type: 'delete'; key: string }
-
 type ServerEffect<A> = Effect.Effect<A, unknown, AppServices>
-
-const RETRY = Schedule.min([
-  Schedule.exponential('2 seconds'),
-  Schedule.spaced('30 seconds'),
-])
-const RESUBSCRIBE = Schedule.spaced('1 second')
 
 interface ServerMutations<T> {
   delete?: (key: string) => ServerEffect<unknown>
@@ -129,87 +111,26 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         commit()
       }
 
-      const subscribe = Effect.suspend(() => {
-        let buffered: SyncMessage<T>[] | null = []
-        const catchUp = Effect.tryPromise({
-          catch: (error) => error,
-          try: () => collection.toArrayWhenReady(),
-        }).pipe(
-          // WARN(race): Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
-          Effect.andThen(() =>
-            config.sync(
-              [...collection._state.syncedData.values()].map((item) => ({
-                id: config.getKey(item),
-                updatedAt: item.updatedAt,
-              }))
-            )
-          ),
-          Effect.andThen((messages) => Effect.sync(() => writeItems(messages))),
-          Effect.ensuring(
-            Effect.andThen(
-              Effect.sync(() => {
-                writeItems(buffered ?? [])
-                buffered = null
-              }),
-              Deferred.succeed(firstSync, undefined)
-            )
-          )
-        )
-        const events = Stream.runForEach(config.events, (item) =>
-          Effect.sync(() => {
-            if (buffered) {
-              buffered.push(item)
-            } else {
-              writeItems([item])
-            }
-          })
-        )
-        return Effect.all([catchUp, events], {
-          concurrency: 'unbounded',
-          discard: true,
-        })
-      })
-
-      const whenOnline = Effect.suspend(() =>
-        navigator.onLine
-          ? Effect.void
-          : Effect.andThen(
-              Deferred.succeed(firstSync, undefined),
-              Effect.callback<undefined>((resume, signal) => {
-                window.addEventListener(
-                  'online',
-                  () => resume(Effect.succeed(undefined)),
-                  {
-                    once: true,
-                    signal,
-                  }
-                )
-              })
-            )
-      )
-
       writeSynced = writeItems
       markReady()
       const fiber = runtime.runFork(
-        whenOnline.pipe(
-          Effect.andThen(subscribe),
-          // WARN(engine): A throw from a TanStack DB write is a defect, which `retry` skips: fail it, or one bad batch ends sync for good.
-          Effect.catchDefect((defect) => Effect.fail(defect)),
-          Effect.tapError((failure) =>
-            Effect.sync(() => {
-              if (
-                navigator.onLine &&
-                !Predicate.isTagged(failure, 'Unauthorized')
-              ) {
-                posthog.captureException(failure)
-              }
-            })
-          ),
-          Effect.retry({
-            schedule: RETRY,
-            while: (failure) => !Predicate.isTagged(failure, 'Unauthorized'),
+        syncLoop({
+          collection,
+          events: config.events,
+          firstSync,
+          getKey: config.getKey,
+          isOnline: () => navigator.onLine,
+          report: (failure) => posthog.captureException(failure),
+          sync: config.sync,
+          waitOnline: Effect.callback<undefined>((resume, signal) => {
+            window.addEventListener(
+              'online',
+              () => resume(Effect.succeed(undefined)),
+              { once: true, signal }
+            )
           }),
-          Effect.repeat(RESUBSCRIBE),
+          writeItems,
+        }).pipe(
           Effect.catch(() =>
             Effect.sync(() => {
               stopped = true
@@ -286,31 +207,10 @@ export const clearDb = async () => {
       try: async () => {
         await database.execute('PRAGMA foreign_keys = OFF;')
 
-        const tablesResult = await database.execute(`
-        SELECT name
-        FROM sqlite_master
-        WHERE type='table' AND name NOT LIKE 'sqlite_%';
-      `)
-
-        const systemTables = new Set([
-          'collection_registry',
-          'persisted_index_registry',
-          'applied_tx',
-          'collection_version',
-          'collection_metadata',
-          'leader_term',
-          'schema_version',
-          'collection_reset_epoch',
-        ])
-
-        for (const table of tablesResult as { name: string }[]) {
-          const tableName = table.name
-
-          if (tableName && !systemTables.has(tableName)) {
-            // oxlint-disable-next-line no-await-in-loop -- statements run on a single SQLite connection
-            await database.execute(`DELETE FROM "${tableName}";`)
-          }
-        }
+        await deleteCollectionRows({
+          all: (sql) => database.execute(sql) as Promise<{ name: string }[]>,
+          run: (sql) => database.execute(sql),
+        })
 
         await database.execute('PRAGMA foreign_keys = ON;')
         await database.execute('VACUUM;')
