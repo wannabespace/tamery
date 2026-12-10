@@ -1,0 +1,236 @@
+import type { Token, Tokens } from 'marked'
+import { lexer } from 'marked'
+import { Linking, ScrollView, View } from 'react-native'
+
+import { Text } from '~/ui/text'
+import { fonts, radius, space, useTheme } from '~/ui/theme'
+
+const MONO = 'Menlo'
+
+const HEADING_SIZES: Record<number, 'lg' | 'xl'> = { 1: 'xl', 2: 'lg' }
+
+const Inline = ({ tokens }: { tokens: Token[] }) => {
+  const { colors } = useTheme()
+
+  return tokens.map((token, index) => {
+    switch (token.type) {
+      case 'strong': {
+        return (
+          <Text key={index} weight="semibold">
+            <Inline tokens={(token as Tokens.Strong).tokens} />
+          </Text>
+        )
+      }
+      case 'em': {
+        return (
+          <Text key={index} style={{ fontStyle: 'italic' }}>
+            <Inline tokens={(token as Tokens.Em).tokens} />
+          </Text>
+        )
+      }
+      case 'del': {
+        return (
+          <Text key={index} style={{ textDecorationLine: 'line-through' }}>
+            <Inline tokens={(token as Tokens.Del).tokens} />
+          </Text>
+        )
+      }
+      case 'codespan': {
+        return (
+          <Text
+            key={index}
+            size="sm"
+            style={{
+              backgroundColor: colors.accent,
+              fontFamily: MONO,
+            }}
+          >
+            {(token as Tokens.Codespan).text}
+          </Text>
+        )
+      }
+      case 'link': {
+        const link = token as Tokens.Link
+        return (
+          <Text
+            key={index}
+            onPress={() => {
+              void Linking.openURL(link.href)
+            }}
+            tone="primary"
+          >
+            <Inline tokens={link.tokens} />
+          </Text>
+        )
+      }
+      case 'br': {
+        return <Text key={index}>{'\n'}</Text>
+      }
+      case 'text':
+      case 'escape': {
+        const text = token as Tokens.Text
+        return text.tokens ? (
+          <Inline key={index} tokens={text.tokens} />
+        ) : (
+          <Text key={index}>{text.text}</Text>
+        )
+      }
+      default: {
+        return <Text key={index}>{token.raw}</Text>
+      }
+    }
+  })
+}
+
+const CodeBlock = ({ text }: { text: string }) => {
+  const { colors } = useTheme()
+
+  return (
+    <ScrollView
+      horizontal
+      style={{
+        backgroundColor: colors.muted,
+        borderRadius: radius.xl,
+        flexGrow: 0,
+      }}
+    >
+      <Text
+        selectable
+        size="xs"
+        style={{ fontFamily: MONO, padding: space(3) }}
+      >
+        {text}
+      </Text>
+    </ScrollView>
+  )
+}
+
+const Table = ({ token }: { token: Tokens.Table }) => {
+  const { colors } = useTheme()
+  const rows = [token.header, ...token.rows]
+
+  return (
+    <ScrollView
+      horizontal
+      style={{
+        borderColor: colors.border,
+        borderRadius: radius.xl,
+        borderWidth: 1,
+        flexGrow: 0,
+      }}
+    >
+      <View>
+        {rows.map((row, rowIndex) => (
+          <View
+            key={rowIndex}
+            style={{
+              backgroundColor: rowIndex === 0 ? colors.accent : undefined,
+              flexDirection: 'row',
+            }}
+          >
+            {row.map((cell, cellIndex) => (
+              <View key={cellIndex} style={{ minWidth: 96, padding: space(2) }}>
+                <Text
+                  size="xs"
+                  weight={rowIndex === 0 ? 'semibold' : 'regular'}
+                >
+                  <Inline tokens={cell.tokens} />
+                </Text>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  )
+}
+
+const Block = ({ token }: { token: Token }) => {
+  const { colors } = useTheme()
+
+  switch (token.type) {
+    case 'paragraph':
+    case 'text': {
+      const { tokens } = token as Tokens.Paragraph
+      return (
+        <Text selectable>
+          <Inline tokens={tokens ?? []} />
+        </Text>
+      )
+    }
+    case 'heading': {
+      const { depth, tokens } = token as Tokens.Heading
+      return (
+        <Text
+          selectable
+          size={HEADING_SIZES[depth] ?? 'base'}
+          weight="semibold"
+        >
+          <Inline tokens={tokens} />
+        </Text>
+      )
+    }
+    case 'code': {
+      return <CodeBlock text={(token as Tokens.Code).text} />
+    }
+    case 'list': {
+      const list = token as Tokens.List
+      return (
+        <View style={{ gap: space(1.5) }}>
+          {list.items.map((item, index) => (
+            <View key={index} style={{ flexDirection: 'row', gap: space(2) }}>
+              <Text tone="mutedForeground">
+                {list.ordered ? `${Number(list.start || 1) + index}.` : '•'}
+              </Text>
+              <View style={{ flex: 1, gap: space(1.5) }}>
+                {item.tokens.map((child, childIndex) => (
+                  <Block key={childIndex} token={child} />
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+      )
+    }
+    case 'blockquote': {
+      return (
+        <View
+          style={{
+            borderLeftColor: colors.border,
+            borderLeftWidth: 3,
+            gap: space(2),
+            paddingLeft: space(3),
+          }}
+        >
+          {(token as Tokens.Blockquote).tokens.map((child, index) => (
+            <Block key={index} token={child} />
+          ))}
+        </View>
+      )
+    }
+    case 'table': {
+      return <Table token={token as Tokens.Table} />
+    }
+    case 'hr': {
+      return <View style={{ backgroundColor: colors.border, height: 1 }} />
+    }
+    case 'space': {
+      return null
+    }
+    default: {
+      return (
+        <Text selectable style={{ fontFamily: fonts.regular }}>
+          {token.raw}
+        </Text>
+      )
+    }
+  }
+}
+
+export const Markdown = ({ text }: { text: string }) => (
+  <View style={{ gap: space(3) }}>
+    {lexer(text).map((token, index) => (
+      <Block key={index} token={token} />
+    ))}
+  </View>
+)

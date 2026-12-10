@@ -1,0 +1,121 @@
+import { useLiveQuery } from '@tanstack/react-db'
+import { SecureRandom } from 'effect/crypto'
+import { router } from 'expo-router'
+
+import { capture } from '~/core/chat/capture'
+import { getCollections } from '~/core/collections'
+import { EmptyState } from '~/ui/empty-state'
+import { Icon } from '~/ui/icon'
+import { ListRow } from '~/ui/list-row'
+import { ListSection } from '~/ui/list-section'
+import { Screen } from '~/ui/screen'
+import { Skeleton } from '~/ui/skeleton'
+import { space } from '~/ui/theme'
+
+import { Composer } from './composer'
+import { useChatTargets } from './use-chat-targets'
+
+const formatWhen = (date: Date) =>
+  date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
+const open = (chatId: string, resourceId: string, prompt?: string) =>
+  router.push({
+    params: { id: chatId, prompt, resourceId },
+    pathname: '/chat/[id]',
+  })
+
+export const ChatsScreen = () => {
+  const { chatsCollection, connectionsResourcesCollection } = getCollections()
+  const { selected } = useChatTargets()
+  const { data: chats, isLoading } = useLiveQuery({
+    query: (q) =>
+      q
+        .from({ chats: chatsCollection })
+        .orderBy(({ chats: row }) => row.createdAt, 'desc'),
+  })
+  const { data: resources } = useLiveQuery({
+    query: (q) => q.from({ resources: connectionsResourcesCollection }),
+  })
+  const history = chats.filter(({ parentChatId }) => !parentChatId)
+
+  let body = <Skeleton rows={4} />
+  if (history.length > 0) {
+    body = (
+      <ListSection title="History">
+        {history.map((chat, index) => (
+          <ListRow
+            chevron
+            key={chat.id}
+            onPress={() => open(chat.id, chat.connectionResourceId)}
+            separated={index < history.length - 1}
+            subtitle={formatWhen(chat.lastMessageAt ?? chat.createdAt)}
+            title={chat.title || 'New chat'}
+          />
+        ))}
+      </ListSection>
+    )
+  } else if (!isLoading) {
+    body = (
+      <EmptyState
+        description="Ask about your data in plain language. Tamery writes the query, runs it on this phone and shows the result."
+        icon="sparkles"
+        title="Ask your database"
+      />
+    )
+  }
+
+  return (
+    <>
+      <Screen
+        contentContainerStyle={{
+          gap: space(4),
+          padding: space(4),
+          paddingBottom: space(40),
+        }}
+      >
+        <ListSection
+          footer={
+            selected
+              ? undefined
+              : 'Open a connection on your computer first, then it shows up here.'
+          }
+          title="New chats ask in"
+        >
+          <ListRow
+            accessory={
+              <Icon
+                name="chevron.up.chevron.down"
+                size={14}
+                tone="mutedForeground"
+              />
+            }
+            disabled={!selected}
+            onPress={() => router.push('/chat/target')}
+            separated={false}
+            subtitle={selected ? selected.engine : undefined}
+            title={
+              selected
+                ? [selected.connectionName, selected.resourceName]
+                    .filter(Boolean)
+                    .join(' · ')
+                : 'No database yet'
+            }
+          />
+        </ListSection>
+        {body}
+      </Screen>
+      <Composer
+        disabled={!selected}
+        onSend={(text) => {
+          if (!selected) {
+            return
+          }
+          capture('ai_chat_created')
+          open(SecureRandom.uuidV7Unsafe(), selected.id, text)
+        }}
+        placeholder={selected ? 'Ask Tamery' : 'Pick a database first'}
+      />
+      {resources.length === 0 && null}
+    </>
+  )
+}
