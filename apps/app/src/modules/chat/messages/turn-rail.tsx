@@ -30,6 +30,9 @@ import { sqlRuns } from '../composer/sql-run'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'
 
 const PREVIEW_LENGTH = 300
+// WARN(sync): Keep in sync with the rail's `h-2.5` slots and its `100%-6rem` cap.
+const SLOT_HEIGHT = 10
+const RAIL_MARGIN = 96
 
 interface Turn {
   answer: string
@@ -76,6 +79,7 @@ export const TurnRail = ({
   // oxlint-disable-next-line react/hook-use-state -- a stable handle per mount, never set
   const [preview] = useState(createPopoverHandle<Turn>)
   const [isPreviewing, setIsPreviewing] = useState(false)
+  const [room, setRoom] = useState(0)
   const turns = toTurns(messages)
   const isOnScreen = (turn: Turn) =>
     turn.messageIds.some((id) => visibleMessageIds.includes(id))
@@ -110,14 +114,27 @@ export const TurnRail = ({
   }
 
   return (
-    <div className="@container pointer-events-none absolute inset-0">
+    <div
+      ref={(box) => {
+        if (!box) {
+          return
+        }
+        const observer = new ResizeObserver(() => setRoom(box.clientHeight))
+        observer.observe(box)
+        return () => observer.disconnect()
+      }}
+      className="@container pointer-events-none absolute inset-0"
+    >
       <Tooltip open={isPreviewing ? false : undefined} shortcut={shortcuts}>
         <TooltipTrigger
           disabled
           render={
             <nav
               aria-label="Jump to message"
-              className="no-scrollbar pointer-events-auto absolute top-1/2 right-3 hidden max-h-[calc(100%-6rem)] -translate-y-1/2 flex-col overflow-y-auto @3xl:flex"
+              className={cn(
+                'pointer-events-auto absolute top-1/2 right-3 hidden max-h-[calc(100%-6rem)] -translate-y-1/2 flex-col overflow-hidden @3xl:flex',
+                turns.length * SLOT_HEIGHT > room - RAIL_MARGIN && 'invisible'
+              )}
             />
           }
         >
@@ -130,14 +147,14 @@ export const TurnRail = ({
               delay={100}
               tabIndex={-1}
               aria-label={`Go to message ${index + 1}`}
-              className="group/turn flex h-3.5 min-h-1.5 w-6 shrink items-center justify-end"
+              className="group/turn flex h-2.5 w-5 shrink-0 items-center justify-end"
               onClick={() => jumpTo(turn, 'rail')}
             >
               <span
                 className={cn(
-                  'bg-foreground/20 group-hover/turn:bg-foreground/50 ease-house h-1 w-3.5 rounded-full transition-[width,background-color] duration-150',
+                  'bg-foreground/20 group-hover/turn:bg-foreground/50 ease-house h-0.5 w-2.5 rounded-full transition-[width,background-color] duration-150',
                   isOnScreen(turn) &&
-                    'bg-foreground group-hover/turn:bg-foreground w-5'
+                    'bg-foreground/70 group-hover/turn:bg-foreground w-3.5'
                 )}
               />
             </PopoverTrigger>

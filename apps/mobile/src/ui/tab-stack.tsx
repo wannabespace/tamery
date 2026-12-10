@@ -1,11 +1,18 @@
 import { Stack } from 'expo-router'
+import type { ReactNode } from 'react'
 
 import { AccountButton } from './account-button'
 import { fonts, useTheme } from './theme'
 
 const renderAccountButton = () => <AccountButton />
 
-export const TabStack = ({ title }: { title: string }) => {
+export const TabStack = ({
+  children,
+  title,
+}: {
+  children?: ReactNode
+  title: string
+}) => {
   const { colors } = useTheme()
 
   return (
@@ -30,6 +37,7 @@ export const TabStack = ({ title }: { title: string }) => {
         name="index"
         options={{ headerRight: renderAccountButton, title }}
       />
+      {children}
     </Stack>
   )
 }

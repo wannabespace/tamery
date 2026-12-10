@@ -30,6 +30,9 @@ const nodeBuiltins = {
   string_decoder: fromHere('string_decoder/'),
 }
 
+// WARN(engine): `packages/*` resolve their own React (the catalog's), but React Native's renderer needs this app's pinned one: a second copy breaks every hook.
+const ONE_REACT = /^react(?:\/|$)/u
+
 const mobileSibling = (moduleName) =>
   moduleName.replace(
     /(?<extension>\.[cm]?[jt]sx?)?$/u,
@@ -50,6 +53,13 @@ const resolveMobileSibling = (context, moduleName, platform) => {
 
 // WARN(engine): `x.mobile.ts` replaces `x.ts` for workspace imports only (the seams in packages/*); Metro's `.native` suffix is deliberately not used.
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (ONE_REACT.test(moduleName)) {
+    return context.resolveRequest(
+      { ...context, originModulePath: path.join(__dirname, 'package.json') },
+      moduleName,
+      platform
+    )
+  }
   const builtin = nodeBuiltins[moduleName.replace(/^node:/u, '')]
   if (builtin) {
     return { type: 'sourceFile', filePath: builtin }
