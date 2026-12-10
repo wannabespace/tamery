@@ -1,5 +1,6 @@
 import { ActionSheetIOS, Pressable } from 'react-native'
 
+import { Avatar } from '~/ui/avatar'
 import { Glass } from '~/ui/glass'
 import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
@@ -47,7 +48,7 @@ export const WorkspaceChip = () => {
           paddingVertical: space(2),
         }}
       >
-        <Icon name="square.stack.3d.up" size={15} tone="primary" />
+        <Avatar name={active.name} size={22} />
         <Text numberOfLines={1} size="sm" weight="semibold">
           {active.name}
         </Text>

@@ -6,6 +6,7 @@ import { EngineIcon } from '~/modules/connections/engine-icon'
 import { useFirstSync } from '~/modules/session/use-first-sync'
 import { useWorkspaces } from '~/modules/workspace/use-workspaces'
 import { WorkspaceChip } from '~/modules/workspace/workspace-chip'
+import { Chip } from '~/ui/chip'
 import { EmptyState } from '~/ui/empty-state'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
@@ -52,7 +53,16 @@ export const SavedScreen = () => {
               )
             }
             key={query.id}
-            leading={<EngineIcon type={connection.type} />}
+            accessory={
+              <Chip color={connection.color} label={connection.name} />
+            }
+            leading={
+              <EngineIcon
+                provider={connection.provider}
+                type={connection.type}
+              />
+            }
+            monoSubtitle
             onPress={() =>
               router.push({
                 params: { id: query.id },
@@ -60,7 +70,7 @@ export const SavedScreen = () => {
               })
             }
             separated={index < matching.length - 1}
-            subtitle={`${connection.name} · ${query.query.replaceAll(/\s+/gu, ' ')}`}
+            subtitle={query.query.replaceAll(/\s+/gu, ' ')}
             title={query.name}
           />
         ))}

@@ -1,7 +1,7 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { View } from 'react-native'
 
 import { posthog } from '~/core/analytics/posthog'
 import { TABLE_PAGE_SIZE } from '~/core/browse/relations'
@@ -15,6 +15,7 @@ import { FailureState } from '~/modules/results/failure-state'
 import { PAGE_BAR_HEIGHT, PageBar } from '~/modules/results/page-bar'
 import { ResultGrid } from '~/modules/results/result-grid'
 import { EmptyState } from '~/ui/empty-state'
+import { Pinwheel } from '~/ui/logo'
 import { OfflineBanner } from '~/ui/offline-banner'
 import { Screen } from '~/ui/screen'
 import { space, useTheme } from '~/ui/theme'
@@ -58,7 +59,7 @@ const TableBody = ({
 
   let body = (
     <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
-      <ActivityIndicator color={colors.mutedForeground} />
+      <Pinwheel size={40} />
     </View>
   )
   if (error) {

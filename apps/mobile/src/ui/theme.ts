@@ -9,6 +9,7 @@ const palette = {
     border: '#ffffff0a',
     destructive: '#ff6467',
     foreground: '#fafafa',
+    info: '#51a2ff',
     input: '#232529',
     muted: '#151619',
     mutedForeground: '#a0a0a0',
@@ -25,6 +26,7 @@ const palette = {
     border: '#0000000f',
     destructive: '#e7000b',
     foreground: '#121212',
+    info: '#2b7fff',
     input: '#ffffff',
     muted: '#e3e3e4',
     mutedForeground: '#717171',
@@ -37,6 +39,13 @@ const palette = {
 }
 
 export type ColorName = keyof typeof palette.light
+
+// WARN(sync): The mark's own gradient, sampled from brand/cyan-inverse.png; the tile and the glow take their stops from here.
+export const brand = {
+  gradient: ['#62d2ff', '#1f8fff', '#0a55e6'],
+  night: ['#0b1220', '#070a12'],
+  sky: '#62d2ff',
+}
 
 export const radius = {
   '2xl': 18,
@@ -53,13 +62,17 @@ export const space = (steps: number) => steps * 4
 
 // WARN(engine): Embedded fonts register under their PostScript names, not the file names `expo-font` lists in app.json.
 export const fonts = {
+  bold: 'Geist-Bold',
   medium: 'Geist-Medium',
-  mono: 'Menlo',
+  mono: 'GeistMono-Regular',
+  monoMedium: 'GeistMono-Medium',
   regular: 'Geist-Regular',
   semibold: 'Geist-SemiBold',
 }
 
 export const textSizes = {
+  '3xl': { fontSize: 36, letterSpacing: -1.2, lineHeight: 40 },
+  '4xl': { fontSize: 46, letterSpacing: -1.8, lineHeight: 48 },
   '2xl': { fontSize: 28, letterSpacing: -0.7, lineHeight: 34 },
   '2xs': { fontSize: 11, lineHeight: 14 },
   base: { fontSize: 17, lineHeight: 24 },

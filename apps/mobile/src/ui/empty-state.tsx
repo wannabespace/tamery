@@ -1,12 +1,12 @@
 import type { SymbolViewProps } from 'expo-symbols'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { FadeUp } from './fade-up'
-import { Glass } from './glass'
 import { GlassButton } from './glass-button'
 import { Icon } from './icon'
+import { Logo } from './logo'
 import { Text } from './text'
-import { space, useTheme } from './theme'
+import { radius, space, useTheme } from './theme'
 
 interface EmptyStateProps {
   action?: { label: string; onPress: () => void }
@@ -14,6 +14,8 @@ interface EmptyStateProps {
   icon: SymbolViewProps['name']
   title: string
 }
+
+const TILE = 88
 
 export const EmptyState = ({
   action,
@@ -37,31 +39,40 @@ export const EmptyState = ({
       <View
         style={{
           alignItems: 'center',
-          backgroundImage: `radial-gradient(circle closest-side, ${colors.primary}40, transparent)`,
-          height: 200,
+          height: 220,
           justifyContent: 'center',
           marginBottom: space(2),
-          width: 200,
+          width: 220,
         }}
       >
-        <Glass
-          radius="3xl"
+        <View style={{ opacity: 0.1, position: 'absolute' }}>
+          <Logo color={colors.foreground} size={220} variant="mono" />
+        </View>
+        <View
           style={{
             alignItems: 'center',
-            height: 72,
+            backgroundColor: colors.input,
+            borderColor: colors.border,
+            borderRadius: radius['3xl'],
+            borderWidth: StyleSheet.hairlineWidth,
+            height: TILE,
             justifyContent: 'center',
-            width: 72,
+            shadowColor: colors.primary,
+            shadowOffset: { height: 10, width: 0 },
+            shadowOpacity: 0.18,
+            shadowRadius: 24,
+            width: TILE,
           }}
         >
-          <Icon name={icon} size={30} tone="primary" />
-        </Glass>
+          <Icon name={icon} size={34} tone="primary" />
+        </View>
       </View>
-      <Text size="xl" style={{ textAlign: 'center' }} weight="semibold">
+      <Text size="xl" style={{ textAlign: 'center' }} weight="bold">
         {title}
       </Text>
       <Text
-        size="sm"
-        style={{ maxWidth: 280, textAlign: 'center' }}
+        size="base"
+        style={{ maxWidth: 300, textAlign: 'center' }}
         tone="mutedForeground"
       >
         {description}
