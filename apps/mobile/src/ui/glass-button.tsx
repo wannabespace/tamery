@@ -1,6 +1,8 @@
+import * as Haptics from 'expo-haptics'
 import { Pressable } from 'react-native'
 
 import { Glass } from './glass'
+import { Pinwheel } from './logo'
 import { Text } from './text'
 import type { ColorName } from './theme'
 import { space, useTheme } from './theme'
@@ -37,7 +39,14 @@ export const GlassButton = ({
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: blocked }}
       disabled={blocked}
-      onPress={onPress}
+      onPress={() => {
+        void Haptics.impactAsync(
+          prominent
+            ? Haptics.ImpactFeedbackStyle.Medium
+            : Haptics.ImpactFeedbackStyle.Light
+        )
+        onPress?.()
+      }}
       style={{ opacity: disabled ? 0.5 : 1 }}
     >
       <Glass
@@ -50,9 +59,13 @@ export const GlassButton = ({
         }}
         tintColor={prominent ? colors.primary : undefined}
       >
-        <Text size="base" tone={tone} weight="semibold">
-          {loading ? 'Please wait…' : label}
-        </Text>
+        {loading ? (
+          <Pinwheel size={24} />
+        ) : (
+          <Text size="base" tone={tone} weight="semibold">
+            {label}
+          </Text>
+        )}
       </Glass>
     </Pressable>
   )

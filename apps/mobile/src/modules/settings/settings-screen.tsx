@@ -1,11 +1,12 @@
 import { Effect } from 'effect'
-import { Alert, Switch } from 'react-native'
+import { Alert, Switch, View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
 import { signOut } from '~/core/auth/sign-out'
 import { runtime } from '~/core/runtime'
 import { analyticsEnabled } from '~/core/storage/preferences'
+import { Avatar } from '~/ui/avatar'
 import { GlassButton } from '~/ui/glass-button'
 import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
@@ -25,13 +26,21 @@ export const SettingsScreen = () => {
   return (
     <Screen contentContainerStyle={{ gap: space(5), padding: space(4) }}>
       {session.status === 'signedIn' ? (
-        <ListSection title="Account">
-          <ListRow
-            subtitle={session.user.email}
-            title={session.user.name}
-            separated={false}
-          />
-        </ListSection>
+        <View
+          style={{
+            alignItems: 'center',
+            gap: space(2),
+            paddingVertical: space(3),
+          }}
+        >
+          <Avatar name={session.user.name} size={72} />
+          <Text size="xl" weight="bold">
+            {session.user.name}
+          </Text>
+          <Text size="sm" tone="mutedForeground">
+            {session.user.email}
+          </Text>
+        </View>
       ) : null}
       <ListSection
         footer="Connections are listed per workspace. This choice stays on this iPhone."
@@ -45,6 +54,7 @@ export const SettingsScreen = () => {
               ) : null
             }
             key={workspace.id}
+            leading={<Avatar name={workspace.name} size={44} />}
             onPress={() => select(workspace.id)}
             separated={index < workspaces.length - 1}
             subtitle={workspace.role}

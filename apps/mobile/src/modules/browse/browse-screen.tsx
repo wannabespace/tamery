@@ -14,7 +14,6 @@ import { useConnection } from '~/modules/connections/use-connection'
 import { useResources } from '~/modules/connections/use-resources'
 import { FailureState } from '~/modules/results/failure-state'
 import { EmptyState } from '~/ui/empty-state'
-import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
 import { OfflineBanner } from '~/ui/offline-banner'
@@ -23,6 +22,7 @@ import { Skeleton } from '~/ui/skeleton'
 import { space } from '~/ui/theme'
 
 import { DatabaseChip } from './database-chip'
+import { RelationIcon } from './relation-icon'
 import { useDatabase } from './use-database'
 import { useRelations } from './use-relations'
 
@@ -91,13 +91,7 @@ const BrowseBody = ({
               <ListRow
                 chevron
                 key={relation.name}
-                leading={
-                  <Icon
-                    name={relation.kind === 'table' ? 'tablecells' : 'eye'}
-                    size={20}
-                    tone="primary"
-                  />
-                }
+                leading={<RelationIcon kind={relation.kind} />}
                 onPress={() =>
                   router.push({
                     params: {

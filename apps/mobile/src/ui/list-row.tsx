@@ -1,5 +1,6 @@
+import * as Haptics from 'expo-haptics'
 import type { ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Icon } from './icon'
 import { Text } from './text'
@@ -11,6 +12,7 @@ interface ListRowProps {
   chevron?: boolean
   disabled?: boolean
   leading?: ReactNode
+  monoSubtitle?: boolean
   onPress?: () => void
   separated?: boolean
   subtitle?: string
@@ -23,6 +25,7 @@ export const ListRow = ({
   chevron,
   disabled,
   leading,
+  monoSubtitle,
   onPress,
   separated = true,
   subtitle,
@@ -35,20 +38,23 @@ export const ListRow = ({
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       accessibilityRole={onPress ? 'button' : undefined}
       disabled={disabled || !onPress}
-      onPress={onPress}
+      onPress={() => {
+        void Haptics.selectionAsync()
+        onPress?.()
+      }}
       style={({ pressed }) => ({
         alignItems: 'center',
         backgroundColor: pressed ? colors.accent : 'transparent',
         flexDirection: 'row',
         gap: space(3),
-        minHeight: 60,
+        minHeight: 64,
         paddingHorizontal: space(4),
         paddingVertical: space(3),
       })}
     >
       {leading}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} size="base" weight="medium">
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text numberOfLines={1} size="base" weight="semibold">
           {title}
         </Text>
         {subtitle || badge ? (
@@ -61,6 +67,7 @@ export const ListRow = ({
           >
             {subtitle ? (
               <Text
+                mono={monoSubtitle}
                 numberOfLines={1}
                 size="xs"
                 style={{ flexShrink: 1 }}
@@ -82,8 +89,8 @@ export const ListRow = ({
           style={{
             backgroundColor: colors.border,
             bottom: 0,
-            height: 1,
-            left: space(4),
+            height: StyleSheet.hairlineWidth,
+            left: leading ? space(4) + 44 + space(3) : space(4),
             position: 'absolute',
             right: 0,
           }}

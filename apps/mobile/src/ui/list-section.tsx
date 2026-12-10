@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Text } from './text'
 import { radius, space, useTheme } from './theme'
@@ -17,10 +17,14 @@ export const ListSection = ({ children, footer, title }: ListSectionProps) => {
     <View style={{ gap: space(2) }}>
       {title ? (
         <Text
-          size="xs"
-          style={{ paddingHorizontal: space(4) }}
+          size="2xs"
+          style={{
+            letterSpacing: 0.8,
+            paddingHorizontal: space(4),
+            textTransform: 'uppercase',
+          }}
           tone="mutedForeground"
-          weight="medium"
+          weight="semibold"
         >
           {title}
         </Text>
@@ -28,7 +32,9 @@ export const ListSection = ({ children, footer, title }: ListSectionProps) => {
       <View
         style={{
           backgroundColor: colors.background,
+          borderColor: colors.border,
           borderRadius: radius['2xl'],
+          borderWidth: StyleSheet.hairlineWidth,
           overflow: 'hidden',
         }}
       >

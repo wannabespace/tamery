@@ -4,6 +4,7 @@ import type { Availability } from '~/core/connection/availability'
 import { AVAILABILITY_LABELS } from '~/core/connection/availability'
 import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
+import { Chip } from '~/ui/chip'
 import { ListRow } from '~/ui/list-row'
 import { StatusPill } from '~/ui/status-pill'
 
@@ -32,14 +33,24 @@ export const ConnectionListRow = ({
   string,
 }: ConnectionListRowProps) => (
   <ListRow
-    chevron
-    badge={
-      <StatusPill
-        label={AVAILABILITY_LABELS[availability.status].label}
-        tone={TONES[availability.status]}
-      />
+    accessory={
+      connection.label ? (
+        <Chip color={connection.color} label={connection.label} />
+      ) : null
     }
-    leading={<EngineIcon type={connection.type} />}
+    badge={
+      availability.status === 'ready' ? null : (
+        <StatusPill
+          label={AVAILABILITY_LABELS[availability.status].label}
+          tone={TONES[availability.status]}
+        />
+      )
+    }
+    chevron
+    leading={
+      <EngineIcon provider={connection.provider} type={connection.type} />
+    }
+    monoSubtitle={string !== null}
     onPress={() =>
       router.push({
         params: { id: connection.id },

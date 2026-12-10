@@ -1,15 +1,39 @@
-import { View } from 'react-native'
+import { useEffect } from 'react'
+import { Animated, StyleSheet, useAnimatedValue, View } from 'react-native'
 
 import { radius, space, useTheme } from './theme'
 
 export const Skeleton = ({ rows }: { rows: number }) => {
   const { colors } = useTheme()
+  const pulse = useAnimatedValue(1)
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          duration: 900,
+          toValue: 0.45,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          duration: 900,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+      ])
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [pulse])
 
   return (
-    <View
+    <Animated.View
       style={{
         backgroundColor: colors.background,
+        borderColor: colors.border,
         borderRadius: radius['2xl'],
+        borderWidth: StyleSheet.hairlineWidth,
+        opacity: pulse,
         overflow: 'hidden',
       }}
     >
@@ -20,16 +44,17 @@ export const Skeleton = ({ rows }: { rows: number }) => {
             alignItems: 'center',
             flexDirection: 'row',
             gap: space(3),
-            minHeight: 60,
-            padding: space(3),
+            minHeight: 64,
+            paddingHorizontal: space(4),
+            paddingVertical: space(3),
           }}
         >
           <View
             style={{
               backgroundColor: colors.accent,
-              borderRadius: radius.xl,
-              height: 40,
-              width: 40,
+              borderRadius: 13,
+              height: 44,
+              width: 44,
             }}
           />
           <View style={{ flex: 1, gap: space(2) }}>
@@ -38,7 +63,7 @@ export const Skeleton = ({ rows }: { rows: number }) => {
                 backgroundColor: colors.accent,
                 borderRadius: radius.sm,
                 height: 14,
-                width: '55%',
+                width: index % 2 === 0 ? '52%' : '38%',
               }}
             />
             <View
@@ -46,12 +71,12 @@ export const Skeleton = ({ rows }: { rows: number }) => {
                 backgroundColor: colors.accent,
                 borderRadius: radius.sm,
                 height: 10,
-                width: '35%',
+                width: '68%',
               }}
             />
           </View>
         </View>
       ))}
-    </View>
+    </Animated.View>
   )
 }

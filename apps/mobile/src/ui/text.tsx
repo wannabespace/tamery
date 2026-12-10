@@ -6,11 +6,20 @@ import type { ColorName } from './theme'
 
 interface TextProps extends NativeTextProps {
   size?: keyof typeof textSizes
+  mono?: boolean
   tone?: ColorName
-  weight?: 'medium' | 'regular' | 'semibold'
+  weight?: 'bold' | 'medium' | 'regular' | 'semibold'
+}
+
+const MONO_WEIGHTS = {
+  bold: fonts.monoMedium,
+  medium: fonts.monoMedium,
+  regular: fonts.mono,
+  semibold: fonts.monoMedium,
 }
 
 export const Text = ({
+  mono,
   size = 'base',
   style,
   tone = 'foreground',
@@ -25,7 +34,7 @@ export const Text = ({
         textSizes[size],
         {
           color: colors[tone],
-          fontFamily: fonts[weight],
+          fontFamily: mono ? MONO_WEIGHTS[weight] : fonts[weight],
         },
         style,
       ]}
