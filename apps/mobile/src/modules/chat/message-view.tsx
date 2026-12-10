@@ -13,11 +13,13 @@ import type { useChatSession } from './use-chat-session'
 export const MessageView = ({
   decide,
   isLast,
+  isReady,
   isWorking,
   message,
 }: {
   decide: ReturnType<typeof useChatSession>['decide']
   isLast: boolean
+  isReady: boolean
   isWorking: boolean
   message: AppUIMessage
 }) => {
@@ -53,7 +55,7 @@ export const MessageView = ({
         part.type === 'text' ? (
           <Markdown key={index} text={part.text} />
         ) : (
-          <ToolPart decide={decide} key={index} part={part} />
+          <ToolPart decide={decide} isReady={isReady} key={index} part={part} />
         )
       )}
       {isLast && isWorking && parts.length === 0 ? (

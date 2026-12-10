@@ -184,15 +184,6 @@ export const phoneDatabase = {
         type,
       }))
   },
-  describe: ({ connectionId, statement }: Statement) => {
-    const connection = getCollections().connectionsCollection.get(connectionId)
-    const language = connection && getSpec(connection)
-    let kind: OperationKind = 'write'
-    if (language && destructiveKeywords(statement, language.spec).length > 0) {
-      kind = 'destructive'
-    }
-    return { connectionName: connection?.name ?? null, kind }
-  },
   prepareRead: Effect.fn(function* prepareRead({
     statement: sql,
     ...agentTarget

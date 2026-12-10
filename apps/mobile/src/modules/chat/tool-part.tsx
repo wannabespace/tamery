@@ -19,9 +19,11 @@ const humanName = (name: string) => name.replaceAll('_', ' ')
 
 export const ToolPart = ({
   decide,
+  isReady,
   part,
 }: {
   decide: Decide
+  isReady: boolean
   part: AppMessagePart
 }) => {
   if (!isToolUIPart(part)) {
@@ -59,7 +61,8 @@ export const ToolPart = ({
       if (part.state === 'input-available') {
         return (
           <WriteApproval
-            decide={decide.write}
+            auto={decide.auto}
+            decide={isReady ? decide.write : null}
             input={part.input}
             toolCallId={part.toolCallId}
           />
