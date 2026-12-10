@@ -1,8 +1,9 @@
 import { createExpoSQLitePersistence } from '@tanstack/expo-db-sqlite-persistence'
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 import { openDatabaseSync } from 'expo-sqlite'
 
 import { posthog } from '../analytics/posthog'
+import { LocalDataNotErased } from './errors'
 
 export const database = openDatabaseSync('tamery.db')
 
@@ -11,35 +12,37 @@ export const persistence = createExpoSQLitePersistence({
   schemaMismatchPolicy: 'reset',
 })
 
-// WARN(sync): The persistence library's own bookkeeping tables: they stay, or its collections stop loading.
-const SYSTEM_TABLES = new Set([
-  'collection_registry',
-  'persisted_index_registry',
-  'applied_tx',
-  'collection_version',
-  'collection_metadata',
-  'leader_term',
-  'schema_version',
-  'collection_reset_epoch',
-])
+const ERASE_FAILED =
+  "Tamery couldn't erase this iPhone's copy of your workspace. It tries again the next time Tamery opens."
 
+// WARN(sync): Wipe only the tables the library registers for collections: its bookkeeping tables stay, or its collections stop loading.
 export const clearDb = Effect.tryPromise({
-  catch: (error) => error,
+  catch: (cause) =>
+    new LocalDataNotErased({
+      cause: Redacted.make(cause),
+      message: ERASE_FAILED,
+    }),
   try: async () => {
+    const registry = await database.getFirstAsync(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'collection_registry'"
+    )
+    if (!registry) {
+      return
+    }
     const tables = await database.getAllAsync<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (
+         SELECT table_name FROM collection_registry
+         UNION ALL SELECT tombstone_table_name FROM collection_registry
+       )`
     )
     for (const { name } of tables) {
-      if (!SYSTEM_TABLES.has(name)) {
-        // oxlint-disable-next-line no-await-in-loop -- statements run on a single SQLite connection
-        await database.runAsync(`DELETE FROM "${name}"`)
-      }
+      // oxlint-disable-next-line no-await-in-loop -- statements run on a single SQLite connection
+      await database.runAsync(`DELETE FROM "${name}"`)
     }
     await database.execAsync('VACUUM')
   },
 }).pipe(
   Effect.tapError((failure) =>
-    Effect.sync(() => posthog.captureException(failure))
-  ),
-  Effect.ignore
+    Effect.sync(() => posthog.captureException(Redacted.value(failure.cause)))
+  )
 )

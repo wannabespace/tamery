@@ -3,14 +3,18 @@ import { expect, test } from 'bun:test'
 import { Effect, Exit, Layer, Redacted } from 'effect'
 
 import { DeviceEncryption } from './device-encryption'
-import { KeychainLocked } from './errors'
+import { keychainFailed } from './errors'
 import { Keychain } from './keychain'
 
 const makeKeychain = (items = new Map<string, string>()) => {
   const calls = { set: 0 }
   let locked = false
   const unlessLocked = <A>(run: () => A) =>
-    locked ? Effect.fail(new KeychainLocked()) : Effect.sync(run)
+    locked
+      ? Effect.fail(
+          keychainFailed(new Error('User interaction is not allowed.'))
+        )
+      : Effect.sync(run)
   return {
     calls,
     items,
@@ -84,14 +88,14 @@ test('another process reading the same keychain item decrypts', async () => {
   )
 })
 
-test('a locked keychain fails KeychainLocked and never mints a key', async () => {
+test('a locked keychain fails KeychainFailed and never mints a key', async () => {
   const keychain = makeKeychain()
   keychain.lock()
   const exit = await withEncryption(keychain, (encryption) =>
     encryption.encrypt(Redacted.make('secret'))
   )
 
-  expect(Exit.isFailure(exit) && String(exit.cause)).toContain('KeychainLocked')
+  expect(Exit.isFailure(exit) && String(exit.cause)).toContain('KeychainFailed')
   expect(keychain.calls.set).toBe(0)
   expect(keychain.items.size).toBe(0)
 })

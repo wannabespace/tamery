@@ -3,7 +3,7 @@ import { TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Glass } from '~/ui/glass'
-import { GlassIconButton } from '~/ui/glass-icon-button'
+import { IconButton } from '~/ui/icon-button'
 import { fonts, maxFontScale, space, textSizes, useTheme } from '~/ui/theme'
 import { useKeyboardHeight } from '~/ui/use-keyboard-height'
 
@@ -67,15 +67,9 @@ export const Composer = ({
           value={value}
         />
         {isWorking && !text ? (
-          <GlassIconButton
-            icon="stop.fill"
-            label="Stop"
-            onPress={onStop}
-            prominent
-            size={36}
-          />
+          <IconButton icon="stop.fill" label="Stop" onPress={onStop} />
         ) : (
-          <GlassIconButton
+          <IconButton
             disabled={disabled || text === ''}
             icon="arrow.up"
             label="Send"
@@ -83,8 +77,6 @@ export const Composer = ({
               onSend(text)
               setValue('')
             }}
-            prominent
-            size={36}
           />
         )}
       </Glass>

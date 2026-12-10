@@ -86,28 +86,37 @@ export const getAvailability = (
 
 export const AVAILABILITY_LABELS: Record<
   Availability['status'],
-  { detail: string; label: string }
+  {
+    detail: string
+    label: string
+    tone: 'mutedForeground' | 'success' | 'warning'
+  }
 > = {
   'needs-password': {
     detail: 'Enter the password to open this connection on this iPhone.',
     label: 'Needs password',
+    tone: 'warning',
   },
   'needs-string': {
     detail:
       'Only the name of this connection syncs. Enter its connection string on this iPhone to open it.',
     label: 'Needs details',
+    tone: 'warning',
   },
   ready: {
     detail: 'You can open this connection on this iPhone.',
     label: 'Ready',
+    tone: 'success',
   },
   resolving: {
     detail: 'Tamery is fetching this connection to this iPhone.',
     label: 'Syncing',
+    tone: 'mutedForeground',
   },
   unsupported: {
     detail: 'This iPhone cannot open this connection.',
     label: 'Not on iPhone',
+    tone: 'mutedForeground',
   },
 }
 

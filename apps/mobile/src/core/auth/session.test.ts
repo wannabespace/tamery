@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { Effect, Exit, Fiber, Layer } from 'effect'
+import type { Duration } from 'effect'
+import { Effect, Exit, Fiber, Layer, Redacted, Stream } from 'effect'
 import { TestClock } from 'effect/testing'
 
 const kv = new Map<string, string>()
@@ -11,10 +12,18 @@ mock.module('expo-sqlite/kv-store', () => ({
   },
 }))
 
-const wiped = { count: 0 }
+const wiped = { count: 0, fails: false }
 mock.module('../storage/wipe', () => ({
-  wipeLocalData: Effect.sync(() => {
+  wipeLocalData: Effect.suspend(() => {
     wiped.count += 1
+    return wiped.fails
+      ? Effect.fail(
+          new LocalDataNotErased({
+            cause: Redacted.make(null),
+            message: 'Not erased',
+          })
+        )
+      : Effect.void
   }),
 }))
 
@@ -24,6 +33,7 @@ mock.module('../collections', () => ({
     cleaned.count += 1
   },
   getCollections: () => ({}),
+  resetCollections: () => null,
 }))
 mock.module('../runtime', () => ({ runtime: {} }))
 mock.module('react-native', () => ({ Alert: { alert: () => null } }))
@@ -34,13 +44,16 @@ const { Engine } = await import('../engine/engine')
 mock.module('../engine', () => ({ Engine }))
 
 const { DeviceEncryption } = await import('../storage/device-encryption')
-const { KeychainLocked } = await import('../storage/errors')
+const { keychainFailed, LocalDataNotErased } = await import('../storage/errors')
 const { Keychain } = await import('../storage/keychain')
 const { sessionUser } = await import('../storage/preferences')
 const { restoreSession } = await import('./restore-session')
 const { sessionStore } = await import('./session')
 const { fetchSessionUser } = await import('./session-api')
+const { signIn } = await import('./sign-in')
+const { SignInBrowser } = await import('./sign-in-browser')
 const { signOut } = await import('./sign-out')
+const { ApiClient } = await import('../api/api')
 const { bearerToken } = await import('./token')
 
 const stubFetch = (response: () => Response | Promise<Response>) => {
@@ -53,10 +66,16 @@ const keychainWith = (token: string | null | 'locked') =>
   Layer.succeed(Keychain, {
     get: () =>
       token === 'locked'
-        ? Effect.fail(new KeychainLocked())
+        ? Effect.fail(
+            keychainFailed(new Error('User interaction is not allowed.'))
+          )
         : Effect.succeed(token),
     remove: () =>
-      token === 'locked' ? Effect.fail(new KeychainLocked()) : Effect.void,
+      token === 'locked'
+        ? Effect.fail(
+            keychainFailed(new Error('User interaction is not allowed.'))
+          )
+        : Effect.void,
     set: () => Effect.void,
   })
 
@@ -78,6 +97,7 @@ const signingOut = (token: string | null | 'locked') =>
 beforeEach(() => {
   cleaned.count = 0
   wiped.count = 0
+  wiped.fails = false
   bearerToken.set(null)
   sessionUser.set(null)
   sessionStore.set({ status: 'loading' })
@@ -182,4 +202,73 @@ test('a sign-out request that never answers gives up after 5 seconds', async () 
     }).pipe(Effect.provide(TestClock.layer()))
   )
   expect(sessionStore.get().status).toBe('signedOut')
+})
+
+test('a wipe that fails on launch still lands signed out and says so', async () => {
+  wiped.fails = true
+  await restore(null)
+  expect(sessionStore.get()).toEqual({
+    notice: 'Not erased',
+    status: 'signedOut',
+  })
+})
+
+test('a wipe that fails on sign-out ends signed out and reports it', async () => {
+  wiped.fails = true
+  bearerToken.set('t')
+  stubFetch(() => Response.json({}))
+  const exit = await Effect.runPromiseExit(signingOut('t'))
+  expect(String(Exit.isFailure(exit) && exit.cause)).toContain(
+    'LocalDataNotErased'
+  )
+  expect(sessionStore.get().status).toBe('signedOut')
+})
+
+const signingIn = (readyAfter: Duration.Input) => {
+  const exchanged = { count: 0 }
+  const ready = Stream.fromEffect(
+    Effect.sleep(readyAfter).pipe(Effect.as({ ready: true }))
+  )
+  const run = signIn().pipe(
+    Effect.provide(keychainWith(null)),
+    Effect.provide(
+      Layer.succeed(SignInBrowser, {
+        dismiss: Effect.void,
+        open: () => Effect.void,
+      })
+    ),
+    Effect.provide(
+      Layer.succeed(ApiClient, {
+        ExchangeSignInChallenge: () =>
+          Effect.sync(() => {
+            exchanged.count += 1
+            return { token: 't' }
+          }),
+        ListenSignInChallenge: () =>
+          Stream.concat(Stream.make({ ready: false }), ready),
+      } as never)
+    )
+  )
+  return Effect.gen(function* signingInWithClock() {
+    const fiber = yield* Effect.forkChild(Effect.exit(run))
+    yield* TestClock.adjust('3 seconds')
+    return { exchanged, exit: yield* Fiber.join(fiber) }
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise)
+}
+
+test('Done before the ready event of a confirmed sign-in still signs in', async () => {
+  stubFetch(() => new Response(null, { status: 401 }))
+  const { exchanged, exit } = await signingIn('2 seconds')
+  expect(exchanged.count).toBe(1)
+  expect(String(Exit.isFailure(exit) && exit.cause)).toContain(
+    'SessionCheckFailed'
+  )
+})
+
+test('Done without a confirmation cancels the sign-in', async () => {
+  const { exchanged, exit } = await signingIn('1 hour')
+  expect(exchanged.count).toBe(0)
+  expect(String(Exit.isFailure(exit) && exit.cause)).toContain(
+    'SignInCancelled'
+  )
 })

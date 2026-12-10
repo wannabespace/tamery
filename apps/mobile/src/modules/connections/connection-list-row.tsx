@@ -10,25 +10,13 @@ import { StatusPill } from '~/ui/status-pill'
 import { EngineIcon } from './engine-icon'
 import { getEngineLabel } from './engine-label'
 
-const TONES = {
-  'needs-password': 'warning',
-  'needs-string': 'warning',
-  ready: 'success',
-  resolving: 'mutedForeground',
-  unsupported: 'mutedForeground',
-} as const
-
 const Badge = ({
   availability,
   connection,
 }: Pick<ConnectionListRowProps, 'availability' | 'connection'>) => {
   if (availability.status !== 'ready') {
-    return (
-      <StatusPill
-        label={AVAILABILITY_LABELS[availability.status].label}
-        tone={TONES[availability.status]}
-      />
-    )
+    const { label, tone } = AVAILABILITY_LABELS[availability.status]
+    return <StatusPill label={label} tone={tone} />
   }
   return connection.label ? (
     <StatusPill

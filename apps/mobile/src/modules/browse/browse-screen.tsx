@@ -11,17 +11,18 @@ import type { Availability } from '~/core/connection/availability'
 import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
 import { ConnectionGate } from '~/modules/connections/connection-gate'
+import { ConnectionNotFound } from '~/modules/connections/connection-not-found'
 import { useConnection } from '~/modules/connections/use-connection'
 import { useResources } from '~/modules/connections/use-resources'
 import { FailureState } from '~/modules/results/failure-state'
 import { EmptyState } from '~/ui/empty-state'
+import { Icon } from '~/ui/icon'
 import { ListRow } from '~/ui/list-row'
 import { GroupedList } from '~/ui/list-section'
 import { OfflineBanner } from '~/ui/offline-banner'
-import { Screen } from '~/ui/screen'
+import { PickerChip } from '~/ui/picker-chip'
 import { Skeleton } from '~/ui/skeleton'
 
-import { DatabaseChip } from './database-chip'
 import { RelationIcon } from './relation-icon'
 import { useDatabase } from './use-database'
 import { useRelations } from './use-relations'
@@ -92,9 +93,12 @@ const BrowseBody = ({
     sql: sql ?? '',
   })
 
+  const isReady = availability.status === 'ready'
   useEffect(() => {
-    void posthog.capture('connection_opened', { db_type: type })
-  }, [type])
+    if (isReady) {
+      void posthog.capture('connection_opened', { db_type: type })
+    }
+  }, [isReady, type])
 
   const needle = search.trim().toLowerCase()
   const matching = (data ?? []).filter(({ name }) =>
@@ -164,8 +168,12 @@ const BrowseBody = ({
           <>
             <OfflineBanner />
             {isListed && database.choices.length > 1 ? (
-              <DatabaseChip
-                name={database.resourceName ?? 'Default'}
+              <PickerChip
+                accessibilityLabel={`Database ${database.resourceName ?? 'Default'}`}
+                label={database.resourceName ?? 'Default'}
+                leading={
+                  <Icon name="cylinder" size={16} tone="mutedForeground" />
+                }
                 onPress={() => database.pick()}
               />
             ) : null}
@@ -225,15 +233,7 @@ export const BrowseScreen = () => {
   const { availability, connection, string } = useConnection(id)
 
   if (!connection || !availability) {
-    return (
-      <Screen>
-        <EmptyState
-          description="It may have been removed from this workspace."
-          icon="questionmark.circle"
-          title="Connection not found"
-        />
-      </Screen>
-    )
+    return <ConnectionNotFound />
   }
 
   return (

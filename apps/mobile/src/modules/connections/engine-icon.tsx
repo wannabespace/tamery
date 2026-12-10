@@ -15,7 +15,7 @@ import {
   SQLiteMark,
   TursoMark,
 } from '~/ui/engine-marks'
-import { useTheme } from '~/ui/theme'
+import { markColors, useTheme } from '~/ui/theme'
 
 const MARKS: Record<
   ConnectionType | Provider,
@@ -36,11 +36,10 @@ const MARKS: Record<
   [Provider.Turso]: TursoMark,
 }
 
-// WARN(sync): Marks drawn in `currentColor` take the engine's own colour here.
 const MARK_COLORS: Partial<Record<ConnectionType | Provider, string>> = {
-  [ConnectionType.ClickHouse]: '#ffcc00',
-  [ConnectionType.MariaDB]: '#c0765a',
-  [Provider.Turso]: '#4ff8d2',
+  [ConnectionType.ClickHouse]: markColors.clickhouse,
+  [ConnectionType.MariaDB]: markColors.mariadb,
+  [Provider.Turso]: markColors.turso,
 }
 
 interface EngineIconProps {

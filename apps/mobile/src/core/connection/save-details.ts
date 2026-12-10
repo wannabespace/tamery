@@ -31,7 +31,6 @@ export const saveConnectionString = Effect.fn(function* saveConnectionString(
     connectionString: Redacted.make(connectionString),
     updatedAt: connection.updatedAt,
   })
-  void posthog.capture('connection_string_saved')
 })
 
 export const savePassword = Effect.fn(function* savePassword(
@@ -45,7 +44,6 @@ export const savePassword = Effect.fn(function* savePassword(
     password,
   })
   yield* saveConnectionString(strings, connection, withPassword)
-  void posthog.capture('connection_password_saved')
 })
 
 export const resolveQueryKey = (connectionId: string) =>

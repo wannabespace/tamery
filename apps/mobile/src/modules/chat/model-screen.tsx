@@ -47,7 +47,7 @@ const Segment = ({
   onPress: () => void
   selected: boolean
 }) => {
-  const { colors } = useTheme()
+  const { colors, tint } = useTheme()
 
   return (
     <Press
@@ -57,7 +57,7 @@ const Segment = ({
       onPress={onPress}
       style={{
         alignItems: 'center',
-        backgroundColor: selected ? `${colors.primary}1f` : colors.accent,
+        backgroundColor: selected ? tint('foreground', 0.1) : colors.accent,
         borderRadius: radius.full,
         justifyContent: 'center',
         minHeight: 36,
@@ -66,7 +66,7 @@ const Segment = ({
     >
       <Text
         size="sm"
-        tone={selected ? 'primary' : 'mutedForeground'}
+        tone={selected ? 'foreground' : 'mutedForeground'}
         weight="medium"
       >
         {label}

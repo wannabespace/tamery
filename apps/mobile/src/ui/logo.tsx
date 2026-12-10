@@ -14,8 +14,6 @@ const BLADES = [
   'M439.41 69.5809C447.863 74.9725 452.687 84.6998 451.174 94.7688C448.523 112.412 443.917 135.503 438.028 158.105C430.905 185.444 421.128 215.245 409.183 233.148C391.904 260.617 370.728 279.618 355.57 290.199C345.591 297.166 332.816 293.166 327.008 283.848L326.825 283.553C321.152 274.449 323.143 262.725 327.957 254.953C331.829 248.703 336.567 239.381 341.656 226.273C351.491 200.936 362.294 162.355 370.843 106.413C371.575 101.627 373.362 97.0295 376.128 92.9804C378.893 88.9341 382.55 85.5538 386.825 83.0886L411.33 68.9583C420.057 63.926 430.921 64.1673 439.41 69.5809Z',
 ]
 
-const GLASS = ['#ffffff', '#eaf3ff', '#bcd8ff']
-
 type Variant = 'brand' | 'glass' | 'mono'
 
 interface BladeProps {
@@ -35,9 +33,11 @@ const Blade = ({ color, index, variant }: BladeProps) => (
         y1="20"
         y2="470"
       >
-        {(variant === 'glass' ? GLASS : brand.gradient).map((stop, at) => (
-          <Stop key={stop} offset={at / 2} stopColor={stop} />
-        ))}
+        {(variant === 'glass' ? brand.glass : brand.gradient).map(
+          (stop, at) => (
+            <Stop key={stop} offset={at / 2} stopColor={stop} />
+          )
+        )}
       </LinearGradient>
       <LinearGradient
         gradientUnits="userSpaceOnUse"

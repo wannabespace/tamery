@@ -15,8 +15,13 @@ export const restoreSession = Effect.gen(function* restoreSession() {
   const token = yield* keychain.get(BEARER_TOKEN_ITEM)
 
   if (token === null) {
-    yield* wipeLocalData
-    sessionStore.set({ notice: null, status: 'signedOut' })
+    const notice = yield* wipeLocalData.pipe(
+      Effect.as(null),
+      Effect.catchTag('LocalDataNotErased', (failure) =>
+        Effect.succeed(failure.message)
+      )
+    )
+    sessionStore.set({ notice, status: 'signedOut' })
     return
   }
 
@@ -38,9 +43,9 @@ export const restoreSession = Effect.gen(function* restoreSession() {
     sessionStore.set({ status: 'signedIn', user: checked.success })
   }
 }).pipe(
-  Effect.catchTag('KeychainLocked', (locked) =>
+  Effect.catchTag('KeychainFailed', (failure) =>
     Effect.sync(() =>
-      sessionStore.set({ message: locked.message, status: 'failed' })
+      sessionStore.set({ message: failure.message, status: 'failed' })
     )
   )
 )

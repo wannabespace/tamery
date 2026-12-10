@@ -1,7 +1,8 @@
-import { Effect } from 'effect'
-import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
+import { InvalidConnectionString } from '~/core/connection/errors'
 import {
   saveConnectionString,
   savePassword,
@@ -15,34 +16,34 @@ export const useSaveDetails = (
   connection: Pick<Connection, 'id' | 'updatedAt'>,
   mode: 'password' | 'string'
 ) => {
-  const [isPending, setIsPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  return {
-    error,
-    isPending,
-    save: async (value: string, onSaved: () => void) => {
+  const { error, isPending, mutate } = useMutation({
+    meta: {
+      event:
+        mode === 'password'
+          ? 'connection_password_saved'
+          : 'connection_string_saved',
+    },
+    mutationFn: (value: string) => {
       const { connectionStringsCollection: strings } = getCollections()
-      const save =
+      return runtime.runPromise(
         mode === 'password'
           ? savePassword(strings, connection, value)
           : saveConnectionString(strings, connection, value)
-      setIsPending(true)
-      setError(null)
-      const failure = await runtime.runPromise(
-        save.pipe(
-          Effect.as(null),
-          Effect.catchTag('InvalidConnectionString', (invalid) =>
-            Effect.succeed(invalid.message)
-          ),
-          Effect.catch(() => Effect.succeed(SAVE_FAILED))
-        )
       )
-      setIsPending(false)
-      setError(failure)
-      if (!failure) {
-        onSaved()
+    },
+    onError: (failure) => {
+      if (!(failure instanceof InvalidConnectionString)) {
+        void posthog.captureException(failure)
       }
     },
+  })
+  return {
+    error:
+      error instanceof InvalidConnectionString
+        ? error.message
+        : error && SAVE_FAILED,
+    isPending,
+    save: (value: string, onSaved: () => void) =>
+      mutate(value, { onSuccess: onSaved }),
   }
 }

@@ -92,7 +92,7 @@ const Satellite = ({ period, phase, radius, size, sky }: SatelliteProps) => {
 }
 
 const Orbit = () => {
-  const { colors } = useTheme()
+  const { tint } = useTheme()
   return (
     <View
       accessibilityElementsHidden
@@ -102,7 +102,7 @@ const Orbit = () => {
         <View
           key={radius}
           style={{
-            borderColor: `${colors.foreground}14`,
+            borderColor: tint('foreground', 0.1),
             borderRadius: radius,
             borderWidth: 1,
             height: radius * 2,

@@ -1,6 +1,8 @@
 import { useLocalSearchParams } from 'expo-router'
 
+import { canQuery } from '~/core/browse/statement'
 import { ConnectionGate } from '~/modules/connections/connection-gate'
+import { QueriesUnavailable } from '~/modules/query/queries-unavailable'
 import { QueryScreen } from '~/modules/query/query-screen'
 import { EmptyState } from '~/ui/empty-state'
 
@@ -24,14 +26,18 @@ export const SavedQueryScreen = () => {
 
   return (
     <ConnectionGate availability={availability} connectionId={connection.id}>
-      <QueryScreen
-        connection={connection}
-        initialSql={query.query}
-        key={query.id}
-        resourceName={resource.name}
-        source="saved"
-        title={query.name}
-      />
+      {canQuery(connection.type) ? (
+        <QueryScreen
+          connection={connection}
+          initialSql={query.query}
+          key={query.id}
+          resourceName={resource.name}
+          source="saved"
+          title={query.name}
+        />
+      ) : (
+        <QueriesUnavailable />
+      )}
     </ConnectionGate>
   )
 }

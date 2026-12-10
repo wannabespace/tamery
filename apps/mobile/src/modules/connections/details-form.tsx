@@ -20,7 +20,7 @@ const COPY = {
     action: 'Save connection string',
     description:
       'The connection string stays in this iPhone’s keychain and never syncs to Tamery.',
-    placeholder: 'postgres://user:password@host:5432/database',
+    placeholder: 'Connection string',
   },
 }
 
