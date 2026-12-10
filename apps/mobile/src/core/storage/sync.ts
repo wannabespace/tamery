@@ -1,11 +1,13 @@
 import type { SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
+import { onlineManager } from '@tanstack/react-query'
 import type { Schema, Types } from 'effect'
 import { Deferred, Effect, Exit, Predicate, Schedule, Stream } from 'effect'
 import { AppState } from 'react-native'
 
 import { posthog } from '../analytics/posthog'
 import type { ApiClient } from '../api/api'
+import { whenOnline } from '../network/online'
 import { runtime } from '../runtime'
 
 // WARN(contract): Without `userId`: the server sets it, and a phone never inserts rows itself.
@@ -113,10 +115,17 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         })
       })
 
+      const online = Effect.suspend(() =>
+        onlineManager.isOnline()
+          ? Effect.void
+          : Effect.andThen(Deferred.succeed(firstSync, undefined), whenOnline)
+      )
+
       markReady()
       // WARN(engine): iOS suspends sockets silently, so every return to the foreground restarts the subscription and catches up.
       const fiber = runtime.runFork(
-        subscribe.pipe(
+        online.pipe(
+          Effect.andThen(subscribe),
           Effect.raceFirst(foregrounded),
           // WARN(engine): A throw from a TanStack DB write is a defect, which `retry` skips: fail it, or one bad batch ends sync for good.
           Effect.catchDefect((defect) => Effect.fail(defect)),
@@ -124,7 +133,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
             Effect.sync(() => {
               if (Predicate.isTagged(failure, 'Unauthorized')) {
                 config.onUnauthorized()
-              } else {
+              } else if (onlineManager.isOnline()) {
                 posthog.captureException(failure)
               }
             })

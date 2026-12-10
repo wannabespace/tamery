@@ -24,7 +24,10 @@ export default function RootLayout() {
   const isSignedIn = session.status === 'signedIn'
 
   useEffect(() => {
-    if (isUpdateRequired || session.status !== 'loading') {
+    if (
+      isUpdateRequired ||
+      (session.status !== 'loading' && session.status !== 'expired')
+    ) {
       void SplashScreen.hideAsync()
     }
   }, [isUpdateRequired, session.status])

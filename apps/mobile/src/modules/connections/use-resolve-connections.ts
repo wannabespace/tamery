@@ -1,37 +1,43 @@
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { Effect } from 'effect'
-import { useEffect, useRef } from 'react'
+import { useQueries } from '@tanstack/react-query'
+import { Semaphore } from 'effect'
 
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
-import type { Connection } from '~/core/connection/sync'
+import { resolveQueryKey } from '~/core/connection/save-details'
 import { runtime } from '~/core/runtime'
 
-const RESOLVE_CONCURRENCY = 3
+import { useWorkspaces } from '../workspace/use-workspaces'
+import { useConnectionRows } from './use-connection-rows'
 
-export const useResolveConnections = (connections: readonly Connection[]) => {
-  const resolvedStamp = useRef('')
-  const stamp = connections
-    .map(({ id, updatedAt }) => `${id}:${updatedAt.getTime()}`)
-    .join(',')
+const RESOLVE_RETRIES = 3
+const resolving = Semaphore.makeUnsafe(3)
 
-  useEffect(() => {
-    if (resolvedStamp.current === stamp) {
-      return
-    }
-    resolvedStamp.current = stamp
-    const { connectionStringsCollection: strings } = getCollections()
-    const resolvable = connections.filter(
-      (connection) =>
-        connection.syncType !== SyncType.CloudWithoutConnectionString &&
-        getAvailability(connection, null).status !== 'unsupported'
-    )
-    void runtime.runPromise(
-      Effect.forEach(
-        resolvable,
-        (connection) => Effect.ignore(strings.utils.resolve(connection)),
-        { concurrency: RESOLVE_CONCURRENCY, discard: true }
+export const useResolveConnections = () => {
+  const { active } = useWorkspaces()
+  const { rows } = useConnectionRows(active?.id ?? null)
+
+  useQueries({
+    queries: rows
+      .filter(
+        ({ connection }) =>
+          connection.syncType !== SyncType.CloudWithoutConnectionString &&
+          getAvailability(connection, null).status !== 'unsupported'
       )
-    )
-  }, [connections, stamp])
+      .map(({ connection }) => ({
+        queryFn: async () => {
+          const { connectionStringsCollection: strings } = getCollections()
+          await runtime.runPromise(
+            resolving.withPermits(1)(strings.utils.resolve(connection))
+          )
+          return null
+        },
+        queryKey: [
+          ...resolveQueryKey(connection.id),
+          connection.updatedAt.getTime(),
+        ],
+        retry: RESOLVE_RETRIES,
+        staleTime: Infinity,
+      })),
+  })
 }

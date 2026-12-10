@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { Effect, Layer } from 'effect'
+import { Effect, Exit, Fiber, Layer } from 'effect'
+import { TestClock } from 'effect/testing'
 
 const kv = new Map<string, string>()
 mock.module('expo-sqlite/kv-store', () => ({
@@ -17,7 +18,20 @@ mock.module('../storage/wipe', () => ({
   }),
 }))
 
+const cleaned = { count: 0 }
+mock.module('../collections', () => ({
+  cleanCollections: () => {
+    cleaned.count += 1
+  },
+  getCollections: () => ({}),
+}))
+mock.module('../runtime', () => ({ runtime: {} }))
+mock.module('react-native', () => ({ Alert: { alert: () => null } }))
+
 const user = { email: 'a@b.c', id: 'u1', name: 'A' }
+
+const { Engine } = await import('../engine/engine')
+mock.module('../engine', () => ({ Engine }))
 
 const { DeviceEncryption } = await import('../storage/device-encryption')
 const { KeychainLocked } = await import('../storage/errors')
@@ -26,6 +40,7 @@ const { sessionUser } = await import('../storage/preferences')
 const { restoreSession } = await import('./restore-session')
 const { sessionStore } = await import('./session')
 const { fetchSessionUser } = await import('./session-api')
+const { signOut } = await import('./sign-out')
 const { bearerToken } = await import('./token')
 
 const stubFetch = (response: () => Response | Promise<Response>) => {
@@ -40,7 +55,8 @@ const keychainWith = (token: string | null | 'locked') =>
       token === 'locked'
         ? Effect.fail(new KeychainLocked())
         : Effect.succeed(token),
-    remove: () => Effect.void,
+    remove: () =>
+      token === 'locked' ? Effect.fail(new KeychainLocked()) : Effect.void,
     set: () => Effect.void,
   })
 
@@ -52,7 +68,15 @@ const restore = (token: string | null | 'locked') =>
     )
   )
 
+const signingOut = (token: string | null | 'locked') =>
+  signOut('Signed out elsewhere').pipe(
+    Effect.provide(keychainWith(token)),
+    Effect.provide(Layer.succeed(DeviceEncryption, {} as never)),
+    Effect.provide(Layer.succeed(Engine, { reset: Effect.void } as never))
+  )
+
 beforeEach(() => {
+  cleaned.count = 0
   wiped.count = 0
   bearerToken.set(null)
   sessionUser.set(null)
@@ -120,4 +144,42 @@ test('a locked keychain fails the session without wiping anything', async () => 
   await restore('locked')
   expect(sessionStore.get().status).toBe('failed')
   expect(wiped.count).toBe(0)
+})
+
+test('sign-out stops sync, wipes local data and lands signed out with its notice', async () => {
+  bearerToken.set('t')
+  sessionUser.set(user)
+  stubFetch(() => Response.json({}))
+  await Effect.runPromise(signingOut('t'))
+  expect(cleaned.count).toBe(1)
+  expect(wiped.count).toBe(1)
+  expect(bearerToken.get()).toBeNull()
+  expect(sessionUser.get()).toBeNull()
+  expect(sessionStore.get()).toEqual({
+    notice: 'Signed out elsewhere',
+    status: 'signedOut',
+  })
+})
+
+test('a locked keychain still ends signed out instead of leaving a blank app', async () => {
+  bearerToken.set('t')
+  sessionStore.set({ reason: null, status: 'expired' })
+  stubFetch(() => Response.json({}))
+  const exit = await Effect.runPromiseExit(signingOut('locked'))
+  expect(Exit.isFailure(exit)).toBe(true)
+  expect(bearerToken.get()).toBeNull()
+  expect(sessionStore.get().status).toBe('signedOut')
+})
+
+test('a sign-out request that never answers gives up after 5 seconds', async () => {
+  bearerToken.set('t')
+  stubFetch(() => Effect.runPromise(Effect.never))
+  await Effect.runPromise(
+    Effect.gen(function* run() {
+      const fiber = yield* Effect.forkChild(signingOut('t'))
+      yield* TestClock.adjust('5 seconds')
+      yield* Fiber.join(fiber)
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+  expect(sessionStore.get().status).toBe('signedOut')
 })

@@ -1,6 +1,6 @@
 import { SYNC_TYPE_LABELS, SyncType } from '@tamery/shared/enums/sync-type'
 import { Stack, useLocalSearchParams } from 'expo-router'
-import { View } from 'react-native'
+import { Alert, View } from 'react-native'
 
 import { getCollections } from '~/core/collections'
 import {
@@ -100,9 +100,21 @@ export const ConnectionScreen = () => {
             destructive
             label="Remove from this iPhone"
             onPress={() =>
-              forgetConnectionDetails(
-                getCollections().connectionStringsCollection,
-                connection.id
+              Alert.alert(
+                'Remove from this iPhone?',
+                'The details you entered on this iPhone are deleted. Your other devices keep theirs.',
+                [
+                  { style: 'cancel', text: 'Cancel' },
+                  {
+                    onPress: () =>
+                      forgetConnectionDetails(
+                        getCollections().connectionStringsCollection,
+                        connection.id
+                      ),
+                    style: 'destructive',
+                    text: 'Remove',
+                  },
+                ]
               )
             }
           />

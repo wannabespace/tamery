@@ -2,6 +2,7 @@ import { SyncType } from '@tamery/shared/enums/sync-type'
 
 import { EmptyState } from '~/ui/empty-state'
 import { ListSection } from '~/ui/list-section'
+import { OfflineBanner } from '~/ui/offline-banner'
 import { Screen } from '~/ui/screen'
 import { Skeleton } from '~/ui/skeleton'
 import { space } from '~/ui/theme'
@@ -11,13 +12,11 @@ import { useWorkspaces } from '../workspace/use-workspaces'
 import { WorkspaceChip } from '../workspace/workspace-chip'
 import { ConnectionListRow } from './connection-list-row'
 import { useConnectionRows } from './use-connection-rows'
-import { useResolveConnections } from './use-resolve-connections'
 
 export const ConnectionsScreen = () => {
   const { active } = useWorkspaces()
   const { rows } = useConnectionRows(active?.id ?? null)
   const synced = useFirstSync()
-  useResolveConnections(rows.map(({ connection }) => connection))
 
   const hasMetadataOnly = rows.some(
     ({ connection }) =>
@@ -57,6 +56,7 @@ export const ConnectionsScreen = () => {
 
   return (
     <Screen contentContainerStyle={{ gap: space(4), padding: space(4) }}>
+      <OfflineBanner />
       <WorkspaceChip />
       {body}
     </Screen>

@@ -8,6 +8,7 @@ import { Effect, Redacted } from 'effect'
 
 import { ApiClient } from '../api/api'
 import { expireSession } from '../auth/session'
+import { queryClient } from '../query-client'
 import { persistence } from '../storage/database'
 import { DeviceEncryption } from '../storage/device-encryption'
 import { PERSISTED_SCHEMA_VERSION } from '../storage/sync'
@@ -53,6 +54,15 @@ export type ConnectionStringsCollection = Collection<
 const DEVICE_KEY_INVALID =
   'Your encryption key is invalid. Please sign in again.'
 
+const CACHED_BY_CONNECTION = new Set(['relations', 'table'])
+
+// WARN(race): Pages and relations are keyed by the connection row, not its string: after a new host or password they would serve the old server's rows.
+const dropQueries = (connectionId: string) =>
+  queryClient.resetQueries({
+    predicate: ({ queryKey: [kind, id] }) =>
+      id === connectionId && CACHED_BY_CONNECTION.has(String(kind)),
+  })
+
 const decrypt = Effect.fn(function* decrypt(
   collection: ConnectionStringsCollection,
   connectionId: string
@@ -91,6 +101,9 @@ const prepareWrite = Effect.fn(function* prepareWrite(
     updatedAt: Date
   }
 ) {
+  const previous = collection.has(data.connectionId)
+    ? Redacted.value(yield* decrypt(collection, data.connectionId))
+    : null
   const encryption = yield* DeviceEncryption
   const record = {
     ...describeConnectionString(Redacted.value(data.connectionString)),
@@ -105,6 +118,9 @@ const prepareWrite = Effect.fn(function* prepareWrite(
       })
     } else {
       collection.insert(record)
+    }
+    if (previous !== Redacted.value(data.connectionString)) {
+      void dropQueries(data.connectionId)
     }
   }
   return { record, write }

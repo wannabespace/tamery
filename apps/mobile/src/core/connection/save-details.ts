@@ -3,6 +3,7 @@ import { describeConnectionString } from '@tamery/connection/utils'
 import { Effect, Redacted } from 'effect'
 
 import { posthog } from '../analytics/posthog'
+import { queryClient } from '../query-client'
 import type { ConnectionStringsCollection } from './connection-strings'
 import { InvalidConnectionString } from './errors'
 import type { Connection } from './sync'
@@ -47,10 +48,14 @@ export const savePassword = Effect.fn(function* savePassword(
   void posthog.capture('connection_password_saved')
 })
 
+export const resolveQueryKey = (connectionId: string) =>
+  ['resolve', connectionId] as const
+
 export const forgetConnectionDetails = (
   strings: ConnectionStringsCollection,
   connectionId: string
 ) => {
   strings.delete(connectionId)
+  void queryClient.resetQueries({ queryKey: resolveQueryKey(connectionId) })
   void posthog.capture('connection_details_forgotten')
 }
