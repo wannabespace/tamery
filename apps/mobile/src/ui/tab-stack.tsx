@@ -1,10 +1,17 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import type { ReactNode } from 'react'
 
-import { AccountButton } from './account-button'
 import { fonts, useTheme } from './theme'
 
-const renderAccountButton = () => <AccountButton />
+const accountItems = () => [
+  {
+    accessibilityLabel: 'Settings',
+    icon: { name: 'person.crop.circle', type: 'sfSymbol' } as const,
+    label: 'Settings',
+    onPress: () => router.push('/settings'),
+    type: 'button' as const,
+  },
+]
 
 export const TabStack = ({
   children,
@@ -35,7 +42,7 @@ export const TabStack = ({
     >
       <Stack.Screen
         name="index"
-        options={{ headerRight: renderAccountButton, title }}
+        options={{ title, unstable_headerRightItems: accountItems }}
       />
       {children}
     </Stack>

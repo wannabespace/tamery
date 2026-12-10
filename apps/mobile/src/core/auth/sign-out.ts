@@ -44,9 +44,9 @@ export const signOut = (notice: string | null = null) =>
 export const signOutOrAlert = (notice: string | null = null) =>
   runtime.runPromise(
     signOut(notice).pipe(
-      Effect.catchTag('KeychainLocked', (locked) =>
+      Effect.catchTag(['KeychainFailed', 'LocalDataNotErased'], (failure) =>
         Effect.sync(() =>
-          Alert.alert("Couldn't finish signing out", locked.message)
+          Alert.alert("Couldn't finish signing out", failure.message)
         )
       ),
       Effect.catchCause((cause) =>

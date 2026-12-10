@@ -6,7 +6,6 @@ import { FlatList, View } from 'react-native'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
 import { GlassButton } from '~/ui/glass-button'
-import { GlassIconButton } from '~/ui/glass-icon-button'
 import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
@@ -18,28 +17,6 @@ import { useChatAccess } from './use-chat-access'
 import { useChatSession } from './use-chat-session'
 
 const NEAR_BOTTOM = 160
-
-const HeaderButtons = () => {
-  const { id: chatId } = useLocalSearchParams<{ id: string }>()
-  return (
-    <View style={{ flexDirection: 'row', gap: space(2) }}>
-      <GlassIconButton
-        icon="slider.horizontal.3"
-        label="Model and approvals"
-        onPress={() => router.push('/chat/model')}
-      />
-      <GlassIconButton
-        icon="dollarsign.circle"
-        label="Usage"
-        onPress={() =>
-          router.push({ params: { chatId }, pathname: '/chat/usage' })
-        }
-      />
-    </View>
-  )
-}
-
-const renderHeaderButtons = () => <HeaderButtons />
 
 const Conversation = ({
   chatId,
@@ -74,10 +51,23 @@ const Conversation = ({
     <>
       <Stack.Screen
         options={{
-          headerRight: renderHeaderButtons,
           title: title || 'New chat',
         }}
       />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          accessibilityLabel="Model and approvals"
+          icon="slider.horizontal.3"
+          onPress={() => router.push('/chat/model')}
+        />
+        <Stack.Toolbar.Button
+          accessibilityLabel="Usage"
+          icon="dollarsign.circle"
+          onPress={() =>
+            router.push({ params: { chatId }, pathname: '/chat/usage' })
+          }
+        />
+      </Stack.Toolbar>
       <FlatList
         contentContainerStyle={{
           gap: space(4),

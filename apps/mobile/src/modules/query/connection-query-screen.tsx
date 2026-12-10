@@ -3,10 +3,11 @@ import { useLocalSearchParams } from 'expo-router'
 import { canQuery } from '~/core/browse/statement'
 import { useDatabase } from '~/modules/browse/use-database'
 import { ConnectionGate } from '~/modules/connections/connection-gate'
+import { ConnectionNotFound } from '~/modules/connections/connection-not-found'
 import { useConnection } from '~/modules/connections/use-connection'
 import { useResources } from '~/modules/connections/use-resources'
-import { EmptyState } from '~/ui/empty-state'
 
+import { QueriesUnavailable } from './queries-unavailable'
 import { QueryScreen } from './query-screen'
 
 export const ConnectionQueryScreen = () => {
@@ -15,13 +16,7 @@ export const ConnectionQueryScreen = () => {
   const { resourceName } = useDatabase(string, useResources(id))
 
   if (!connection || !availability) {
-    return (
-      <EmptyState
-        description="It may have been removed from this workspace."
-        icon="questionmark.circle"
-        title="Connection not found"
-      />
-    )
+    return <ConnectionNotFound />
   }
 
   return (
@@ -35,11 +30,7 @@ export const ConnectionQueryScreen = () => {
           title="Query"
         />
       ) : (
-        <EmptyState
-          description="This engine does not run SQL. Open it on your computer."
-          icon="terminal"
-          title="Queries are not available yet"
-        />
+        <QueriesUnavailable />
       )}
     </ConnectionGate>
   )

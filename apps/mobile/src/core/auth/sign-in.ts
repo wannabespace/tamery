@@ -14,6 +14,7 @@ import { SignInBrowser } from './sign-in-browser'
 import { BEARER_TOKEN_ITEM, bearerToken } from './token'
 
 const SIGN_IN_TIMEOUT = '5 minutes'
+const READY_GRACE = '3 seconds'
 
 export const signIn = Effect.fn(function* signIn() {
   const api = yield* ApiClient
@@ -35,9 +36,10 @@ export const signIn = Effect.fn(function* signIn() {
     Stream.takeUntil((event) => event.ready),
     Stream.runDrain
   )
-  const dismissed = Effect.andThen(
-    browser.open(url),
-    () => new SignInCancelled()
+  // WARN(race): Done can beat the ready event of an already confirmed sign-in, so the browser closing waits a moment before it counts as cancelled.
+  const dismissed = browser.open(url).pipe(
+    Effect.andThen(Effect.sleep(READY_GRACE)),
+    Effect.andThen(() => new SignInCancelled())
   )
 
   yield* Effect.raceFirst(confirmed, dismissed).pipe(

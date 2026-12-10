@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect'
 import * as SecureStore from 'expo-secure-store'
 
-import { KeychainLocked } from './errors'
+import { keychainFailed } from './errors'
 import { Keychain } from './keychain'
 
 const options = {
@@ -10,7 +10,7 @@ const options = {
 
 const guard = <A>(operation: () => Promise<A>) =>
   Effect.tryPromise({
-    catch: () => new KeychainLocked(),
+    catch: keychainFailed,
     try: operation,
   })
 

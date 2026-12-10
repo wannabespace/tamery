@@ -40,11 +40,22 @@ const palette = {
 
 export type ColorName = keyof typeof palette.light
 
+// WARN(sync): Tailwind's `/<n>` steps the web uses; `border` is already translucent, so it takes none.
+type Tint = 0.05 | 0.1 | 0.15 | 0.25
+
 // WARN(sync): The mark's own gradient, sampled from brand/cyan-inverse.png; the tile and the glow take their stops from here.
 export const brand = {
+  glass: ['#ffffff', '#eaf3ff', '#bcd8ff'],
   gradient: ['#62d2ff', '#1f8fff', '#0a55e6'],
   night: ['#0b1220', '#070a12'],
   sky: '#62d2ff',
+}
+
+// WARN(sync): Engine marks drawn in `currentColor` take their vendor's colour on the phone.
+export const markColors = {
+  clickhouse: '#ffcc00',
+  mariadb: '#c0765a',
+  turso: '#4ff8d2',
 }
 
 export const radius = {
@@ -92,5 +103,13 @@ export const motion = {
 
 export const useTheme = () => {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light'
-  return { colors: palette[scheme], scheme }
+  const colors = palette[scheme]
+  return {
+    colors,
+    scheme,
+    tint: (name: Exclude<ColorName, 'border'>, opacity: Tint) =>
+      `${colors[name]}${Math.round(opacity * 255)
+        .toString(16)
+        .padStart(2, '0')}`,
+  }
 }

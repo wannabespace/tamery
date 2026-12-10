@@ -1,60 +1,49 @@
 import type { SymbolViewProps } from 'expo-symbols'
-import { Pressable } from 'react-native'
 
-import { Glass } from './glass'
 import { Icon } from './icon'
-import type { ColorName } from './theme'
+import { Press } from './press'
 import { useTheme } from './theme'
 
+const SIZE = 36
 const MIN_TARGET = 44
 
-interface GlassIconButtonProps {
+interface IconButtonProps {
   disabled?: boolean
   icon: SymbolViewProps['name']
   label: string
   onPress?: () => void
-  prominent?: boolean
-  size?: number
 }
 
-export const GlassIconButton = ({
+export const IconButton = ({
   disabled,
   icon,
   label,
   onPress,
-  prominent,
-  size = MIN_TARGET,
-}: GlassIconButtonProps) => {
+}: IconButtonProps) => {
   const { colors } = useTheme()
-  const tinted = prominent && !disabled
-  let tone: ColorName = 'foreground'
-  if (disabled) {
-    tone = 'mutedForeground'
-  } else if (prominent) {
-    tone = 'primaryForeground'
-  }
 
   return (
-    <Pressable
+    <Press
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={Math.max(0, (MIN_TARGET - size) / 2)}
+      hitSlop={(MIN_TARGET - SIZE) / 2}
       onPress={onPress}
+      style={{
+        alignItems: 'center',
+        backgroundColor: disabled ? colors.accent : colors.primary,
+        borderRadius: SIZE / 2,
+        height: SIZE,
+        justifyContent: 'center',
+        width: SIZE,
+      }}
     >
-      <Glass
-        isInteractive
-        style={{
-          alignItems: 'center',
-          height: size,
-          justifyContent: 'center',
-          width: size,
-        }}
-        tintColor={tinted ? colors.primary : undefined}
-      >
-        <Icon name={icon} size={size < MIN_TARGET ? 16 : 22} tone={tone} />
-      </Glass>
-    </Pressable>
+      <Icon
+        name={icon}
+        size={16}
+        tone={disabled ? 'mutedForeground' : 'primaryForeground'}
+      />
+    </Press>
   )
 }

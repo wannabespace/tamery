@@ -6,30 +6,26 @@ import { getAvailability } from '~/core/connection/availability'
 export const useConnectionRows = (workspaceId: string | null) => {
   const { connectionsCollection, connectionStringsCollection } =
     getCollections()
-  const { data: connections, isLoading } = useLiveQuery({
+  const { data, isLoading } = useLiveQuery({
     query: (q) =>
       workspaceId
         ? q
-            .from({ c: connectionsCollection })
-            .where(({ c }) => eq(c.workspaceId, workspaceId))
-            .orderBy(({ c }) => c.name)
+            .from({ connection: connectionsCollection })
+            .leftJoin(
+              { string: connectionStringsCollection },
+              ({ connection, string }) => eq(connection.id, string.connectionId)
+            )
+            .where(({ connection }) => eq(connection.workspaceId, workspaceId))
+            .orderBy(({ connection }) => connection.name)
         : null,
-  })
-  const { data: strings } = useLiveQuery({
-    query: (q) => q.from({ s: connectionStringsCollection }),
   })
 
   return {
     isLoading,
-    rows: (connections ?? []).map((connection) => {
-      const string =
-        strings?.find(({ connectionId }) => connectionId === connection.id) ??
-        null
-      return {
-        availability: getAvailability(connection, string),
-        connection,
-        string,
-      }
-    }),
+    rows: (data ?? []).map(({ connection, string = null }) => ({
+      availability: getAvailability(connection, string),
+      connection,
+      string,
+    })),
   }
 }

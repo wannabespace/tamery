@@ -9,13 +9,13 @@ interface AvatarProps {
 }
 
 export const Avatar = ({ name, size = 28 }: AvatarProps) => {
-  const { colors } = useTheme()
+  const { tint } = useTheme()
 
   return (
     <View
       style={{
         alignItems: 'center',
-        backgroundColor: `${colors.primary}1f`,
+        backgroundColor: tint('primary', 0.1),
         borderRadius: size * 0.3,
         height: size,
         justifyContent: 'center',

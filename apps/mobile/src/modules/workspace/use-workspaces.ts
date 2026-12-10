@@ -13,11 +13,15 @@ export const useWorkspaces = () => {
       q.from({ w: workspacesCollection }).orderBy(({ w }) => w.name),
   })
   const activeId = useSubscription(activeWorkspaceId)
+  const active = resolveActiveWorkspace(workspaces, activeId)
 
   return {
-    active: resolveActiveWorkspace(workspaces, activeId),
+    active,
     isLoading,
     select: (workspaceId: string) => {
+      if (workspaceId === active?.id) {
+        return
+      }
       activeWorkspaceId.set(workspaceId)
       void posthog.capture('workspace_switched')
     },

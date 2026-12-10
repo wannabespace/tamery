@@ -6,7 +6,7 @@ import { Text } from './text'
 import { radius, space, useTheme } from './theme'
 
 export const OfflineBanner = () => {
-  const { colors } = useTheme()
+  const { tint } = useTheme()
   const { isInternetReachable } = useNetworkState()
 
   if (isInternetReachable !== false) {
@@ -18,7 +18,9 @@ export const OfflineBanner = () => {
       accessibilityRole="alert"
       style={{
         alignItems: 'center',
-        backgroundColor: `${colors.warning}22`,
+        backgroundColor: tint('warning', 0.1),
+        borderColor: tint('warning', 0.25),
+        borderWidth: 1,
         borderRadius: radius.xl,
         flexDirection: 'row',
         gap: space(2.5),
@@ -28,7 +30,7 @@ export const OfflineBanner = () => {
       <Icon name="wifi.slash" size={16} tone="warning" />
       <Text size="xs" style={{ flex: 1 }} tone="foreground">
         You&apos;re offline. Synced data stays available; opening a database
-        needs a connection.
+        needs the internet.
       </Text>
     </View>
   )

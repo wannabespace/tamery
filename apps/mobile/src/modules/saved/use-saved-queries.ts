@@ -3,21 +3,13 @@ import { eq, useLiveQuery } from '@tanstack/react-db'
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
 
-const useConnectionStrings = () => {
-  const { connectionStringsCollection } = getCollections()
-  const { data } = useLiveQuery({
-    query: (q) => q.from({ s: connectionStringsCollection }),
-  })
-  return data ?? []
-}
-
 export const useSavedQueries = (workspaceId: string | null) => {
   const {
     connectionsCollection,
     connectionsResourcesCollection,
+    connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
-  const strings = useConnectionStrings()
   const { data } = useLiveQuery({
     query: (q) =>
       workspaceId
@@ -33,18 +25,18 @@ export const useSavedQueries = (workspaceId: string | null) => {
               ({ connection, resource }) =>
                 eq(resource.connectionId, connection.id)
             )
+            .leftJoin(
+              { string: connectionStringsCollection },
+              ({ connection, string }) => eq(connection.id, string.connectionId)
+            )
             .where(({ connection }) => eq(connection.workspaceId, workspaceId))
             .orderBy(({ query }) => query.createdAt, 'desc')
         : null,
   })
 
-  return (data ?? []).map((row) => ({
+  return (data ?? []).map(({ string = null, ...row }) => ({
     ...row,
-    availability: getAvailability(
-      row.connection,
-      strings.find(({ connectionId }) => connectionId === row.connection.id) ??
-        null
-    ),
+    availability: getAvailability(row.connection, string),
   }))
 }
 
@@ -52,9 +44,9 @@ export const useSavedQuery = (id: string) => {
   const {
     connectionsCollection,
     connectionsResourcesCollection,
+    connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
-  const strings = useConnectionStrings()
   const { data } = useLiveQuery({
     query: (q) =>
       q
@@ -67,19 +59,17 @@ export const useSavedQuery = (id: string) => {
           { connection: connectionsCollection },
           ({ connection, resource }) => eq(resource.connectionId, connection.id)
         )
+        .leftJoin(
+          { string: connectionStringsCollection },
+          ({ connection, string }) => eq(connection.id, string.connectionId)
+        )
         .where(({ query }) => eq(query.id, id))
         .findOne(),
   })
 
-  return data
-    ? {
-        ...data,
-        availability: getAvailability(
-          data.connection,
-          strings.find(
-            ({ connectionId }) => connectionId === data.connection.id
-          ) ?? null
-        ),
-      }
-    : null
+  if (!data) {
+    return null
+  }
+  const { string = null, ...row } = data
+  return { ...row, availability: getAvailability(row.connection, string) }
 }

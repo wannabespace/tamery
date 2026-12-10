@@ -13,6 +13,7 @@ void mock.module('../collections', () => ({
     connectionStringsCollection: { get: (id: string) => strings.get(id) },
     connectionsCollection: { get: (id: string) => connections.get(id) },
   }),
+  resetCollections: () => null,
 }))
 
 const { getUnreachableReason } = await import('./reachability')
