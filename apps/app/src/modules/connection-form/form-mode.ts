@@ -1,8 +1,8 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import type { SecretParam } from '@tamery/connection/secrets'
 import { lowercaseKeys } from '@tamery/shared/utils'
 import { getBy } from '@tanstack/react-form'
 
-import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
 
 import type { ConnectionFormValues } from './connection-form'

@@ -1,3 +1,4 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import {
   Dialect,
   getDialect,
@@ -7,11 +8,7 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
 import type { NotOnPhone } from '../engine/errors'
-import type { ConnectionString } from './connection-strings'
 import type { Connection } from './sync'
-
-export { isPhoneDialect } from '@tamery/shared/enums/connection-type'
-export type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 
 const FILE_DIALECTS: ReadonlySet<Dialect> = new Set([
   Dialect.DuckDB,
