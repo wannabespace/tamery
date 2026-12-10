@@ -16,6 +16,7 @@ import type { Mcp } from '../mcp/mcp'
 import { lendToken } from '../mcp/mcp-token'
 import type { AcpAgent } from './acp-agents'
 import { spawnAgent } from './acp-agents'
+import { createAgentReport } from './acp-report'
 
 export type AcpEvent =
   | { kind: 'update'; update: SessionUpdate }
@@ -30,7 +31,7 @@ export type Send = (event: AcpEvent) => void
 
 type Ask = (
   send: Send | null,
-  chatId: string,
+  chatId: string | null,
   params: RequestPermissionRequest,
   signal: AbortSignal
 ) => Effect.Effect<RequestPermissionResponse>
@@ -47,7 +48,7 @@ export const openAcpSession = ({
   mcp: Mcp['Service']
   shellEnv: Effect.Effect<NodeJS.ProcessEnv>
 }) =>
-  Effect.fn(function* openSession(agent: AcpAgent, chatId: string) {
+  Effect.fn(function* openSession(agent: AcpAgent, chatId: string | null) {
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
     let stderr = ''
     const failed = () =>
@@ -130,9 +131,25 @@ export const openAcpSession = ({
         catch: (cause) =>
           isAuthRequired(cause) ? new AgentSignedOut() : failed(),
         try: () =>
-          connection.agent.buildSession({ cwd: homedir(), mcpServers }).start(),
-      }),
-      (open) => Effect.sync(() => open.dispose())
+          connection.agent
+            .buildSession({
+              // WARN(contract): A session that is no chat stays out of Claude Code's own history.
+              ...(chatId === null && {
+                _meta: { claudeCode: { options: { persistSession: false } } },
+              }),
+              cwd: homedir(),
+              mcpServers,
+            })
+            .start(),
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: START_TIME,
+          orElse: () => Effect.fail(failed()),
+        })
+      ),
+      (open) => Effect.sync(() => open.dispose()),
+      // WARN(engine): An acquire cannot be interrupted otherwise, so no timeout or Stop would end an agent that hangs here.
+      { interruptible: true }
     )
     return {
       cancel: () =>
@@ -141,6 +158,7 @@ export const openAcpSession = ({
             sessionId: session.sessionId,
           })
         ),
+      report: createAgentReport(session.newSessionResponse.configOptions),
       session,
       watch: (turnSend: Send) =>
         Effect.acquireRelease(

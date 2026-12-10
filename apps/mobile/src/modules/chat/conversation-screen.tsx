@@ -1,7 +1,6 @@
 import { textFromMessage } from '@tamery/ai/message'
-import { getChatBlock, isChatBlockError } from '@tamery/chat/access'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import { Suspense, useRef } from 'react'
+import { Suspense, useEffect, useEffectEvent, useRef } from 'react'
 import { FlatList, View } from 'react-native'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
@@ -11,6 +10,7 @@ import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
 
 import { ChatBlocked } from './chat-blocked'
+import { ChatNotice } from './chat-notice'
 import { Composer } from './composer'
 import { MessageView } from './message-view'
 import { useChatAccess } from './use-chat-access'
@@ -26,7 +26,7 @@ const Conversation = ({
   resourceId: string
 }) => {
   const session = useChatSession({ chatId, connectionResourceId: resourceId })
-  const { block, providers } = useChatAccess()
+  const { block } = useChatAccess()
   const list = useRef<FlatList>(null)
   const isNearBottom = useRef(true)
   const { messages } = session
@@ -43,9 +43,16 @@ const Conversation = ({
 
   const first = messages.at(0)
   const title = session.chat?.title || (first ? textFromMessage(first) : '')
-  const { error, pendingCalls } = session
-  const shownBlock =
-    block ?? (error && isChatBlockError(error) ? getChatBlock(providers) : null)
+  const { pendingCalls } = session
+  const wasBlocked = useRef(!!block)
+  const clearError = useEffectEvent(() => session.clearError())
+  // WARN(contract): A refused send is stale once the chat can answer; cleared as the block lifts, as on desktop.
+  useEffect(() => {
+    if (wasBlocked.current && !block) {
+      clearError()
+    }
+    wasBlocked.current = !!block
+  }, [block])
 
   return (
     <>
@@ -98,21 +105,8 @@ const Conversation = ({
                 />
               </View>
             ) : null}
-            {shownBlock ? <ChatBlocked block={shownBlock} /> : null}
-            {error && !shownBlock ? (
-              <View style={{ gap: space(2) }}>
-                <Text size="sm" tone="destructive">
-                  Tamery couldn’t get an answer. Try again in a moment.
-                </Text>
-                <GlassButton
-                  label="Try again"
-                  onPress={() => {
-                    session.clearError()
-                    session.retry()
-                  }}
-                />
-              </View>
-            ) : null}
+            {block ? <ChatBlocked block={block} /> : null}
+            {block ? null : <ChatNotice chatId={chatId} session={session} />}
             {session.pausedBy && !session.isWorking ? (
               <GlassButton
                 label={
@@ -144,13 +138,13 @@ const Conversation = ({
         scrollEventThrottle={64}
       />
       <Composer
-        disabled={!!shownBlock}
+        disabled={!!block}
         isWorking={session.isWorking}
         onSend={(text) => {
           void session.send(text)
         }}
         onStop={() => session.stop()}
-        placeholder={shownBlock ? 'Chat is unavailable' : 'Ask Tamery'}
+        placeholder={block ? 'Chat is unavailable' : 'Ask Tamery'}
       />
     </>
   )

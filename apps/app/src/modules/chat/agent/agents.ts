@@ -7,6 +7,8 @@ import { rpc } from '~/core/api/rpc'
 
 type Acp = NonNullable<typeof window.electron>['acp']
 
+export type AgentLimit = Awaited<ReturnType<Acp['limits']>>[number]
+
 // WARN(engine): Rereading the login shell takes seconds, so only a check that found an agent missing rereads it.
 export const unavailablePresetsQuery = queryOptions({
   queryFn: async ({ client, queryKey }): Promise<Record<string, string>> =>
@@ -42,15 +44,31 @@ export const useLocalAgentIds = (
   return data?.map(({ id }) => id) ?? (isError ? [] : undefined)
 }
 
-export const agentLimitsQuery = (agentId: string | null) =>
-  queryOptions({
+// WARN(contract): `refreshLimits` starts the agent to ask it, so only Settings → AI does; both fill one entry, the stored limits first.
+export const agentLimitsQuery = (
+  agentId: string | null,
+  read: 'limits' | 'refreshLimits' = 'limits'
+) => {
+  const queryKey = ['acp', 'limits', agentId]
+  return queryOptions({
     queryFn:
       agentId === null
         ? skipToken
-        : async () => (await window.electron?.acp.limits(agentId)) ?? {},
-    queryKey: ['acp', 'limits', agentId],
-    staleTime: 0,
+        : async ({ client }): Promise<AgentLimit[]> => {
+            const stored = (await window.electron?.acp.limits(agentId)) ?? []
+            if (read === 'limits') {
+              return stored
+            }
+            if (stored.length > 0) {
+              client.setQueryData(queryKey, stored)
+            }
+            return (await window.electron?.acp.refreshLimits(agentId)) ?? []
+          },
+    queryKey,
+    refetchOnMount: 'always',
+    throwOnError: false,
   })
+}
 
 export const addAgent = Effect.fn(function* addAgent(
   save: (acp: Acp) => ReturnType<Acp['add']>,

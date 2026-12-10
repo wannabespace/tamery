@@ -124,6 +124,9 @@ const { runtime } = await import('~/core/runtime/runtime')
 const { DECLINED } = await import('@tamery/chat/errors')
 const { READ_ONLY, RELAYED_OWN_ONLY } = await import('@tamery/chat/tool-runs')
 const { NOT_RESUMED } = await import('@tamery/chat/claims')
+mock.module('../session/pinned-provider', () => ({
+  pinnedProviderId: () => Effect.succeed(undefined),
+}))
 mock.module('../session/chat-instance', () => ({
   chatInstanceHost: () => ({}),
 }))

@@ -63,6 +63,7 @@ export const compactMessages = (data: {
     const { text } = await generateText({
       abortSignal: data.signal ?? undefined,
       maxOutputTokens: SUMMARY_TOKENS,
+      maxRetries: 0,
       messages: [
         ...(await toModelMessages(data.messages)),
         {

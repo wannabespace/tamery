@@ -14,7 +14,9 @@ import type {
 import {
   convertToModelMessages,
   dynamicTool,
+  InvalidToolInputError,
   jsonSchema,
+  NoSuchToolError,
   smoothStream,
   streamText,
   toUIMessageStream,
@@ -484,6 +486,16 @@ export const streamChatStep = async (data: ChatStepInput) => {
         : undefined
     }
   })
+  const markFailed = ({ provider }: ChatCandidate, error: unknown) => {
+    const status = getProviderStatus(error)
+    failedProviders.set(provider.id, {
+      id: provider.id,
+      kind: provider.kind,
+      name: provider.name,
+      status,
+    })
+    data.onProviderFailed(provider, error, status)
+  }
   const tools = getTools(data)
   const result = streamText({
     abortSignal: data.abortSignal,
@@ -500,19 +512,11 @@ export const streamChatStep = async (data: ChatStepInput) => {
         estimateTokens
       )
     ),
+    maxRetries: 0,
     model: createRetryableModel({
       model: first.model,
-      onError: ({ current }) => {
-        const failed = candidateOf(current.model)
-        const status = getProviderStatus(current.error)
-        failedProviders.set(failed.provider.id, {
-          id: failed.provider.id,
-          kind: failed.provider.kind,
-          name: failed.provider.name,
-          status,
-        })
-        data.onProviderFailed(failed.provider, current.error, status)
-      },
+      onError: ({ current }) =>
+        markFailed(candidateOf(current.model), current.error),
       onRetry: ({ current }) => {
         answering = candidateOf(current.model)
       },
@@ -527,6 +531,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   })
 
   let interrupted = false
+  let isCut = false
   const answeredBy = () => ({
     failedProviders: [...failedProviders.values()].filter(
       ({ id }) => id !== answering.provider.id
@@ -575,8 +580,19 @@ export const streamChatStep = async (data: ChatStepInput) => {
     },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
-    onError: (error) =>
-      data.onError(error, [...failedProviders.values()], interrupted),
+    onError: (error) => {
+      // WARN(engine): A wrong tool call lands here too, and a failure twice: the second time as a bare Error of its own text.
+      if (
+        interrupted &&
+        !isCut &&
+        !InvalidToolInputError.isInstance(error) &&
+        !NoSuchToolError.isInstance(error)
+      ) {
+        isCut = true
+        markFailed(answering, error)
+      }
+      return data.onError(error, [...failedProviders.values()], interrupted)
+    },
     originalMessages: data.messages,
     stream: result.stream,
   }).pipeThrough(

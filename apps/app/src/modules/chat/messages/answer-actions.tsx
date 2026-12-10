@@ -7,20 +7,14 @@ import {
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/utils/cn'
 import { copy } from '@tamery/ui/utils/copy'
-import { format } from 'date-fns'
 import { useState } from 'react'
 
 import { posthog } from '~/core/analytics/posthog'
 import { rpc } from '~/core/api/rpc'
-import { formatDuration } from '~/utils/duration'
 
+import { AnswerDetails } from './answer-details'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
 export const AnswerActions = ({
@@ -32,8 +26,6 @@ export const AnswerActions = ({
   message: AppUIMessage
   onRegenerate?: () => void
 }) => {
-  const { finishedAt, model, modelName, provider, startedAt } =
-    message.metadata ?? {}
   const stored = message.metadata?.rating ?? null
   const [rating, setRating] = useState(stored)
   const [synced, setSynced] = useState(stored)
@@ -41,12 +33,14 @@ export const AnswerActions = ({
     setSynced(stored)
     setRating(stored)
   }
-  const name = modelName ?? model
   const text = textFromMessage(message)
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? null : pressed
     setRating(next)
-    posthog.capture('ai_chat_answer_rated', { model, rating: next ?? 'none' })
+    posthog.capture('ai_chat_answer_rated', {
+      model: message.metadata?.model,
+      rating: next ?? 'none',
+    })
     rpc.RateChatMessage.call({ id: message.id, rating: next }).catch(() =>
       setRating(rating)
     )
@@ -97,25 +91,7 @@ export const AnswerActions = ({
         aria-pressed={rating === 'down'}
         onClick={() => rate('down')}
       />
-      <span className="text-muted-foreground ml-1.5 text-xs">
-        {name}
-        {name && provider && ' · '}
-        {provider && <span data-mask>{provider.name}</span>}
-        {(name || provider) && startedAt && finishedAt && ' · '}
-        {startedAt && finishedAt && (
-          <Tooltip>
-            <TooltipTrigger
-              // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the trigger renders the duration inside this button
-              render={<button type="button" />}
-            >
-              {formatDuration(finishedAt - startedAt)}
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              {format(startedAt, 'MMMM d, yyyy, HH:mm')}
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </span>
+      {message.metadata && <AnswerDetails metadata={message.metadata} />}
     </div>
   )
 }

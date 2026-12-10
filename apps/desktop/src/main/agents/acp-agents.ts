@@ -12,12 +12,14 @@ import { BrowserWindow, dialog } from 'electron'
 
 import { AcpFailed } from '../errors'
 import { createPrivateStore } from '../keys/private-store'
+import { getPresetCommand, toCurrentPreset } from './acp-presets'
 
 export interface AcpAgent {
   args: string[]
   command: string
   id: string
   name: string
+  preset?: string
 }
 
 /** WARN(security): Code execution here: commands stay on this device (Settings → AI gets only id, name and family), added via `confirmNewAgent`'s confirmation or `presetAgent`. */
@@ -26,7 +28,22 @@ const store = createPrivateStore<{ agents: AcpAgent[] }>({
   name: 'acp-agents',
 })
 
-export const listAgents = () => store.get('agents')
+export const listAgents = () => store.get('agents').map(toCurrentPreset)
+
+// WARN(contract): Run at start, so an agent saved before `preset` learns it while its command is still the current one.
+export const rememberPresets = () => {
+  if (store.get('agents').some((agent) => !agent.preset)) {
+    store.set('agents', listAgents())
+  }
+}
+
+export const findAgent = (agentId: string) =>
+  Effect.fromNullishOr(listAgents().find(({ id }) => id === agentId)).pipe(
+    Effect.mapError(
+      () =>
+        new AcpFailed({ message: 'This agent is no longer in Settings → AI.' })
+    )
+  )
 
 const NO_CONTROL_CHARACTERS = /^\P{C}*$/u
 const Text = Schema.String.check(
@@ -70,7 +87,7 @@ const confirmAgent = (
   }).pipe(Effect.map(({ response }) => response === 1))
 
 export const confirmNewAgent = Effect.fn(function* confirmNewAgent(
-  input: Omit<AcpAgent, 'id'>,
+  input: Omit<AcpAgent, 'id' | 'preset'>,
   event?: IpcMainInvokeEvent
 ) {
   const agent = yield* decodeAgent(input).pipe(
@@ -93,12 +110,11 @@ export const presetAgent = Effect.fn(function* presetAgent(id: string) {
   if (!preset) {
     return yield* new AcpFailed({ message: 'Unknown agent.' })
   }
-  const [command = '', ...args] = preset.command.split(' ')
   return {
-    args,
-    command,
+    ...getPresetCommand(preset),
     id: SecureRandom.uuidV7Unsafe(),
     name: preset.name,
+    preset: preset.id,
   } satisfies AcpAgent
 })
 

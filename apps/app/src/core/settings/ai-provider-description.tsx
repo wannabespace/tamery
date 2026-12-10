@@ -6,6 +6,10 @@ import {
 import { format } from 'date-fns'
 
 import type { AiProvider } from '~/core/user/ai-providers'
+import { formatResetTime } from '~/utils/reset-time'
+
+import type { ProviderLimit } from './provider-limit'
+import { isLimitReached } from './provider-limit'
 
 export const getProviderName = (provider: AiProvider) => {
   switch (provider.kind) {
@@ -120,8 +124,31 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
   }
 }
 
+// WARN(contract): Limits just read win over the status, which is as of the last message; a key or credits may run out elsewhere, so only an agent's clear it.
+const getCurrentText = (
+  provider: AiProvider,
+  limits: ProviderLimit[] | null
+) => {
+  const reached =
+    provider.kind === 'tamery' ? undefined : limits?.find(isLimitReached)
+  if (reached) {
+    return `${reached.label} reached.${
+      reached.resetsAt === null
+        ? ''
+        : ` Resets ${formatResetTime(reached.resetsAt)}.`
+    }`
+  }
+  return provider.kind === 'agent' &&
+    provider.status === 'limited' &&
+    limits?.length
+    ? null
+    : getStatusText(provider)
+}
+
 export const getProviderDescription = (
   provider: AiProvider,
-  isLocal: boolean
+  isLocal: boolean,
+  limits: ProviderLimit[] | null
 ) =>
-  (provider.enabled && getStatusText(provider)) || getDetails(provider, isLocal)
+  (provider.enabled && getCurrentText(provider, limits)) ||
+  getDetails(provider, isLocal)

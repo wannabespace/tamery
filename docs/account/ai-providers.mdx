@@ -44,6 +44,8 @@ With your own provider, the chat works on Free too. Your providers serve the cha
 
 Keys and endpoint addresses are stored encrypted with your account and work on every device; Settings shows only a key's last 4 characters. You can add the same provider more than once and tell them apart by **Name**. The list holds up to 100 providers.
 
+Each time you open the page, a row that is on shows how much of its limit is used: the plan limits of Claude Code and Codex, added from Tamery's list on this computer, an OpenRouter key's limit (or what it spent this month), and your plan's included AI, then the credits you have left. Hover over it for each limit and when it resets. Checking spends no tokens. The other providers don't tell Tamery their limits.
+
 In a provider's **⋯** menu, **Edit…** changes its name, endpoint or key (an empty key field keeps the saved key) and **Remove** deletes it after asking. **Tamery credits** can only be turned off.
 
 ## Order and fallback
@@ -52,11 +54,21 @@ Drag a provider, or use **Move up** and **Move down** in its **⋯** menu. The s
 
 A model runs on providers from its maker (Claude Code counts as Claude), on OpenRouter and on Tamery credits. A custom endpoint serves only **Auto** and gets the latest 128K tokens of a long chat. **Auto** goes to the first provider that is on: Tamery credits and OpenRouter pick a model per message; a Claude, OpenAI, Google or xAI key uses Claude Sonnet, GPT-6.2 Sol, Gemini 4 Argon or Grok 4.7.
 
-A provider that fails, or sends nothing for a minute, shows why in Settings: **The key stopped working** (**Isn't signed in** for an agent), **Hit its limit** or **Didn't answer**. It's tried again on the next message. A coding agent hands over only if it fails before its first word.
+A provider that fails, or sends nothing for a minute, shows why in Settings: **The key stopped working** (**Isn't signed in** for an agent), **Hit its limit** or **Didn't answer**. It's tried again on the next message. A coding agent hands over only if it fails before its first word, and at its plan limit the chat waits for you instead (see [When a limit is reached](#when-a-limit-is-reached)).
 
-Under each answer, the chat names the provider. A line such as **Switched to OpenRouter: Claude Code hit its limit** says when another one took over; it's never sent to the model. To keep a chat on one provider with no fallback, pick it under **Provider** (see [Models](/features/ai-assistant#models)).
+Under each answer, the chat names the provider. A line such as **Switched to OpenRouter: OpenAI hit its limit** says when another one took over; it's never sent to the model. To keep a chat on one provider with no fallback, pick it under **Provider** (see [Models](/features/ai-assistant#models)).
 
-Chat titles, suggestions, compaction, web search, dictation and **Auto** approval checks follow the same order. Coding agents do none of these; web search and approval checks skip a custom endpoint.
+Chat titles, suggestions, compaction, web search, dictation and **Auto** approval checks follow the same order; in a chat kept on one provider, all but dictation stay on it. Coding agents do none of these; web search and approval checks skip a custom endpoint.
+
+## When a limit is reached
+
+When a coding agent reaches its plan limit, or every provider that could answer failed and one of them hit a limit, the chat pauses and says when it goes on:
+
+- **Wait until reset** keeps the chat waiting.
+- **Change model** goes on now with the model you pick. A model that only the provider at its limit runs is off until the reset; one that another provider runs too says which one answers.
+- **Don't wait** leaves the chat as it is. **Retry** asks again.
+
+If you pick nothing, the chat waits too: it goes on by itself when the limit resets, or tries every 30 minutes when the provider doesn't say when that is. Tamery has to be open; otherwise the chat goes on the next time you open it. An answer that stopped partway continues without repeating the steps it already ran. On the phone, it waits the same way while the app is open.
 
 ## No provider can answer
 
@@ -64,7 +76,7 @@ Tamery credits need a Pro plan; on Free their row reads **Needs a Pro plan**. A 
 
 When no provider can answer, the chat shows why in place of the message box, with **Add provider** and **Upgrade to Pro**, **Add credits** or **Turn on Tamery credits**. The message box comes back as soon as a provider can answer, with no reload.
 
-When every provider failed on its last message, you can still write, and the chat shows each one's status with **AI settings**. When none runs your model, pick another model or **Auto**, or add a provider that runs it. When a provider fails partway, its partial answer stays: send the message again to retry.
+When every provider failed on its last message, you can still write, and the chat shows each one's status with **AI settings**. When none runs your model, pick another model or **Auto**, or add a provider that runs it. When a provider fails partway, its partial answer stays: **Retry** goes on from the last step it ran, or asks again if it ran none.
 
 ## Dictation and cost
 

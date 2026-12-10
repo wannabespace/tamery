@@ -30,6 +30,7 @@ const { autoApprovalsStore, autoApprove } = createAutoApproval({
     beforeRun: () => Effect.void,
     capture: () => {},
     prepareWrite,
+    providerId: () => Effect.succeed(undefined),
   },
   toolRuns: {
     isStopped: () => false,

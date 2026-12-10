@@ -131,12 +131,17 @@ beforeEach(() => {
   }
 })
 
-test("an agent's turn keeps only its timing and the agent that answered, written in one transaction and published after it commits", async () => {
+test("an agent's turn keeps only its timing, its own report and the agent that answered, written in one transaction and published after it commits", async () => {
   await save([
     asked,
     {
       id: 'answer',
-      metadata: { context: 1, finishedAt: 2, model: 'openai/gpt-6' },
+      metadata: {
+        agent: { context: 1, model: 'Opus', spoofed: true },
+        context: 1,
+        finishedAt: 2,
+        model: 'openai/gpt-6',
+      },
       parts: [{ text: '42', type: 'text' }],
       role: 'assistant',
     },
@@ -150,7 +155,11 @@ test("an agent's turn keeps only its timing and the agent that answered, written
       metadata: { provider: { ...agent, kind: 'agent' }, startedAt: 1 },
     },
     expect.objectContaining({
-      metadata: { finishedAt: 2, provider: { ...agent, kind: 'agent' } },
+      metadata: {
+        agent: { context: 1, model: 'Opus' },
+        finishedAt: 2,
+        provider: { ...agent, kind: 'agent' },
+      },
     }),
     'commit',
     'publish',

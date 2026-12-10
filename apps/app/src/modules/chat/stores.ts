@@ -134,6 +134,8 @@ export const modelPickerOpenStore = memoize((_chatId: string) =>
   createStore(false)
 )
 
+export const modelPickedStore = memoize((_chatId: string) => createStore(false))
+
 export const composerFocusRequestStore = createStore(0)
 
 export const skippedRunsStore = createStore<

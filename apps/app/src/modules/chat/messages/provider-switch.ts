@@ -11,7 +11,9 @@ export const getProviderSwitches = (messages: AppUIMessage[]) => {
     if (role !== 'assistant' || !provider) {
       continue
     }
-    const failed = metadata.failedProviders ?? []
+    const failed = (metadata.failedProviders ?? []).filter(
+      (entry) => entry.id !== provider.id
+    )
     if (failed.length > 0) {
       switches.set(id, [
         'Switched to ',

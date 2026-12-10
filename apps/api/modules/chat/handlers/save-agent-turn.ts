@@ -3,6 +3,7 @@ import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { FailedAgents } from '@tamery/api-contract/chat/stream-chat'
 import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
+import { agentReport } from '@tamery/shared/ai/agent-report'
 import { NotFound } from '@tamery/shared/errors/http'
 import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
@@ -34,6 +35,7 @@ const ANSWER_PARTS = new Set<PartType>([
 const agentMetadata = Schema.toStandardSchemaV1(
   Schema.UndefinedOr(
     Schema.Struct({
+      agent: Schema.optional(agentReport),
       failedProviders: Schema.optional(FailedAgents),
       finishedAt: Schema.optional(Schema.Number),
       startedAt: Schema.optional(Schema.Number),
@@ -44,7 +46,7 @@ const agentMetadata = Schema.toStandardSchemaV1(
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
-// WARN(security): Stores the agent's work unpaid, bar an `aiTitle`: parts no Tamery tool or judge reads, timing, failed agents by id; the server writes the rest.
+// WARN(security): Stores the agent's work unpaid, bar an `aiTitle`: parts no Tamery tool or judge reads, timing, its report, failed agents by id; the server writes the rest.
 export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
   'SaveAgentTurn',
   Effect.gen(function* makeSaveAgentTurn() {
@@ -77,7 +79,7 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
           ({ metadata, ...message }) => ({
             ...message,
             metadata: {
-              ...pick(metadata ?? {}, ['finishedAt', 'startedAt']),
+              ...pick(metadata ?? {}, ['agent', 'finishedAt', 'startedAt']),
               ...(metadata?.failedProviders && {
                 failedProviders: namedAgents(
                   access.aiProviders,

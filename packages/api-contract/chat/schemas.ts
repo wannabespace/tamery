@@ -58,13 +58,17 @@ export const LocalTools = Schema.optional(
   ).check(Schema.isMaxLength(MAX_MCP_SERVERS))
 )
 
+export const UnpaidError = [
+  AiBudgetSpent,
+  NoAiProvider,
+  PinnedProviderUnavailable,
+]
+
 export const StartTurnError = [
   ...NoChat,
-  AiBudgetSpent,
+  ...UnpaidError,
   ModelUnavailable,
-  NoAiProvider,
   PaidCallsBusy,
-  PinnedProviderUnavailable,
 ]
 
 export const ToolCallId = limited(200)

@@ -237,10 +237,11 @@ const make = Effect.gen(function* makeChatTurn() {
         })
         const recordStatus = (
           provider: ChatProvider,
-          status: AiProviderStatus | null
+          status: AiProviderStatus | null,
+          at = since
         ) =>
           background.fork(
-            aiProviders.recordStatus(data.userId, provider.id, status, since)
+            aiProviders.recordStatus(data.userId, provider.id, status, at)
           )
 
         const started = yield* turn.start({
@@ -253,15 +254,22 @@ const make = Effect.gen(function* makeChatTurn() {
           isSubagent: data.chat.isSubagent,
           mcpTools,
           messages: afterCompaction(sent, compacted),
-          onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
+          onFinish: Effect.fn(function* onFinish(
+            message: AppUIMessage,
+            hasFailed: boolean
+          ) {
             yield* persist
               .persistMessage({ ...owner, message })
               .pipe(Effect.flatten, Effect.ensuring(end))
+            if (hasFailed) {
+              return
+            }
             const answered = providers.find(
               ({ id }) => id === message.metadata?.provider?.id
             )
             if (answered && !isTamery(answered)) {
-              yield* recordStatus(answered, null)
+              // WARN(race): As of now, not the turn's start: one of its models may have failed this turn before another answered.
+              yield* recordStatus(answered, null, new Date())
             }
             const lastPart = message.parts.at(-1)
             if (data.chat.isSubagent || (lastPart && isToolUIPart(lastPart))) {

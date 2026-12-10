@@ -15,7 +15,7 @@ let stopped = false
 let picked: unknown = null
 let stored: unknown[] = []
 let askedStopped = false
-const recorded: [string, unknown][] = []
+const recorded: [string, unknown, Date?][] = []
 let onRecorded = () => {}
 mock.module('@tamery/ai/server/features', () => ({
   afterCompaction: (history: unknown) => history,
@@ -62,9 +62,14 @@ const turns = await ManagedRuntime.make(
             ),
         } as never),
         Layer.succeed(AiProviders, {
-          recordStatus: (_user: string, id: string, status: unknown) =>
+          recordStatus: (
+            _user: string,
+            id: string,
+            status: unknown,
+            since: Date
+          ) =>
             Effect.sync(() => {
-              recorded.push([id, status])
+              recorded.push(status ? [id, status] : [id, status, since])
               onRecorded()
             }),
         } as never),
@@ -317,4 +322,40 @@ test("a provider failing records its status, never Tamery's, whose status the li
   await written.promise
 
   expect(recorded).toEqual([['openai-row', 'limited']])
+})
+
+test('an answer clears what its provider failed on earlier in the turn; a failed one clears nothing and gets no suggestion', async () => {
+  picked = [candidate(openAi)]
+  recorded.length = 0
+  storeSuggestion.mockClear()
+  const answer = {
+    id: 'm2',
+    metadata: { provider: { id: 'openai-row' } },
+    parts: [{ text: 'Partial', type: 'text' }],
+    role: 'assistant',
+  }
+  let failedAt = new Date()
+  const finish = (hasFailed: boolean) =>
+    ((input: {
+      onFinish: (message: unknown, failed: boolean) => Effect.Effect<void>
+    }) =>
+      Effect.gen(function* finishTurn() {
+        yield* Effect.promise(() => Bun.sleep(5))
+        failedAt = new Date()
+        yield* Effect.promise(() => Bun.sleep(5))
+        yield* input.onFinish(answer, hasFailed)
+        yield* Effect.promise(() => Bun.sleep(5))
+        return null
+      })) as never
+
+  start.mockImplementationOnce(finish(true))
+  await turn([openAi])
+  expect(recorded).toEqual([])
+  expect(storeSuggestion).not.toHaveBeenCalled()
+
+  start.mockImplementationOnce(finish(false))
+  await turn([openAi])
+  expect(recorded).toEqual([['openai-row', null, expect.any(Date)]])
+  expect(Number(recorded[0]?.[2])).toBeGreaterThan(Number(failedAt))
+  expect(storeSuggestion).toHaveBeenCalledTimes(1)
 })

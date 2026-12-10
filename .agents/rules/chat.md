@@ -50,8 +50,8 @@
 ## AI providers
 
 - One ordered `ai_providers` list per user decides who pays the chat and features. Tamery credits are a row, stored last and on at first read. Agents run only above every enabled, status-free provider of the pick. Any enabled non-Tamery provider opens the chat.
-- The chat falls back through `createRetryableModel` once per candidate (Auto adds `CHAT_FALLBACKS` on Tamery and OpenRouter), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing.
-- Agents run in the window only. A failure before the first chunk passes the turn on (`failedProviders`) unless pinned; after it the error stands, so one answer never mixes providers. `attachStream` never restarts a question an agent took.
+- The chat falls back through `createRetryableModel` once per candidate (Auto adds `CHAT_FALLBACKS` on Tamery and OpenRouter), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing. Fallbacks need `maxRetries: 0`.
+- Agents run in the window only. A failure before the first chunk passes the turn on (`failedProviders`) unless pinned; after it errors stand, so no answer mixes providers. At a plan limit the chat waits (`chat/limits`): others may bill. `attachStream` never restarts a question an agent took.
 - A key runs the chat and its features only (`ai.chat.use`); every other AI feature runs on Tamery under the plan, diagnosis free. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
 - Auto on a provider key is its `OWN_KEY_AUTO_MODELS` entry. Dictation runs on the first provider that takes audio, refused with none.
 
@@ -59,5 +59,5 @@
 
 - **The client never bundles the model list**: picks, recents and options are `series`, which the server resolves to the current id; the rest comes from `ai.models`.
 - `packages/chat` (`createChatClient`) is claims, tool runs, Auto judge and session hook: apps inject a host; it imports no app code.
-- One `Chat` per chat id outside React. Retry re-sends the last user message under its id (`regenerate()` throws when reopened), or the continuation after tool outputs. Never use the SDK's `resume` option.
+- One `Chat` per chat id outside React. `retryTurn` never re-runs finished steps. Never use the SDK's `resume` option.
 - `todesktop.json` must keep `NSMicrophoneUsageDescription` (dictation) or macOS kills the app.

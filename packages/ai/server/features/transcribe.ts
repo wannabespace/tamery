@@ -22,6 +22,7 @@ export const transcribe = (data: {
       const { text } = await transcribeAudio({
         abortSignal: data.signal,
         audio,
+        maxRetries: 0,
         model: data.dictation.model,
         telemetry: data.telemetry,
       })
@@ -30,6 +31,7 @@ export const transcribe = (data: {
     const { text } = await generateText({
       abortSignal: data.signal,
       instructions: TRANSCRIBE_INSTRUCTIONS,
+      maxRetries: 0,
       model: data.dictation.model,
       prompt: [
         {

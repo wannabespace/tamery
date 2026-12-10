@@ -18,6 +18,7 @@ import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 import { useConnectionStringsSync } from '~/hooks/use-connection-strings-sync'
 import { useLastOpenedResourcesSync } from '~/hooks/use-last-opened-resources-sync'
 import { ActionsCenter } from '~/modules/actions-center/actions-center'
+import { useResumeChats } from '~/modules/chat/limits/use-resume-chats'
 import { useConnectionLinks } from '~/modules/connection-links/use-connection-links'
 import { CopyDatabaseDialog } from '~/modules/copy-database/copy-database-dialog'
 import { GlobalBanner } from '~/modules/global-banner/global-banner'
@@ -36,6 +37,7 @@ const ProtectedLayout = () => {
   useConnectionLinks()
   useDropQueriesOnMachineChange()
   useUnpairRemovedMachines()
+  useResumeChats()
 
   useShortcut('settings', () => {
     if (!router.matchRoute({ to: '/settings' }, { fuzzy: true })) {

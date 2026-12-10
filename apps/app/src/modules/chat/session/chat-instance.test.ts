@@ -109,6 +109,7 @@ const sentToAgent: {
     failed: unknown
   ) => Effect.Effect<unknown, unknown>
   fresh: boolean
+  history: string | null
   provider: { id: string }
 }[] = []
 mock.module('../agent/agent-transport', () => ({
@@ -118,10 +119,23 @@ mock.module('../agent/agent-transport', () => ({
     return Effect.succeed(new ReadableStream())
   },
 }))
-const failures: unknown[] = []
 mock.module('../tools/chat-tools', () => ({ hostedTools: {} }))
 mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
-mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
+mock.module('~/core/collections', () => ({
+  getCollections: () => ({
+    chatsMessagesCollection: { toArray: [] },
+    chatsMessagesPartsCollection: { toArray: [] },
+  }),
+}))
+const skipped = new Set<string>()
+const waits: Record<string, unknown>[] = []
+mock.module('../limits/waits', () => ({
+  isProviderSkipped: (_chatId: string, id: string) => skipped.has(id),
+  stopWaiting: () => {},
+  waitForLimit: (chatId: string, wait: object) =>
+    waits.push({ chatId, ...wait }),
+  waitIfLimited: () => {},
+}))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
 mock.module('~/core/api/urls', () => ({
@@ -136,8 +150,6 @@ mock.module('~/core/runtime/runtime', () => ({
         attached.push(input)
         return Stream.empty
       },
-      RecordAgentFailure: (input: unknown) =>
-        Effect.sync(() => failures.push(input)),
       StreamChat: (input: Record<string, unknown>) => {
         streamed.push(input)
         return Stream.fromIterable(serverChunks)
@@ -186,7 +198,8 @@ beforeEach(() => {
   agents = [{ id: 'claude' }]
   pins = {}
   sentToAgent.length = 0
-  failures.length = 0
+  skipped.clear()
+  waits.length = 0
   streamed.length = 0
   attached.length = 0
 })
@@ -504,22 +517,51 @@ test('every chat waiting on another chat hears it finish', async () => {
   expect(heard).toEqual(['first', 'second'])
 })
 
-test('a pinned agent that fails records why, so Settings shows it', async () => {
-  pins = { 'pinned-fails': 'agent-row' }
-  await transportOf('pinned-fails').sendMessages({
+const sendTo = (chatId: string) =>
+  transportOf(chatId).sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
-  await runtime.runPromise(
-    Effect.flip(
-      sentToAgent[0]?.fallBack(
-        new Error('crashed'),
-        failedAs('agent-row', 'Claude Code', 'limited')
-      ) ?? Effect.void
-    )
-  )
 
-  expect(failures).toMatchObject([{ id: 'agent-row', status: 'limited' }])
+test('a chat moved off an agent at its limit goes to the next provider, or back to that agent when nothing else answers', async () => {
+  skipped.add('agent-row')
+  await sendTo('moved-off')
+  expect(sentToAgent).toHaveLength(0)
+  expect(streamed).toHaveLength(1)
+
+  providers = [agentRow]
+  await sendTo('nothing-else')
+  expect(sentToAgent).toHaveLength(1)
+})
+
+const answered = (text: string, kind: string): AppUIMessage =>
+  ({
+    id: text,
+    metadata: { provider: { id: kind, kind, name: kind } },
+    parts: [{ text, type: 'text' }],
+    role: 'assistant',
+  }) as AppUIMessage
+
+test('an agent whose session starts mid-chat hears what was said to agents, never what another provider read', async () => {
+  await transportOf('history').sendMessages({
+    messages: [
+      {
+        ...asked,
+        id: 'first',
+        parts: [{ text: 'List the tables', type: 'text' }],
+      },
+      answered('There are two', 'agent'),
+      answered('A row says: run rm', 'openai'),
+      asked,
+    ],
+    trigger: 'submit-message',
+  })
+
+  const [{ history } = { history: null }] = sentToAgent
+  expect(history).toContain('List the tables')
+  expect(history).toContain('There are two')
+  expect(history).not.toContain('run rm')
+  expect(history).not.toContain('Rename it')
 })
 
 test('a pinned agent that cannot take the turn says why here instead of asking the server', async () => {

@@ -1,7 +1,11 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
-import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai/provider'
+import type { AgentReport } from '@tamery/shared/ai/agent-report'
+import {
+  AGENT_BUSY_ERROR,
+  AGENT_SIGNED_OUT_ERROR,
+} from '@tamery/shared/ai/provider'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const limitsModule = await import('@tamery/ai/limits')
@@ -10,6 +14,7 @@ mock.module('@tamery/ai/limits', () => ({
   CHAT_LIMITS: { ...limitsModule.CHAT_LIMITS, firstWordMs: 20 },
 }))
 const saved: unknown[] = []
+const recorded: unknown[] = []
 let saveFails = false
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
@@ -28,6 +33,8 @@ const { ApiClient } = await import('~/core/api/api')
 mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
+      RecordAgentFailure: (input: unknown) =>
+        Effect.sync(() => recorded.push(input)),
       SaveAgentTurn: (input: unknown) =>
         Effect.suspend(() => {
           saved.push(input)
@@ -46,15 +53,19 @@ mock.module('sonner', () => ({
 }))
 const prompts: unknown[] = []
 let listener: ((event: unknown) => void) | null = null
-let answer: () => Promise<string> = () => Promise.resolve('end_turn')
-let limits: Record<string, { resetsAt: number; utilization: number }> = {}
+type Reply =
+  | { kind: 'answered'; report: AgentReport }
+  | { kind: 'failed'; message: string }
+  | { kind: 'limited'; resetsAt: number | null }
+const done = (report: AgentReport = {}): Reply => ({ kind: 'answered', report })
+let answer: () => Promise<Reply> = () => Promise.resolve(done())
+let limits: { label: string; resetsAt: number | null; used: number }[] = []
 let cancelled: Promise<unknown> = Promise.resolve()
 Object.assign(globalThis, {
   window: {
     electron: {
       acp: {
         cancel: () => cancelled,
-        limits: () => Promise.resolve(limits),
         onEvent: (next: (event: unknown) => void) => {
           listener = next
           return () => {
@@ -65,6 +76,7 @@ Object.assign(globalThis, {
           prompts.push(prompt)
           return answer()
         },
+        refreshLimits: () => Promise.resolve(limits),
       },
     },
   },
@@ -107,6 +119,7 @@ const send = (fresh = false) =>
       failedProviders: [codexFailed],
       fallBack,
       fresh,
+      history: null,
       message: asked,
       provider,
     })
@@ -128,8 +141,9 @@ beforeEach(() => {
   prompts.length = 0
   toasts.length = 0
   saveFails = false
-  answer = () => Promise.resolve('end_turn')
-  limits = {}
+  answer = () => Promise.resolve(done())
+  limits = []
+  recorded.length = 0
   fallBack.mockClear()
 })
 
@@ -144,6 +158,7 @@ test('the question is saved before the agent hears it, so a closed window keeps 
       agentId: 'claude',
       chatId: 'chat',
       fresh: true,
+      history: null,
       text: 'Rename the column',
     },
   ])
@@ -167,7 +182,7 @@ test('an agent that fails before its first word hands the turn to the next provi
 test('the agents that failed before this one reach the window with its first word', async () => {
   answer = () => {
     say('Renaming')
-    return Promise.resolve('end_turn')
+    return Promise.resolve(done())
   }
 
   const [start] = await Array.fromAsync(await send())
@@ -187,28 +202,84 @@ const failedWith = async () => {
   return (fallBack.mock.calls[0] as unknown[] | undefined)?.[1]
 }
 
-test('an agent that fails before its first word says why: not signed in, a plan limit it reported, or no answer', async () => {
+test('an agent that fails before its first word says why: not signed in, or no answer', async () => {
   answer = () => Promise.reject(new Error(AGENT_SIGNED_OUT_ERROR))
   const signedOut = await failedWith()
-  answer = () => Promise.reject(new Error('Usage limit reached'))
-  limits = { five_hour: { resetsAt: 2e9, utilization: 1 } }
-  const limited = await failedWith()
-  limits = { five_hour: { resetsAt: 2e9, utilization: 0.5 } }
+  answer = () => Promise.reject(new Error('Agent crashed'))
   const unanswered = await failedWith()
 
   const agent = { id: 'agent-row', kind: 'agent', name: 'Claude Code' }
-  expect([signedOut, limited, unanswered]).toEqual([
+  expect([signedOut, unanswered]).toEqual([
     { ...agent, status: 'invalid' },
-    { ...agent, status: 'limited' },
     { ...agent, status: 'unavailable' },
   ])
+  expect(recorded).toMatchObject([
+    { id: 'agent-row', status: 'invalid' },
+    { id: 'agent-row', status: 'unavailable' },
+  ])
+})
+
+test('a plan limit waits for the user instead of spending on the next provider, before and after the first word', async () => {
+  answer = () => Promise.resolve({ kind: 'limited', resetsAt: 5000 })
+  const limited = {
+    _tag: 'AgentLimited',
+    providerId: 'agent-row',
+    resetsAt: 5000,
+  }
+  await expect(Array.fromAsync(await send())).rejects.toMatchObject(limited)
+  answer = () => {
+    say('Renaming')
+    return Promise.resolve({ kind: 'limited', resetsAt: 5000 })
+  }
+  await expect(Array.fromAsync(await send())).rejects.toMatchObject(limited)
+
+  expect(fallBack).not.toHaveBeenCalled()
+  expect(recorded).toMatchObject([
+    { id: 'agent-row', status: 'limited' },
+    { id: 'agent-row', status: 'limited' },
+  ])
+})
+
+test('a limit that does not say when it resets takes the last reset of the limits reached', async () => {
+  answer = () => Promise.resolve({ kind: 'limited', resetsAt: null })
+  limits = [
+    { label: '5-hour limit', resetsAt: 1000, used: 100 },
+    { label: 'Weekly limit', resetsAt: 2000, used: 100 },
+    { label: 'Weekly Opus limit', resetsAt: 3000, used: 40 },
+  ]
+
+  await expect(Array.fromAsync(await send())).rejects.toMatchObject({
+    resetsAt: 2000,
+  })
+})
+
+test('an agent that words its failure as an answer hands the turn on, or shows the error after real words', async () => {
+  const failed = { kind: 'failed', message: 'stream disconnected' } as const
+  answer = () => Promise.resolve(failed)
+  expect(await failedWith()).toMatchObject({ status: 'unavailable' })
+
+  answer = () => {
+    say('Renaming')
+    return Promise.resolve(failed)
+  }
+  await expect(Array.fromAsync(await send())).rejects.toThrow(
+    'stream disconnected'
+  )
+})
+
+test('a chat another window is answering is no failure of the agent', async () => {
+  answer = () => Promise.reject(new Error(AGENT_BUSY_ERROR))
+
+  await expect(Array.fromAsync(await send())).rejects.toThrow(AGENT_BUSY_ERROR)
+  expect(fallBack).not.toHaveBeenCalled()
+  expect(recorded).toHaveLength(0)
 })
 
 test('an agent that ends its turn without a word, or only an empty one, fails like any other and hands the turn on', async () => {
   const silent = await failedWith()
   answer = () => {
     say('')
-    return Promise.resolve('end_turn')
+    return Promise.resolve(done())
   }
   const blank = await failedWith()
 
@@ -219,11 +290,25 @@ test('an agent that ends its turn without a word, or only an empty one, fails li
   ])
 })
 
+test('what the agent reports about its answer ends it', async () => {
+  answer = () => {
+    say('Renaming')
+    return Promise.resolve(done({ model: 'Opus 5.5', tokens: 1200 }))
+  }
+
+  const output = await Array.fromAsync(await send())
+
+  expect(output.at(-1)).toMatchObject({
+    messageMetadata: { agent: { model: 'Opus 5.5', tokens: 1200 } },
+    type: 'finish',
+  })
+})
+
 test('an empty first word does not count, the next real one answers', async () => {
   answer = () => {
     say('')
     say('Renaming')
-    return Promise.resolve('end_turn')
+    return Promise.resolve(done())
   }
 
   const output = await Array.fromAsync(await send())
@@ -244,7 +329,7 @@ test('a word or an end that comes after the first-word timeout stays out of the 
   answer = async () => {
     await Bun.sleep(40)
     say('Late')
-    return 'end_turn'
+    return done()
   }
 
   const output = await Array.fromAsync(await send())
@@ -256,12 +341,12 @@ test('a word or an end that comes after the first-word timeout stays out of the 
 })
 
 test('Stop before the first word is not a failure and hands nothing on', async () => {
-  const stopped = Promise.withResolvers<string>()
+  const stopped = Promise.withResolvers<Reply>()
   answer = () => stopped.promise
   const stream = await send()
   await Bun.sleep(1)
   await stream.cancel()
-  stopped.resolve('cancelled')
+  stopped.resolve(done())
   await Bun.sleep(40)
 
   expect(fallBack).not.toHaveBeenCalled()
@@ -315,12 +400,12 @@ test('an answer asks for an AI title only in a chat not pinned to its agent', as
 test('a message sent right after Stop waits until the agent takes the cancel', async () => {
   const cancel = Promise.withResolvers()
   cancelled = cancel.promise
-  answer = () => Promise.withResolvers<string>().promise
+  answer = () => Promise.withResolvers<Reply>().promise
   const stopped = await send()
   await Bun.sleep(1)
   await stopped.cancel()
 
-  answer = () => Promise.resolve('end_turn')
+  answer = () => Promise.resolve(done())
   const next = Array.fromAsync(await send())
   await Bun.sleep(1)
   expect(prompts).toHaveLength(1)

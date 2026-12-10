@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { ProviderFailure } from '@tamery/ai/errors'
 import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
-import { CurrentSession, Payer } from '@tamery/api-contract/context'
+import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
@@ -21,13 +21,26 @@ import { ChatPersist } from './persist'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 
+const PINNED = '0190a000-0000-7000-8000-000000000002'
 const previous = { summary: 'earlier', throughMessageId: 'old' }
 const compactChat = mock()
+const pays = (key: string) => ({
+  answer: (
+    _scope: unknown,
+    attempt: (provider: unknown, telemetry: unknown) => unknown
+  ) =>
+    (attempt({ key }, {}) as Effect.Effect<unknown>).pipe(
+      Effect.map(Option.some)
+    ),
+})
+const payFor = mock((_access: unknown, id: string) =>
+  Effect.succeed(id === PINNED ? pays('pinned') : null)
+)
 const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AiProviders, {} as never),
+        Layer.succeed(AiProviders, { payFor } as never),
         Layer.succeed(Attachments, {
           forModel: (history: unknown) => Effect.succeed(history),
         } as never),
@@ -50,11 +63,11 @@ const runtime = ManagedRuntime.make(
   )
 )
 
-const run = () =>
+const run = (providerId?: string) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('CompactChat'), (handler) =>
       handler(
-        { chatId: '0190a000-0000-7000-8000-000000000001' },
+        { chatId: '0190a000-0000-7000-8000-000000000001', providerId },
         {
           client: new Rpc.ServerClient(0),
           headers: Headers.empty,
@@ -63,14 +76,10 @@ const run = () =>
         }
       )
     ).pipe(
-      Effect.provideService(Payer, {
-        answer: (
-          _scope: unknown,
-          attempt: (provider: unknown, telemetry: unknown) => unknown
-        ) =>
-          (attempt({ key: 'key' }, {}) as Effect.Effect<unknown>).pipe(
-            Effect.map(Option.some)
-          ),
+      Effect.provideService(Payer, pays('key') as never),
+      Effect.provideService(AiAccess, {
+        aiProviders: [],
+        subscription: null,
       } as never),
       Effect.provideService(CurrentSession, { user: { id: 'member' } } as never)
     )
@@ -97,4 +106,16 @@ test('a provider failure is an error, never a quiet success', async () => {
   await expect(run()).rejects.toMatchObject({
     message: 'Compacting failed. Try again.',
   })
+})
+
+test('a pinned chat is compacted by its own provider, or not at all', async () => {
+  compactChat.mockClear()
+  compactChat.mockReturnValue(Effect.succeed(previous))
+  await run(PINNED)
+  expect(compactChat.mock.calls[0]?.[0]).toMatchObject({ key: 'pinned' })
+
+  await expect(
+    run('0190a000-0000-7000-8000-000000000003')
+  ).rejects.toMatchObject({ _tag: 'PinnedProviderUnavailable' })
+  expect(compactChat).toHaveBeenCalledTimes(1)
 })

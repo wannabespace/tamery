@@ -30,6 +30,12 @@ export const AGENT_SIGNED_OUT_ERROR =
 export const isAgentSignedOut = (error: unknown) =>
   error instanceof Error && error.message === AGENT_SIGNED_OUT_ERROR
 
+export const AGENT_BUSY_ERROR =
+  'This chat is already answering in another window.'
+
+export const isAgentBusy = (error: unknown) =>
+  error instanceof Error && error.message === AGENT_BUSY_ERROR
+
 export const TAMERY_CREDITS = 'Tamery credits'
 
 export const CUSTOM_ENDPOINT = 'Custom endpoint'

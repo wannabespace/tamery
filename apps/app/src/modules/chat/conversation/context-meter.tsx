@@ -21,15 +21,11 @@ import { Spinner } from '@tamery/ui/components/spinner'
 
 import { authClient } from '~/core/auth/auth'
 import { CompactAtField } from '~/core/settings/compact-at-field'
+import { formatTokens } from '~/utils/tokens'
 
 import { chatActions } from '../list/chat-actions'
 import { ChatCost } from './chat-cost'
 import { ContextRing } from './context-ring'
-
-const formatTokens = (tokens: number) =>
-  tokens >= 1_000_000
-    ? `${(tokens / 1_000_000).toFixed(1)}M`
-    : `${Math.round(tokens / 1000)}K`
 
 export const ContextMeter = ({
   chatId,
@@ -67,7 +63,7 @@ export const ContextMeter = ({
           />
         }
       >
-        <ContextRing isCompacting={isCompacting} share={share} />
+        {isCompacting ? <Spinner /> : <ContextRing share={share} />}
       </PopoverTrigger>
       <PopoverContent side="top" align="end">
         <div className="flex flex-col gap-3 text-sm">
