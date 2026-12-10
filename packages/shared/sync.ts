@@ -13,12 +13,11 @@ const RESUBSCRIBE = Schedule.spaced('1 second')
 
 interface SyncLoopOptions<T extends { updatedAt: Date }, R> {
   collection: {
-    _state: { syncedData: { values: () => Iterable<T> } }
+    base: Iterable<[string, T]>
     toArrayWhenReady: () => Promise<unknown>
   }
   events: Stream.Stream<SyncMessage<T>, unknown, R>
   firstSync: Deferred.Deferred<undefined>
-  getKey: (item: T) => string
   isOnline: () => boolean
   onUnauthorized?: () => void
   report: (failure: unknown) => void
@@ -42,9 +41,9 @@ export const syncLoop = <T extends { updatedAt: Date }, R>(
       // WARN(race): Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
       Effect.andThen(() =>
         options.sync(
-          [...options.collection._state.syncedData.values()].map((item) => ({
-            id: options.getKey(item),
-            updatedAt: item.updatedAt,
+          Array.from(options.collection.base, ([id, { updatedAt }]) => ({
+            id,
+            updatedAt,
           }))
         )
       ),

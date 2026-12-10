@@ -118,7 +118,6 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           collection,
           events: config.events,
           firstSync,
-          getKey: config.getKey,
           isOnline: () => navigator.onLine,
           report: (failure) => posthog.captureException(failure),
           sync: config.sync,
