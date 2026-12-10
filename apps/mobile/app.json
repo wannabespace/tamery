@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "com.wannabespace.tamery.mobile",
+      "bundleIdentifier": "com.wannabespace.tamery",
       "supportsTablet": false,
       "infoPlist": {
         "NSAppTransportSecurity": {
