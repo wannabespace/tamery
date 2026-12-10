@@ -124,15 +124,24 @@ const Table = ({ token }: { token: Tokens.Table }) => {
           <View
             key={rowIndex}
             style={{
-              backgroundColor: rowIndex === 0 ? colors.accent : undefined,
+              borderTopColor: colors.border,
+              borderTopWidth: rowIndex === 0 ? 0 : StyleSheet.hairlineWidth,
               flexDirection: 'row',
             }}
           >
             {row.map((cell, cellIndex) => (
-              <View key={cellIndex} style={{ minWidth: 96, padding: space(2) }}>
+              <View
+                key={cellIndex}
+                style={{
+                  minWidth: 96,
+                  paddingHorizontal: space(3),
+                  paddingVertical: space(2),
+                }}
+              >
                 <Text
                   size="xs"
-                  weight={rowIndex === 0 ? 'semibold' : 'regular'}
+                  tone={rowIndex === 0 ? 'mutedForeground' : 'foreground'}
+                  weight={rowIndex === 0 ? 'medium' : 'regular'}
                 >
                   <Inline tokens={cell.tokens} />
                 </Text>

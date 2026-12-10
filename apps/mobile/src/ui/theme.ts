@@ -82,6 +82,8 @@ export const textSizes = {
   xs: { fontSize: 13, lineHeight: 18 },
 }
 
+export const maxFontScale = { body: 2, data: 1.3, display: 1.25 }
+
 export const motion = {
   duration: { base: 200, fast: 150, press: 120, slow: 300 },
   easing: Easing.bezier(0.32, 0.72, 0, 1),

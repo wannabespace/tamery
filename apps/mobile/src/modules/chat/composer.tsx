@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Glass } from '~/ui/glass'
 import { GlassIconButton } from '~/ui/glass-icon-button'
-import { fonts, space, textSizes, useTheme } from '~/ui/theme'
+import { fonts, maxFontScale, space, textSizes, useTheme } from '~/ui/theme'
 import { useKeyboardHeight } from '~/ui/use-keyboard-height'
 
 interface ComposerProps {
@@ -50,6 +50,7 @@ export const Composer = ({
         }}
       >
         <TextInput
+          maxFontSizeMultiplier={maxFontScale.body}
           editable={!disabled}
           multiline
           onChangeText={setValue}

@@ -6,7 +6,6 @@ import { EngineIcon } from '~/modules/connections/engine-icon'
 import { useFirstSync } from '~/modules/session/use-first-sync'
 import { useWorkspaces } from '~/modules/workspace/use-workspaces'
 import { WorkspaceChip } from '~/modules/workspace/workspace-chip'
-import { Chip } from '~/ui/chip'
 import { EmptyState } from '~/ui/empty-state'
 import { ListRow } from '~/ui/list-row'
 import { ListSection } from '~/ui/list-section'
@@ -54,7 +53,11 @@ export const SavedScreen = () => {
             }
             key={query.id}
             accessory={
-              <Chip color={connection.color} label={connection.name} />
+              <StatusPill
+                color={connection.color}
+                label={connection.name}
+                tone="mutedForeground"
+              />
             }
             leading={
               <EngineIcon

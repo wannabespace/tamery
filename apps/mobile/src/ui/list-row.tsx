@@ -8,6 +8,7 @@ import { space, useTheme } from './theme'
 export const LEADING_WIDTH = 36
 
 interface ListRowProps {
+  accessibilityLabel?: string
   accessory?: ReactNode
   badge?: ReactNode
   chevron?: boolean
@@ -22,6 +23,7 @@ interface ListRowProps {
 }
 
 export const ListRow = ({
+  accessibilityLabel,
   accessory,
   badge,
   chevron,
@@ -38,7 +40,10 @@ export const ListRow = ({
 
   return (
     <Pressable
-      accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
+      accessibilityLabel={
+        accessibilityLabel ??
+        [title, subtitle, value].filter(Boolean).join(', ')
+      }
       accessibilityRole={onPress ? 'button' : undefined}
       disabled={disabled || !onPress}
       onPress={onPress}

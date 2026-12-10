@@ -2,53 +2,57 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
-import { radius, space, useTheme } from '~/ui/theme'
+import { space, useTheme } from '~/ui/theme'
 
 type ResultSets = ChatTools['query']['output']
 
 const MAX_ROWS = 20
-const MAX_CELL = 60
+const MAX_COLUMN_WIDTH = 160
 
-const cellText = (value: unknown) => {
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
-  return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL)}…` : text
+const cellText = (value: unknown) =>
+  typeof value === 'string' ? value : JSON.stringify(value)
+
+const Column = ({ name, values }: { name: string; values: unknown[] }) => {
+  const { colors } = useTheme()
+  const filled = values.filter((value) => value !== null)
+  const isNumeric =
+    filled.length > 0 && filled.every((value) => typeof value === 'number')
+  const cell = {
+    alignItems: isNumeric ? ('flex-end' as const) : ('flex-start' as const),
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space(3),
+    paddingVertical: space(2),
+  }
+
+  return (
+    <View style={{ maxWidth: isNumeric ? undefined : MAX_COLUMN_WIDTH }}>
+      <View style={{ ...cell, borderTopWidth: 0 }}>
+        <Text
+          numberOfLines={1}
+          size="xs"
+          tone="mutedForeground"
+          weight="medium"
+        >
+          {name}
+        </Text>
+      </View>
+      {values.map((value, index) => (
+        <View key={index} style={cell}>
+          <Text
+            mono={isNumeric || value === null}
+            numberOfLines={1}
+            numeric
+            size="xs"
+            tone={value === null ? 'mutedForeground' : 'foreground'}
+          >
+            {value === null ? 'NULL' : cellText(value)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  )
 }
-
-const CHARACTER_WIDTH = 7.5
-const MIN_WIDTH = 64
-const MAX_WIDTH = 200
-
-const isNumber = (value: unknown) => typeof value === 'number'
-
-const Cell = ({
-  header,
-  value,
-  width,
-}: {
-  header?: boolean
-  value: unknown
-  width: number
-}) => (
-  <View
-    style={{
-      alignItems: isNumber(value) && !header ? 'flex-end' : 'flex-start',
-      paddingHorizontal: space(2.5),
-      paddingVertical: space(2),
-      width,
-    }}
-  >
-    <Text
-      mono={isNumber(value) && !header}
-      numberOfLines={isNumber(value) ? 1 : 2}
-      numeric
-      size="xs"
-      tone={header || value === null ? 'mutedForeground' : 'foreground'}
-      weight={header ? 'medium' : 'regular'}
-    >
-      {value === null ? 'NULL' : cellText(value)}
-    </Text>
-  </View>
-)
 
 export const ResultTable = ({ sets }: { sets: ResultSets }) => {
   const { colors } = useTheme()
@@ -66,64 +70,32 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
     )
   }
   const shown = set.rows.slice(0, MAX_ROWS)
-  const widths = set.columns.map((column, index) =>
-    Math.min(
-      MAX_WIDTH,
-      Math.max(
-        MIN_WIDTH,
-        (Math.max(
-          column.length,
-          ...shown.map((row) => cellText(row[index] ?? null).length)
-        ) +
-          3) *
-          CHARACTER_WIDTH
-      )
-    )
-  )
 
   return (
-    <View style={{ gap: space(1.5) }}>
+    <View style={{ gap: space(3), marginHorizontal: -space(3) }}>
       <ScrollView
         horizontal
+        showsHorizontalScrollIndicator={false}
         style={{
+          borderBottomWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
-          borderRadius: radius.lg,
-          borderWidth: StyleSheet.hairlineWidth,
-          flexGrow: 0,
+          borderTopWidth: StyleSheet.hairlineWidth,
         }}
       >
-        <View>
-          <View style={{ flexDirection: 'row' }}>
-            {set.columns.map((column, index) => (
-              <Cell
-                header
-                key={index}
-                value={column}
-                width={widths[index] ?? MIN_WIDTH}
-              />
-            ))}
-          </View>
-          {shown.map((row, rowIndex) => (
-            <View
-              key={rowIndex}
-              style={{
-                borderTopColor: colors.border,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                flexDirection: 'row',
-              }}
-            >
-              {set.columns.map((_, cellIndex) => (
-                <Cell
-                  key={cellIndex}
-                  value={row[cellIndex] ?? null}
-                  width={widths[cellIndex] ?? MIN_WIDTH}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
+        {set.columns.map((column, index) => (
+          <Column
+            key={index}
+            name={column}
+            values={shown.map((row) => row[index] ?? null)}
+          />
+        ))}
       </ScrollView>
-      <Text size="xs" tone="mutedForeground">
+      <Text
+        numeric
+        size="xs"
+        style={{ paddingHorizontal: space(3) }}
+        tone="mutedForeground"
+      >
         {set.rows.length} {set.rows.length === 1 ? 'row' : 'rows'}
         {set.rows.length > shown.length ? `, first ${shown.length} shown` : ''}
         {set.truncated ? ', more than the phone loads' : ''}

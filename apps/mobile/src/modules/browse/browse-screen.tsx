@@ -28,7 +28,7 @@ import { useRelations } from './use-relations'
 
 const KIND_LABELS = {
   'materialized view': 'Materialized view',
-  table: undefined,
+  table: 'Table',
   view: 'View',
 }
 
@@ -89,6 +89,7 @@ const BrowseBody = ({
           <ListSection key={schema} title={schema}>
             {relations.map((relation, index) => (
               <ListRow
+                accessibilityLabel={`${relation.name}, ${KIND_LABELS[relation.kind]}`}
                 chevron
                 key={relation.name}
                 leading={<RelationIcon kind={relation.kind} />}
@@ -105,7 +106,11 @@ const BrowseBody = ({
                   })
                 }
                 separated={index < relations.length - 1}
-                subtitle={KIND_LABELS[relation.kind]}
+                subtitle={
+                  relation.kind === 'table'
+                    ? undefined
+                    : KIND_LABELS[relation.kind]
+                }
                 title={relation.name}
               />
             ))}

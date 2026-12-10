@@ -4,7 +4,6 @@ import type { Availability } from '~/core/connection/availability'
 import { AVAILABILITY_LABELS } from '~/core/connection/availability'
 import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
-import { Chip } from '~/ui/chip'
 import { ListRow } from '~/ui/list-row'
 import { StatusPill } from '~/ui/status-pill'
 
@@ -32,7 +31,11 @@ const Badge = ({
     )
   }
   return connection.label ? (
-    <Chip color={connection.color} label={connection.label} />
+    <StatusPill
+      color={connection.color}
+      label={connection.label}
+      tone="mutedForeground"
+    />
   ) : null
 }
 

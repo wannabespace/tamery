@@ -1,7 +1,7 @@
 import { Text as NativeText } from 'react-native'
 import type { TextProps as NativeTextProps } from 'react-native'
 
-import { fonts, textSizes, useTheme } from './theme'
+import { fonts, maxFontScale, textSizes, useTheme } from './theme'
 import type { ColorName } from './theme'
 
 interface TextProps extends NativeTextProps {
@@ -34,7 +34,9 @@ export const Text = ({
 
   return (
     <NativeText
-      maxFontSizeMultiplier={DISPLAY_SIZES.has(size) ? 1.25 : 2}
+      maxFontSizeMultiplier={
+        DISPLAY_SIZES.has(size) ? maxFontScale.display : maxFontScale.body
+      }
       style={[
         textSizes[size],
         {

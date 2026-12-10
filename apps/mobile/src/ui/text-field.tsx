@@ -1,13 +1,21 @@
 import { TextInput } from 'react-native'
 import type { TextInputProps } from 'react-native'
 
-import { fonts, radius, space, textSizes, useTheme } from './theme'
+import {
+  fonts,
+  maxFontScale,
+  radius,
+  space,
+  textSizes,
+  useTheme,
+} from './theme'
 
 export const TextField = ({ style, ...props }: TextInputProps) => {
   const { colors } = useTheme()
 
   return (
     <TextInput
+      maxFontSizeMultiplier={maxFontScale.body}
       autoCapitalize="none"
       autoCorrect={false}
       placeholderTextColor={colors.mutedForeground}

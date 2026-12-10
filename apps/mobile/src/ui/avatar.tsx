@@ -31,7 +31,7 @@ export const Avatar = ({ name, size = 28 }: AvatarProps) => {
         tone="primary"
         weight="semibold"
       >
-        {[...name.trim()][0]?.toUpperCase() ?? '?'}
+        {(/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '?').toUpperCase()}
       </Text>
     </View>
   )

@@ -4,7 +4,10 @@ import { Text } from './text'
 import type { ColorName } from './theme'
 import { space, useTheme } from './theme'
 
+const HEX = /^#[\da-f]{6}$/iu
+
 interface StatusPillProps {
+  color?: string | null
   label: string
   tone: Extract<
     ColorName,
@@ -12,7 +15,7 @@ interface StatusPillProps {
   >
 }
 
-export const StatusPill = ({ label, tone }: StatusPillProps) => {
+export const StatusPill = ({ color, label, tone }: StatusPillProps) => {
   const { colors } = useTheme()
 
   return (
@@ -20,19 +23,24 @@ export const StatusPill = ({ label, tone }: StatusPillProps) => {
       style={{
         alignItems: 'center',
         flexDirection: 'row',
-        flexShrink: 0,
+        flexShrink: 1,
         gap: space(1.5),
       }}
     >
       <View
         style={{
-          backgroundColor: colors[tone],
+          backgroundColor: color && HEX.test(color) ? color : colors[tone],
           borderRadius: 3,
           height: 6,
           width: 6,
         }}
       />
-      <Text size="xs" tone={tone === 'mutedForeground' ? tone : 'foreground'}>
+      <Text
+        numberOfLines={1}
+        size="xs"
+        style={{ flexShrink: 1 }}
+        tone={tone === 'mutedForeground' ? tone : 'foreground'}
+      >
         {label}
       </Text>
     </View>

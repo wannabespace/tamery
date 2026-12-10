@@ -76,35 +76,37 @@ export const UsageScreen = () => {
           value={show(credits, ({ balance }) => money(balance))}
         />
       </ListSection>
-      <ListSection title="AI providers">
-        {providers.map((provider, index) => (
-          <ListRow
-            badge={
-              provider.status ? (
-                <StatusPill
-                  label={STATUS_LABELS[provider.status]}
-                  tone="warning"
-                />
-              ) : (
-                <StatusPill
-                  label={provider.enabled ? 'On' : 'Off'}
-                  tone={provider.enabled ? 'success' : 'mutedForeground'}
-                />
-              )
-            }
-            key={provider.id}
-            separated={index < providers.length - 1}
-            subtitle={
-              provider.kind === 'tamery' ? 'Tamery credits' : 'Your own key'
-            }
-            title={
-              provider.kind === 'tamery'
-                ? 'Tamery'
-                : (provider.name ?? provider.kind)
-            }
-          />
-        ))}
-      </ListSection>
+      {providers.length > 0 ? (
+        <ListSection title="AI providers">
+          {providers.map((provider, index) => (
+            <ListRow
+              badge={
+                provider.status ? (
+                  <StatusPill
+                    label={STATUS_LABELS[provider.status]}
+                    tone="warning"
+                  />
+                ) : (
+                  <StatusPill
+                    label={provider.enabled ? 'On' : 'Off'}
+                    tone={provider.enabled ? 'success' : 'mutedForeground'}
+                  />
+                )
+              }
+              key={provider.id}
+              separated={index < providers.length - 1}
+              subtitle={
+                provider.kind === 'tamery' ? 'Tamery credits' : 'Your own key'
+              }
+              title={
+                provider.kind === 'tamery'
+                  ? 'Tamery'
+                  : (provider.name ?? provider.kind)
+              }
+            />
+          ))}
+        </ListSection>
+      ) : null}
       <GlassButton
         label="Manage AI providers and credits"
         onPress={() => {

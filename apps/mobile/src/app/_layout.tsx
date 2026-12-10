@@ -40,6 +40,15 @@ export default function RootLayout() {
         <Stack.Protected guard={isSignedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
+            name="cell"
+            options={{
+              contentStyle: { backgroundColor: 'transparent' },
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+            }}
+          />
+          <Stack.Screen
             name="settings"
             options={{
               headerShown: true,

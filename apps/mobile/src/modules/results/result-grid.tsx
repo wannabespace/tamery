@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   FlatList,
   PixelRatio,
@@ -14,18 +14,17 @@ import { posthog } from '~/core/analytics/posthog'
 import { getCell, getPreview } from '~/core/browse/cell'
 import type { Cell } from '~/core/browse/cell'
 import { Text } from '~/ui/text'
-import { space, useTheme } from '~/ui/theme'
+import { maxFontScale, space, useTheme } from '~/ui/theme'
 import type { ColorName } from '~/ui/theme'
 
-import { CellSheet } from './cell-sheet'
-import type { CellSelection } from './cell-sheet'
+import { openCell } from './cell-sheet'
 
-const FONT_SCALE = Math.min(PixelRatio.getFontScale(), 1.3)
+const FONT_SCALE = Math.min(PixelRatio.getFontScale(), maxFontScale.data)
 const ROW_HEIGHT = Math.round(44 * FONT_SCALE)
 const HEADER_HEIGHT = Math.round(36 * FONT_SCALE)
 const MIN_COLUMN_WIDTH = 96
 const MAX_COLUMN_WIDTH = 260
-const CHARACTER_WIDTH = 8
+const CHARACTER_WIDTH = 8.5 * FONT_SCALE
 const MEASURED_ROWS = 40
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu
@@ -91,7 +90,7 @@ const CellValue = ({
   if (cell.kind === 'null') {
     return (
       <Text
-        maxFontSizeMultiplier={1.3}
+        maxFontSizeMultiplier={maxFontScale.data}
         mono
         size="2xs"
         style={{ opacity: 0.6 }}
@@ -112,7 +111,7 @@ const CellValue = ({
             width: 8,
           }}
         />
-        <Text maxFontSizeMultiplier={1.3} mono size="sm">
+        <Text maxFontSizeMultiplier={maxFontScale.data} mono size="sm">
           {preview}
         </Text>
       </View>
@@ -128,7 +127,7 @@ const CellValue = ({
 
   return (
     <Text
-      maxFontSizeMultiplier={1.3}
+      maxFontSizeMultiplier={maxFontScale.data}
       mono={mono}
       numberOfLines={1}
       numeric
@@ -162,7 +161,6 @@ export const ResultGrid = ({
       ),
     [cells, columns, rows]
   )
-  const [selection, setSelection] = useState<CellSelection | null>(null)
   const { width: screenWidth } = useWindowDimensions()
   const measured = useMemo(() => measure(columns, cells), [cells, columns])
   const measuredTotal = measured.reduce((sum, width) => sum + width, 0)
@@ -200,7 +198,7 @@ export const ResultGrid = ({
                 }}
               >
                 <Text
-                  maxFontSizeMultiplier={1.3}
+                  maxFontSizeMultiplier={maxFontScale.data}
                   numberOfLines={1}
                   size="xs"
                   style={{ flexShrink: 1 }}
@@ -236,9 +234,10 @@ export const ResultGrid = ({
                 {item.map((cell, index) => (
                   <Pressable
                     accessibilityLabel={`${columns[index]}, ${getPreview(cell)}`}
+                    accessibilityRole="button"
                     key={index}
                     onPress={() => {
-                      setSelection({ cell, column: columns[index] ?? '' })
+                      openCell({ cell, column: columns[index] ?? '' })
                       void posthog.capture('cell_opened')
                     }}
                     style={({ pressed }) => ({
@@ -261,9 +260,6 @@ export const ResultGrid = ({
           />
         </View>
       </ScrollView>
-      {selection ? (
-        <CellSheet onClose={() => setSelection(null)} selection={selection} />
-      ) : null}
     </View>
   )
 }

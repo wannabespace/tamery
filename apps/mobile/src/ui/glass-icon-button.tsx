@@ -3,6 +3,7 @@ import { Pressable } from 'react-native'
 
 import { Glass } from './glass'
 import { Icon } from './icon'
+import type { ColorName } from './theme'
 import { useTheme } from './theme'
 
 interface GlassIconButtonProps {
@@ -23,6 +24,13 @@ export const GlassIconButton = ({
   size = 44,
 }: GlassIconButtonProps) => {
   const { colors } = useTheme()
+  const tinted = prominent && !disabled
+  let tone: ColorName = 'foreground'
+  if (disabled) {
+    tone = 'mutedForeground'
+  } else if (prominent) {
+    tone = 'primaryForeground'
+  }
 
   return (
     <Pressable
@@ -31,7 +39,6 @@ export const GlassIconButton = ({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{ opacity: disabled ? 0.5 : 1 }}
     >
       <Glass
         isInteractive
@@ -41,13 +48,9 @@ export const GlassIconButton = ({
           justifyContent: 'center',
           width: size,
         }}
-        tintColor={prominent ? colors.primary : undefined}
+        tintColor={tinted ? colors.primary : undefined}
       >
-        <Icon
-          name={icon}
-          size={size < 44 ? 16 : 22}
-          tone={prominent ? 'primaryForeground' : 'foreground'}
-        />
+        <Icon name={icon} size={size < 44 ? 16 : 22} tone={tone} />
       </Glass>
     </Pressable>
   )

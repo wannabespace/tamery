@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import { Icon } from '~/ui/icon'
 import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
-import { fonts, radius, space, textSizes, useTheme } from '~/ui/theme'
+import { radius, space, useTheme } from '~/ui/theme'
 
 export const ToolCard = ({
   children,
@@ -50,24 +50,8 @@ export const ToolCard = ({
   )
 }
 
-export const Statement = ({ text }: { text: string }) => {
-  const { colors } = useTheme()
-
-  return (
-    <View
-      style={{
-        backgroundColor: colors.body,
-        borderRadius: radius.md,
-        padding: space(3),
-      }}
-    >
-      <Text
-        selectable
-        style={{ ...textSizes.xs, fontFamily: fonts.mono }}
-        tone="foreground"
-      >
-        {text}
-      </Text>
-    </View>
-  )
-}
+export const Statement = ({ text }: { text: string }) => (
+  <Text mono selectable size="xs">
+    {text}
+  </Text>
+)

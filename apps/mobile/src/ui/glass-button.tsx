@@ -28,8 +28,11 @@ export const GlassButton = ({
 }: GlassButtonProps) => {
   const { colors } = useTheme()
   const blocked = disabled || loading
+  const tinted = prominent && !disabled
   let tone: ColorName = 'foreground'
-  if (prominent) {
+  if (disabled) {
+    tone = 'mutedForeground'
+  } else if (prominent) {
     tone = 'primaryForeground'
   } else if (destructive) {
     tone = 'destructive'
@@ -47,7 +50,6 @@ export const GlassButton = ({
         }
         onPress?.()
       }}
-      style={{ opacity: disabled ? 0.45 : 1 }}
     >
       <Glass
         isInteractive
@@ -57,19 +59,19 @@ export const GlassButton = ({
           justifyContent: 'center',
           paddingHorizontal: space(compact ? 6 : 5),
         }}
-        tintColor={prominent ? colors.primary : undefined}
+        tintColor={tinted ? colors.primary : undefined}
       >
         {loading ? (
           <Pinwheel
             size={compact ? 20 : 24}
-            variant={prominent ? 'glass' : 'brand'}
+            variant={tinted ? 'glass' : 'brand'}
           />
         ) : (
           <Text
             numberOfLines={1}
             size="base"
             tone={tone}
-            weight={prominent ? 'semibold' : 'medium'}
+            weight={tinted ? 'semibold' : 'medium'}
           >
             {label}
           </Text>

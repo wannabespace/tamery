@@ -1,13 +1,14 @@
 import { TextInput } from 'react-native'
 import type { TextInputProps } from 'react-native'
 
-import { fonts, space, textSizes, useTheme } from './theme'
+import { fonts, maxFontScale, space, textSizes, useTheme } from './theme'
 
 export const CodeField = ({ style, ...props }: TextInputProps) => {
   const { colors } = useTheme()
 
   return (
     <TextInput
+      maxFontSizeMultiplier={maxFontScale.body}
       autoCapitalize="none"
       autoCorrect={false}
       multiline

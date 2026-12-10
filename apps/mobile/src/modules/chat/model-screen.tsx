@@ -132,7 +132,9 @@ export const ModelScreen = () => {
           </View>
         ) : null}
         {isError ? (
-          <ListRow separated={false} title="Couldn’t load the models" />
+          <Text size="sm" style={{ padding: space(4) }} tone="mutedForeground">
+            Couldn’t load the models
+          </Text>
         ) : null}
       </ListSection>
       {current && current.efforts.length > 1 ? (
