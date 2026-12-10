@@ -25,9 +25,9 @@ import { queryClient } from '~/core/api/query-client'
 import { runtime } from '~/core/runtime/runtime'
 
 import type { StatementSource } from '../results/statement-card'
+import { autoApprovalsStore, estimateKey } from '../session/chat-client'
 import { approvalModeValue, hasDecidedChangeValue } from '../stores'
 import type { ToolPartActions } from '../tools/chat-tool-types'
-import { autoApprovalsStore, estimateKey } from './auto-approval'
 
 const AUTO_NOTES = { checking: 'Auto is checking', run: 'Auto is running it' }
 
@@ -80,7 +80,6 @@ export const WriteApproval = ({
   const isRunning =
     useIsMutating({ mutationKey: runKey }) > 0 || approval === 'run'
   const run = useMutation({
-    meta: { event: 'ai_chat_write_run' },
     mutationKey: runKey,
     mutationFn: async () => {
       await queryClient.cancelQueries({ queryKey: estimateKey(toolCallId) })

@@ -25,7 +25,7 @@ import { useConnectionContext } from '~/core/connection/route'
 
 import { useLiveStatus } from '../chat-links/use-live-status'
 import { openChat } from '../open-chat'
-import { getChatInstance } from '../session/chat-instance'
+import { getChatInstance } from '../session/chat-client'
 import { chatActions } from './chat-actions'
 
 export type ChatStatus = 'failed' | 'unread' | 'waiting' | 'working'

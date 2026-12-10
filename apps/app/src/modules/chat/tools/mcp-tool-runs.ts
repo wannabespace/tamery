@@ -8,7 +8,7 @@ import { createStore } from 'seitu'
 import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 
-import { toolCallClaims } from './tool-call-claim'
+import { toolCallClaims } from '../session/chat-client'
 
 type AppChat = Chat<AppUIMessage>
 

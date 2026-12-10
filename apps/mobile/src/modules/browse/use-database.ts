@@ -1,9 +1,9 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import { router, useLocalSearchParams } from 'expo-router'
 import { ActionSheetIOS } from 'react-native'
 
 import { posthog } from '~/core/analytics/posthog'
 import { getDatabaseChoices } from '~/core/browse/databases'
-import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { ConnectionResource } from '~/core/connection/sync'
 
 export const useDatabase = (

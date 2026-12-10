@@ -156,3 +156,8 @@ export type DriverErrorClassification = DriverErrorCategory & {
   code: DriverErrorCode | null
   sqlState?: string | null
 }
+
+export class ConnectionStringNotFound extends Schema.TaggedError<ConnectionStringNotFound>()(
+  'ConnectionStringNotFound',
+  { message: Schema.String }
+) {}

@@ -1,57 +1,43 @@
 import { expect, mock, test } from 'bun:test'
 
+import { ApiClient } from '@tamery/api-contract/client'
+import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { createAutoApproval } from './auto-approval'
 
 const claim = mock(() => Effect.succeed(false))
 const judge = mock()
 const prepareWrite = mock(() =>
   Effect.succeed({
     additive: true,
-    connection: { type: 'postgres' },
-    kind: 'additive',
+    connection: { type: ConnectionType.Postgres },
+    kind: 'write' as const,
   })
 )
-
-mock.module('~/core/agent/database', () => ({
-  agentDatabase: { prepareWrite },
-}))
-mock.module('~/core/analytics/posthog', () => ({
-  posthog: { capture: mock() },
-}))
-mock.module('~/core/api/query-client', () => ({
-  queryClient: { cancelQueries: () => Promise.resolve() },
-}))
-mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
-mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/core/api/urls', () => ({
-  apiUrl: 'https://api.test',
-  proxyUrl: 'https://proxy.test',
-}))
-const { ApiClient } = await import('~/core/api/api')
-mock.module('~/core/runtime/runtime', () => ({
-  runtime: ManagedRuntime.make(
-    Layer.succeed(ApiClient, {
-      JudgeStatement: () => Effect.sync(judge),
-    } as never)
-  ),
-}))
-mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
 const skip = mock(() => Effect.void)
 const write = mock(() => Effect.void)
-mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: {
+
+const runtime = ManagedRuntime.make(
+  Layer.succeed(ApiClient, {
+    JudgeStatement: () => Effect.sync(judge),
+  } as never)
+)
+const { autoApprovalsStore, autoApprove } = createAutoApproval({
+  claims: { claim, isDecided: () => false } as never,
+  host: {
+    approvalMode: () => 'auto',
+    beforeRun: () => Effect.void,
+    capture: () => {},
+    prepareWrite,
+  },
+  toolRuns: {
     isStopped: () => false,
     signal: () => new AbortController().signal,
     skip,
     write,
-  },
-}))
-mock.module('../tools/tool-call-claim', () => ({
-  toolCallClaims: { claim, isDecided: () => false },
-}))
-
-const { runtime } = await import('~/core/runtime/runtime')
-const { autoApprove, autoApprovalsStore } = await import('./auto-approval')
+  } as never,
+})
 
 const approve = (toolCallId: string, statement: string) =>
   runtime.runPromise(
@@ -72,13 +58,14 @@ test('Auto never claims, judges or skips a statement using a safe storage entry'
   expect(autoApprovalsStore.get()).toEqual({})
 })
 
-test('Auto runs a statement without one that the judge clears', async () => {
+test('Auto runs a statement without one that the judge clears, then forgets the run', async () => {
   judge.mockImplementation(() => ({ autoRun: true, judge: 'claude' }))
 
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 
   expect(judge).toHaveBeenCalledTimes(1)
   expect(write).toHaveBeenCalledTimes(1)
+  expect(autoApprovalsStore.get()).not.toHaveProperty('plain')
 })
 
 test('a statement the judge declines to rate waits for Run unclaimed and is never judged again', async () => {
@@ -92,6 +79,18 @@ test('a statement the judge declines to rate waits for Run unclaimed and is neve
   expect(claim).not.toHaveBeenCalled()
   expect(skip).not.toHaveBeenCalled()
   expect(autoApprovalsStore.get()).not.toHaveProperty('unrated')
+})
+
+test('a statement the judge holds back is skipped, not run', async () => {
+  judge.mockClear()
+  write.mockClear()
+  judge.mockImplementation(() => ({ autoRun: false, judge: 'claude' }))
+
+  await approve('held', 'DELETE FROM payments')
+
+  expect(write).not.toHaveBeenCalled()
+  expect(skip).toHaveBeenCalledTimes(1)
+  expect(autoApprovalsStore.get()).not.toHaveProperty('held')
 })
 
 test('a statement that cannot be prepared is neither judged nor run', async () => {

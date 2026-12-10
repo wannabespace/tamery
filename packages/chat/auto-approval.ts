@@ -17,7 +17,7 @@ import type { ChatToolRuns } from './tool-runs'
 export interface ChatApprovalHost<R> {
   approvalMode: () => 'ask' | 'auto'
   beforeRun: (toolCallId: string) => Effect.Effect<void>
-  capture: (event: string, properties: Record<string, unknown>) => void
+  capture: (event: string, properties?: Record<string, unknown>) => void
   prepareWrite: (input: ChatTools['execute']['input']) => Effect.Effect<
     {
       additive: boolean
@@ -100,7 +100,8 @@ export const createAutoApproval = <R>({
               transcript,
             })
             .pipe(Effect.ignoreCause)
-        )
+        ),
+        Effect.ensuring(Effect.sync(() => forget(toolCallId)))
       )
     })
     const write = yield* Effect.exit(host.prepareWrite(input))

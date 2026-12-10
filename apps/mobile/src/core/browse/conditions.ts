@@ -1,11 +1,10 @@
+import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 import type {
   ActiveFilter,
   Filter,
   FilterOperator,
 } from '@tamery/shared/filters'
 import { FILTERS_LIST } from '@tamery/shared/filters'
-
-import type { PhoneDialect } from '../connection/availability'
 
 export type ConditionOperator =
   | 'between'

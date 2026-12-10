@@ -29,7 +29,7 @@ const start = (options: ReturnType<typeof syncCollectionOptions<Row>>) => {
   const cleanup = options.sync.sync({
     begin: () => writes.push('begin'),
     collection: {
-      _state: { syncedData: new Map() },
+      base: new Map(),
       toArrayWhenReady: () => Promise.resolve([]),
     },
     commit: () => writes.push('commit'),

@@ -1,10 +1,10 @@
+import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 import { router } from 'expo-router'
 import { createStore } from 'seitu'
 import { useSubscription } from 'seitu/react'
 
 import type { Condition } from '~/core/browse/conditions'
 import type { Sort, TableColumn } from '~/core/browse/rows'
-import type { PhoneDialect } from '~/core/connection/availability'
 
 export interface TableView {
   conditions: Condition[]

@@ -1,5 +1,6 @@
 import { ComputerIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { NOT_RESUMED } from '@tamery/chat/claims'
 import {
   Alert,
   AlertAction,
@@ -9,7 +10,6 @@ import {
 import { Button } from '@tamery/ui/components/button'
 
 import type { ChatSession } from '../session/use-chat-session'
-import { NOT_RESUMED } from '../tools/tool-call-claim'
 
 export const ChatUnreachable = ({
   calls,

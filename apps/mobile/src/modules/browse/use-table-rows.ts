@@ -1,3 +1,4 @@
+import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -17,7 +18,6 @@ import {
   toTableShape,
 } from '~/core/browse/rows'
 import { runQuery } from '~/core/browse/run'
-import type { PhoneDialect } from '~/core/connection/availability'
 import type { Connection } from '~/core/connection/sync'
 import { queryClient } from '~/core/query-client'
 

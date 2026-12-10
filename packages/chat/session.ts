@@ -5,6 +5,7 @@ import {
   awaitsUser,
   mergeMessages,
   messagesFromPartRows,
+  textFromMessage,
 } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { ApiClient } from '@tamery/api-contract/client'
@@ -12,6 +13,7 @@ import { omit } from '@tamery/shared/utils'
 import { eq, useLiveSuspenseQuery } from '@tanstack/react-db'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -23,6 +25,12 @@ import type { ChatCollections } from './transcript-query'
 import { transcriptQuery } from './transcript-query'
 
 const RESUME_RETRY_MS = 20_000
+
+export const userMessage = (text: string): AppUIMessage => ({
+  id: SecureRandom.uuidV7Unsafe(),
+  parts: [{ text, type: 'text' }],
+  role: 'user',
+})
 
 const isAnswering = (
   message: AppUIMessage | undefined,
@@ -253,7 +261,7 @@ export const createChatSession = <R>({
       lastMessage.parts.some(awaitsUser)
 
     // WARN(contract): The live copy wins over the synced one, so a resumed turn drops the stop its user message still carries.
-    const resume = () => {
+    const proceed = () => {
       toolRuns.proceed(chatId)
       return displayMessages.map((message) =>
         message === lastAsked
@@ -294,7 +302,7 @@ export const createChatSession = <R>({
           toolCallId: string
         }) =>
           runtime.runPromise(
-            toolRuns.reply({ ...data, chat: instance, transcript: resume() })
+            toolRuns.reply({ ...data, chat: instance, transcript: proceed() })
           ),
         auto: (data: {
           input: ChatTools['execute']['input']
@@ -325,7 +333,7 @@ export const createChatSession = <R>({
               connectionResourceId,
               input,
               toolCallId,
-              transcript: resume(),
+              transcript: proceed(),
             })
           ),
       },
@@ -343,14 +351,45 @@ export const createChatSession = <R>({
       messages,
       pausedBy: pausedBy({ isStopped, lastMessage, status }),
       pendingCalls,
-      regenerate,
+      proceed,
       replace: setReplacedIds,
-      resume,
+      resume: () => {
+        capture('ai_chat_continued')
+        void sendMessage(userMessage('Continue'))
+      },
+      retry: () => {
+        const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
+          messages,
+        })
+        capture('ai_chat_retried', { continuation: isContinuation })
+        // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
+        if (isContinuation) {
+          toolRuns.proceed(chatId)
+          void sendMessage()
+          return
+        }
+        if (messages.length > 0) {
+          void regenerate()
+          return
+        }
+        if (lastAsked) {
+          void sendMessage({
+            ...lastAsked,
+            metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
+          })
+        }
+      },
       seed: (seeded: AppUIMessage[]) => {
         instance.messages = seeded
       },
       sendMessage,
       status,
+      stop: () => {
+        capture('ai_chat_stopped')
+        void halt()
+      },
+      title:
+        chat?.title || (firstMessage ? textFromMessage(firstMessage) : null),
     }
   }
 

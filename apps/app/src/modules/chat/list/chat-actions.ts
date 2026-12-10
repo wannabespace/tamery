@@ -8,7 +8,7 @@ import { removeTabs } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { AiProvider } from '~/core/user/ai-providers'
 
-import { getChatInstance } from '../session/chat-instance'
+import { getChatInstance, toolRuns } from '../session/chat-client'
 import {
   chatDraftWrites,
   chatFilesStore,
@@ -16,7 +16,6 @@ import {
   unreadChatsValue,
 } from '../stores'
 import { chatTabId } from '../tab'
-import { chatToolRuns } from '../tools/chat-tools'
 
 export const chatActions = {
   remove: (resourceId: string, chatId: string) => {
@@ -35,7 +34,7 @@ export const chatActions = {
     void window.electron?.acp.close(chatId)
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
-      chatToolRuns.stop(chatId)
+      toolRuns.stop(chatId)
       void rpc.AbortChatStream.call({ chatId })
       void getChatInstance({ chatId, connectionResourceId: resourceId }).stop()
       mutateOffline(() => chatsCollection.delete(chatId))

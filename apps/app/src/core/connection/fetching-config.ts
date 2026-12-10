@@ -1,8 +1,8 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import { SSH_ELSEWHERE } from '@tamery/connection/ssh/params'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { ALL_SECRET_FIELDS } from '@tamery/shared/machine'
 
-import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { Connection } from '~/core/connection/sync'
 import { getNotPairedMessage } from '~/core/runtime/machine/not-paired'
 import type { MachineRoute, RunsOn } from '~/core/runtime/machine/pairing'

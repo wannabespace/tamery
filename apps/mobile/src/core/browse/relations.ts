@@ -1,7 +1,8 @@
-import type { Dialect } from '@tamery/shared/enums/connection-type'
-
-import type { PhoneDialect } from '../connection/availability'
-import { isPhoneDialect } from '../connection/availability'
+import type {
+  Dialect,
+  PhoneDialect,
+} from '@tamery/shared/enums/connection-type'
+import { isPhoneDialect } from '@tamery/shared/enums/connection-type'
 
 export type RelationKind = 'materialized view' | 'table' | 'view'
 

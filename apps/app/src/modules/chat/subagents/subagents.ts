@@ -15,11 +15,10 @@ import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
 
 import { getTurnEnd } from '../chat-links/chat-status'
-import { getChatInstance, onChatFinish } from '../session/chat-instance'
+import { getChatInstance, onHeldCall, toolRuns } from '../session/chat-client'
+import { onChatFinish } from '../session/chat-instance'
 import { deliverMessage } from '../session/deliver'
 import { chatQueueStore } from '../stores'
-import { chatToolRuns } from '../tools/chat-tools'
-import { onHeldCall } from '../tools/tool-call-claim'
 import { setSubagentStatus, subagentsStore } from './subagents-store'
 
 const MAX_RUNNING = 4
@@ -103,7 +102,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
       } else if (ended === 'done') {
         // WARN(race): Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
         const [next, ...rest] = chatQueueStore(chatId).get()
-        if (next && !chatToolRuns.isStopped(chatId)) {
+        if (next && !toolRuns.isStopped(chatId)) {
           chatQueueStore(chatId).set(rest)
           void runtime.runPromise(
             deliverMessage(
@@ -132,7 +131,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     setSubagentStatus(chatId, 'waiting')
   )
   const stopChild = () => {
-    chatToolRuns.stop(chatId)
+    toolRuns.stop(chatId)
     void child.stop()
     void runtime.runPromise(
       Effect.andThen(ApiClient, (api) => api.AbortChatStream({ chatId }))

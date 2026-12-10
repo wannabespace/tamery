@@ -122,17 +122,16 @@ mock.module('./reachability', () => ({
 
 const { runtime } = await import('~/core/runtime/runtime')
 const { DECLINED } = await import('@tamery/chat/errors')
-const { chatToolRuns, READ_ONLY, RELAYED_OWN_ONLY } =
-  await import('./chat-tools')
+const { READ_ONLY, RELAYED_OWN_ONLY } = await import('@tamery/chat/tool-runs')
+const { NOT_RESUMED } = await import('@tamery/chat/claims')
+mock.module('../session/chat-instance', () => ({
+  chatInstanceHost: () => ({}),
+}))
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
   await import('@tamery/chat/pending-calls')
-const {
-  decidedElsewhereStore,
-  heldToolCallsStore,
-  NOT_RESUMED,
-  toolCallClaims,
-} = await import('./tool-call-claim')
+const { decidedElsewhereStore, heldToolCallsStore, toolCallClaims, toolRuns } =
+  await import('../session/chat-client')
 
 const target = { connectionId: 'connection', resource: null }
 
@@ -154,7 +153,7 @@ const createChat = (answers: UIMessageChunk[][]) => {
   const sent: AppUIMessage[][] = []
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
     onToolCall: ({ toolCall }) => {
-      void runtime.runPromise(chatToolRuns.answer(chat, toolCall, 'resource'))
+      void runtime.runPromise(toolRuns.answer(chat, toolCall, 'resource'))
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     transport: {
@@ -206,7 +205,7 @@ test('Run on a change left pending before a reload runs it once and sends the an
   const { chat, sent } = createChat([])
   const decide = () =>
     runtime.runPromise(
-      chatToolRuns.write({
+      toolRuns.write({
         approved: true,
         byUser: true,
         chat,
@@ -326,11 +325,11 @@ const decideAfterStop = async (toolCallId: string, approved: boolean) => {
   claimToolCall.mockClear()
   const { call, transcript } = pendingMcp(toolCallId)
   const { chat } = createChat([])
-  chatToolRuns.stop(chat.id)
+  toolRuns.stop(chat.id)
   await runtime.runPromise(
     mcpToolRuns.decide({ approved, call, chat, transcript })
   )
-  chatToolRuns.proceed(chat.id)
+  toolRuns.proceed(chat.id)
   expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
     byUser: true,
     toolCallId,
@@ -402,7 +401,7 @@ test('a change aimed at another connection fails before Run can reach it', async
   await chat.sendMessage({ text: 'Clear the orders in prod' })
   await Bun.sleep(10)
   await runtime.runPromise(
-    chatToolRuns.write({
+    toolRuns.write({
       approved: true,
       byUser: true,
       chat,
@@ -480,13 +479,13 @@ test('a change whose connection cannot open here stays for Run in another window
   })
 })
 
-test('Run fails with the refusal it hit, not a plain error', async () => {
+test('a failed Run answers the call with the refusal it hit and resolves, so nothing is left unhandled', async () => {
   const { chat } = createChat([])
   const input = { ...target, statement: REFUSED }
 
   await expect(
     runtime.runPromise(
-      chatToolRuns.write({
+      toolRuns.write({
         approved: true,
         byUser: true,
         chat,
@@ -509,9 +508,16 @@ test('Run fails with the refusal it hit, not a plain error', async () => {
         ],
       })
     )
-  ).rejects.toMatchObject({
-    _tag: 'ToolCallRefused',
-    message: UNPREPARED_ERROR,
+  ).resolves.toBeUndefined()
+
+  expect(
+    chat.messages
+      .flatMap(({ parts }) => parts)
+      .find((part) => 'toolCallId' in part && part.toolCallId === 'refused')
+  ).toMatchObject({
+    errorText: UNPREPARED_ERROR,
+    state: 'output-error',
+    toolCallId: 'refused',
   })
 })
 
@@ -530,7 +536,7 @@ test('a call another window claimed neither reads nor runs here', async () => {
 
   await chat.sendMessage({ text: 'How many orders?' })
   await runtime.runPromise(
-    chatToolRuns.write({
+    toolRuns.write({
       approved: true,
       byUser: true,
       chat,
@@ -561,7 +567,7 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   const { chat } = createChat([])
 
   await runtime.runPromise(
-    chatToolRuns.write({
+    toolRuns.write({
       approved: true,
       byUser: true,
       chat,
@@ -618,7 +624,7 @@ test('a read the desktop app left unanswered runs once here and the turn continu
   const { chat, sent } = createChat([])
   const resume = () =>
     runtime.runPromise(
-      chatToolRuns.resume({
+      toolRuns.resume({
         chat,
         connectionResourceId: 'resource',
         part,
@@ -643,7 +649,7 @@ test('a read this app cannot reach waits with its reason instead of failing or h
   const { chat, sent } = createChat([])
 
   await runtime.runPromise(
-    chatToolRuns.resume({
+    toolRuns.resume({
       chat,
       connectionResourceId: 'resource',
       part,
@@ -671,7 +677,7 @@ test('a subagent the desktop app left is held, never started again here', async 
   const { chat, sent } = createChat([])
 
   await runtime.runPromise(
-    chatToolRuns.resume({
+    toolRuns.resume({
       chat,
       connectionResourceId: 'resource',
       part,
@@ -692,7 +698,7 @@ test('a read whose claim request fails is never resumed here', async () => {
   const { chat, sent } = createChat([])
 
   await runtime.runPromise(
-    chatToolRuns.resume({
+    toolRuns.resume({
       chat,
       connectionResourceId: 'resource',
       part,
@@ -711,7 +717,7 @@ test('every claim names its tool, so the server sets how long it holds', async (
   const { chat } = createChat([])
 
   await runtime.runPromise(
-    chatToolRuns.resume({
+    toolRuns.resume({
       chat,
       connectionResourceId: 'resource',
       part,
@@ -768,7 +774,7 @@ test('a takeover of one read keeps retrying the read another window still holds'
     await Promise.all(
       orphaned.map((part) =>
         runtime.runPromise(
-          chatToolRuns.resume({
+          toolRuns.resume({
             chat,
             connectionResourceId: 'resource',
             part,
@@ -923,7 +929,7 @@ test('a change the user declined or Auto skipped is in the agent activity log', 
   ]
 
   await runtime.runPromise(
-    chatToolRuns.write({
+    toolRuns.write({
       approved: false,
       byUser: true,
       chat,
@@ -934,7 +940,7 @@ test('a change the user declined or Auto skipped is in the agent activity log', 
     })
   )
   await runtime.runPromise(
-    chatToolRuns.skip({
+    toolRuns.skip({
       chat,
       input: skipped,
       toolCallId: 'skipped',

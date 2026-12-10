@@ -1,25 +1,13 @@
 import type { HostedTools } from '@tamery/chat/tool-runs'
-import { createChatToolRuns } from '@tamery/chat/tool-runs'
 import { Effect } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
-import { posthog } from '~/core/analytics/posthog'
-import { getCollections } from '~/core/collections'
 import type { AppServices } from '~/core/runtime/runtime'
-import {
-  recordRefusal,
-  withActivityLog,
-} from '~/modules/agent-activity/with-activity-log'
-
-import { resumeSubagent } from '../subagents/subagents-store'
-import { toolCallClaims } from './tool-call-claim'
-
-export { READ_ONLY, RELAYED_OWN_ONLY } from '@tamery/chat/tool-runs'
 
 const loadAppActions = Effect.promise(() => import('./app-actions'))
 const loadPastChats = Effect.promise(() => import('./past-chats'))
 
-const tools: HostedTools<AppServices> = {
+export const hostedTools: HostedTools<AppServices> = {
   column_values: (call) => agentDatabase.columnValues(call.input),
   combine: ({ input }, { chat }) =>
     Effect.andThen(
@@ -84,20 +72,3 @@ const tools: HostedTools<AppServices> = {
         Effect.as(saveAiMemory(input.memory), { saved: true })
     ),
 }
-
-export const chatToolRuns = createChatToolRuns({
-  claims: toolCallClaims,
-  host: {
-    capture: (event, properties) => posthog.capture(event, properties),
-    checkWrite: agentDatabase.checkWrite,
-    isOwnConnection: (connectionId, connectionResourceId) =>
-      getCollections().connectionsResourcesCollection.get(connectionResourceId)
-        ?.connectionId === connectionId,
-    logged: withActivityLog,
-    prepareRead: agentDatabase.prepareRead,
-    prepareWrite: agentDatabase.prepareWrite,
-    refused: recordRefusal,
-    resumed: resumeSubagent,
-    tools,
-  },
-})

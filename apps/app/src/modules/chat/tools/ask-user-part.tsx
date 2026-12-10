@@ -26,8 +26,8 @@ import { useSubscription } from 'seitu/react'
 import { posthog } from '~/core/analytics/posthog'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
+import { decidedElsewhereStore } from '../session/chat-client'
 import type { ToolPartActions } from './chat-tool-types'
-import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
 type AskPart = Extract<ChatToolPart, { type: 'tool-ask_user' }>

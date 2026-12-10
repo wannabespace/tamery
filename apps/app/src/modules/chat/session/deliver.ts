@@ -6,7 +6,7 @@ import { SecureRandom } from 'effect/crypto'
 import { getStatement, runSql } from '../composer/sql-run'
 import type { QueuedMessage } from '../stores'
 import { setSkippedRun } from '../stores'
-import { chatToolRuns } from '../tools/chat-tools'
+import { toolRuns } from './chat-client'
 import { messageParts } from './message-parts'
 
 export const deliverMessage = Effect.fn(function* deliverMessage(
@@ -26,7 +26,7 @@ export const deliverMessage = Effect.fn(function* deliverMessage(
     ? [
         yield* runSql({
           connectionResourceId,
-          signal: chatToolRuns.signal(chatId),
+          signal: toolRuns.signal(chatId),
           skipped,
           statement,
         }).pipe(

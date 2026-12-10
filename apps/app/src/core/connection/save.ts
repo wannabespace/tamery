@@ -1,3 +1,4 @@
+import type { ConnectionString } from '@tamery/connection/local-strings'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import type {
   ConnectionType,
@@ -11,10 +12,7 @@ import { toast } from 'sonner'
 
 import { posthog } from '~/core/analytics/posthog'
 import { getCollections, mutateOffline } from '~/core/collections'
-import type {
-  ConnectionString,
-  ConnectionStringInput,
-} from '~/core/connection/connection-strings'
+import type { ConnectionStringInput } from '~/core/connection/connection-strings'
 import { findResource } from '~/core/connection/resources'
 import { rememberOpenedResource } from '~/core/connection/stores'
 import type { Connection } from '~/core/connection/sync'

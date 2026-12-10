@@ -9,7 +9,7 @@ import { agentDatabase } from '~/core/agent/database'
 import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
 
-import { getJudgedVerdict } from '../approval/auto-approval'
+import { getJudgedVerdict } from '../session/chat-client'
 import type { QueuedMessage } from '../stores'
 
 export const sqlRuns = (message: AppUIMessage) =>

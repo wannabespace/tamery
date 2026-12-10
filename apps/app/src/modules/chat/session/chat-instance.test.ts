@@ -2,7 +2,6 @@ import { beforeEach, expect, mock, setSystemTime, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/settings'
-import { noop } from '@tamery/shared/utils'
 import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
@@ -10,6 +9,7 @@ const { getPinnedProvider } = await import('../stores')
 let picked: string = AUTO_MODEL
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
+  approvalModeValue: { get: () => 'ask' },
   chatModelOptionsValue: { get: () => ({}) },
   chatModelValue: { get: () => picked },
   chatProviderPinsValue: { get: () => pins },
@@ -119,10 +119,9 @@ mock.module('../agent/agent-transport', () => ({
   },
 }))
 const failures: unknown[] = []
-mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
-mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { isStopped: () => false, proceed: noop },
-}))
+mock.module('../tools/chat-tools', () => ({ hostedTools: {} }))
+mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
+mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
 mock.module('~/core/api/urls', () => ({
@@ -148,7 +147,8 @@ mock.module('~/core/runtime/runtime', () => ({
 }))
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { getChatInstance, onChatFinish } = await import('./chat-instance')
+const { onChatFinish } = await import('./chat-instance')
+const { getChatInstance } = await import('./chat-client')
 
 const asked: AppUIMessage = {
   id: 'asked',
