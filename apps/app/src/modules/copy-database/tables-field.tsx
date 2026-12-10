@@ -1,3 +1,4 @@
+import { plural } from '@tamery/shared/utils'
 import {
   Command,
   CommandGroup,
@@ -12,7 +13,6 @@ import { useState } from 'react'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { plural } from '~/utils/plural'
 
 interface CopyTable {
   schema: string

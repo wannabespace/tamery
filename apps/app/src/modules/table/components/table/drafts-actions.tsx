@@ -1,5 +1,6 @@
 import { FileDiffIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,7 +25,6 @@ import { useSubscription } from 'seitu/react'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { draftsActions, useTableSessionStore } from '~/core/table/session'
 import { useSaveHotkey } from '~/hooks/use-save-hotkey'
-import { plural } from '~/utils/plural'
 
 import { useSaveStaged } from '../../save'
 import { DraftsReviewDrawer } from './drafts-review-drawer'

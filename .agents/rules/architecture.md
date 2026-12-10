@@ -17,7 +17,7 @@
 - Online-only: auth, workspace creation, AI; all other data syncs.
 - Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back (a retry blocks the FIFO outbox). Every error retries except a tagged one with `static status` under 500, which rolls back.
 - Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response retries forever or rolls back. A `create` whose unique key holds another row returns it.
-- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs.
+- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every differing row, older included.
 - `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (or an unsent edit is overwritten).
 - Only the Web Locks leader persists the outbox.
 - In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", not a negative answer.

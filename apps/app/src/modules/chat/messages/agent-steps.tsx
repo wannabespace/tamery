@@ -1,8 +1,7 @@
 import { CheckListIcon } from '@hugeicons/core-free-icons'
 import type { AppMessagePart } from '@tamery/ai/message'
+import { plural } from '@tamery/shared/utils'
 import { isStaticToolUIPart, isToolUIPart } from 'ai'
-
-import { plural } from '~/utils/plural'
 
 import { getLiveLabel, hasLabel } from '../tools/chat-tool-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'

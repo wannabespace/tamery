@@ -29,7 +29,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - Machine and CLI commands are separate processes: state is one file per entry, re-read on every call; a `machine-requests/` answer is created once, so the first stands.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
-- A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, but never past an `Unauthorized`.
+- A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
 ## Machine (app side)
@@ -65,26 +65,26 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - **Read-only is two layers**: `readsOnly` (a denylist), then a read-only, rolled-back transaction (ClickHouse `readonly=2`; SQL Server none). A hard guarantee needs a read-only login. The tokenizer must read quotes, comments and names exactly as the engine: a misread can hide a `COMMIT`.
 - Only the API counts Free-plan runs, failing open offline.
 - A failed log write never fails a call (agents would retry committed writes); logs never hold a connection string.
-- Accepted: a port squatter collects tokens.
+- Accepted: a port squatter can collect tokens.
 
 ## Auth
 
 - **Bearer tokens are signed**: store the `set-auth-token` header, never a sign-in body's raw `token`.
 - **A sign-in challenge (`account.challenge.*`) gets a session only for a device that registered it** (its own `listen`, before opening the browser). `newUser` is decided server-side: a client flag would silence the new-sign-in email.
 - **The new-sign-in email goes only to an unseen device** (browser + OS + IP city); a Redis failure counts as new.
-- **Server-side session checks ask `/auth/get-session` only with a session cookie** (`getSessionCookie`): main and share SSR share one egress IP's rate bucket, so a cookieless scanner would sign everyone out. Only the proxy is exempt (`x-proxy-token`). Accepted: a junk-cookie flood signs visitors out until it ends.
+- **Server-side session checks ask `/auth/get-session` only with a session cookie** (`getSessionCookie`): main and share SSR share one egress IP's rate bucket, so a cookieless scanner would sign everyone out. Only the proxy is exempt (`x-proxy-token`). Accepted: a junk-cookie flood makes visitors look signed out until it ends.
 
 ## Proxy API
 
 - **`internal.*` is the proxy's API** (`proxySecretMiddleware`).
-- **A proxied query checks its session once**, in `internal.proxy.resolveConnectionString` (`withUserId`); a raw string or transaction step checks through `/auth/get-session`. No session cache in the proxy: it would keep revoked sessions working.
+- **A proxied query checks its session once**, in `internal.proxy.resolveConnectionString` (`withUserId`); a raw string or transaction step checks through `/auth/get-session`. No proxy session cache: it would keep revoked sessions working.
 
 ## Secrets and environment
 
-- Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`.
+- Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext.
 - **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields; driver `error` events through `logDriverError`, never `console.error` (pg-pool's client prints its `password`). Better Auth's `logger`, alert emails, spans and PostHog `$exception`s too: Drizzle and Postgres errors carry bound values.
-- **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/net/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
-- Config secrets are `Schema.Redacted`, so a log or error prints `<redacted>`.
+- **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/net/origins`): the session cookie spans `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
+- Config secrets are `Schema.Redacted`: logs and errors print `<redacted>`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Rotate only through `bun run rotate:*` as the `api-rotate` job, so no secret passes through a shell; a half-done run is valid, rerun it. Keyring and steps: `apps/api/SECRETS.md`.
 
 ## Shares

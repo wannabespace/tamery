@@ -1,4 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
+import { plural } from '@tamery/shared/utils'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
@@ -65,7 +66,7 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
       <Text size="xs" tone="mutedForeground">
         {set.affectedRows === null
           ? 'Done'
-          : `${set.affectedRows} ${set.affectedRows === 1 ? 'row' : 'rows'} affected`}
+          : `${plural(set.affectedRows, 'row')} affected`}
       </Text>
     )
   }
@@ -96,7 +97,7 @@ export const ResultTable = ({ sets }: { sets: ResultSets }) => {
         style={{ paddingHorizontal: space(3) }}
         tone="mutedForeground"
       >
-        {set.rows.length} {set.rows.length === 1 ? 'row' : 'rows'}
+        {plural(set.rows.length, 'row')}
         {set.rows.length > shown.length ? `, first ${shown.length} shown` : ''}
         {set.truncated ? ', more than the phone loads' : ''}
       </Text>

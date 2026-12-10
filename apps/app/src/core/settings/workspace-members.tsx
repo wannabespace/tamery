@@ -4,6 +4,7 @@ import {
   UserRemove01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import type { WorkspaceRole } from '@tamery/shared/workspace'
 import {
   EDITOR_ROLES,
@@ -35,7 +36,6 @@ import { queryClient } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
 import type { Workspace } from '~/core/workspace/sync'
 import { useIsOnline } from '~/store'
-import { plural } from '~/utils/plural'
 
 import { InviteDialog } from './invite-dialog'
 import type { MemberConfirmation } from './member-confirm-dialog'

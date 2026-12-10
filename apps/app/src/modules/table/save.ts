@@ -1,4 +1,4 @@
-import { toError } from '@tamery/shared/utils'
+import { plural, toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
 import { Cause, Exit } from 'effect'
 import { useState } from 'react'
@@ -28,7 +28,6 @@ import {
   stagedActions,
   useTableSessionStore,
 } from '~/core/table/session'
-import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from './columns'
 import { tableGridRef } from './grid-ref'

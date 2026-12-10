@@ -2,10 +2,8 @@ import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 
 import type { Availability } from '~/core/connection/availability'
-import {
-  AVAILABILITY_LABELS,
-  UNSUPPORTED_DETAILS,
-} from '~/core/connection/availability'
+import { AVAILABILITY_LABELS } from '~/core/connection/availability'
+import { REFUSALS } from '~/core/engine/errors'
 import { EmptyState } from '~/ui/empty-state'
 import { Skeleton } from '~/ui/skeleton'
 
@@ -29,7 +27,7 @@ export const ConnectionGate = ({
   if (availability.status === 'unsupported') {
     return (
       <EmptyState
-        description={UNSUPPORTED_DETAILS[availability.reason]}
+        description={REFUSALS[availability.reason]}
         icon="iphone.slash"
         title={AVAILABILITY_LABELS.unsupported.label}
       />

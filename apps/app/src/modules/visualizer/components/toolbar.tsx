@@ -4,6 +4,7 @@ import {
   ViewIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { SearchInput } from '@tamery/ui/components/custom/search-input'
@@ -24,7 +25,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { RefObject } from 'react'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
-import { plural } from '~/utils/plural'
 
 import { applyConsequence } from '../apply'
 import { tableMatches, useDiagram } from '../context'

@@ -5,6 +5,7 @@ import {
   SortByUp01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import {
   Select,
@@ -23,7 +24,6 @@ import { useSubscription } from 'seitu/react'
 import { Link } from '~/components/link'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { isViewOnly, VIEW_ONLY_MESSAGE } from '~/core/workspace/utils'
-import { plural } from '~/utils/plural'
 
 import {
   groupOptions,

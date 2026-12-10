@@ -172,7 +172,7 @@ test('a connection the cloud cannot open is refused before any call', async () =
     )
   )
   expect(metadataOnly).toMatchObject({
-    failure: { _tag: 'NotOnPhone', reason: 'not-synced' },
+    failure: { _tag: 'NotOnPhone', reason: 'engine' },
   })
   expect(calls.proxy).toHaveLength(0)
 })

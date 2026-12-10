@@ -11,7 +11,7 @@ import {
   SHARE_PASSWORD_MIN_LENGTH,
   SHARE_ROW_LIMITS,
 } from '@tamery/shared/share'
-import { objectEntries } from '@tamery/shared/utils'
+import { objectEntries, plural } from '@tamery/shared/utils'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { MotionCollapse } from '@tamery/ui/components/collapse.motion'
@@ -49,7 +49,6 @@ import { useConnectionContext } from '~/core/connection/route'
 import { runtime } from '~/core/runtime/runtime'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { whenValid } from '~/utils/form'
-import { plural } from '~/utils/plural'
 
 import type { Expiry } from './share-expiry'
 import { getExpiresAt, getExpiryItems } from './share-expiry'

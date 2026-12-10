@@ -6,6 +6,7 @@ import {
   DeletePutBackIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import {
   Command,
@@ -33,7 +34,6 @@ import { useSubscription } from 'seitu/react'
 
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
-import { plural } from '~/utils/plural'
 
 import { isSortable } from '../../../column-menu'
 import { useTableColumnsContext } from '../../../columns'

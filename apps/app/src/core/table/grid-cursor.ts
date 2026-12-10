@@ -1,4 +1,5 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import type { GridRow } from '@tamery/table'
 import { glideIntoView } from '@tamery/table'
 import { Result } from 'effect'
@@ -12,7 +13,6 @@ import {
   parseCellText,
 } from '~/core/transformers/create-transformer'
 import { isNested } from '~/core/transformers/value-transformer'
-import { plural } from '~/utils/plural'
 
 import type { Column } from './cell/utils'
 import { gridClipboard } from './clipboard'

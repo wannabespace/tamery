@@ -1,3 +1,4 @@
+import { plural } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { useQuery } from '@tanstack/react-query'
@@ -5,7 +6,6 @@ import { motion } from 'motion/react'
 
 import { useLocalMachine } from '~/core/local-machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
-import { plural } from '~/utils/plural'
 
 import type { LocalDatabase } from '../use-pick-local-database'
 

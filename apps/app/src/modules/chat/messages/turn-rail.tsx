@@ -1,5 +1,6 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import { plural } from '@tamery/shared/utils'
 import {
   useMessageScroller,
   useMessageScrollerScrollable,
@@ -24,7 +25,6 @@ import { useState } from 'react'
 import { posthog } from '~/core/analytics/posthog'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
-import { plural } from '~/utils/plural'
 
 import { sqlRuns } from '../composer/sql-run'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'

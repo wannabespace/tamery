@@ -1,6 +1,7 @@
 import { coldDialect } from '@tamery/connection/queries/kysely'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
+import { plural } from '@tamery/shared/utils'
 import { unsupported } from '@tamery/shared/utils/unsupported'
 import {
   Alert,
@@ -13,7 +14,6 @@ import { inlineParameters } from '~/core/codegen/formats/sql'
 import { DiscardButton } from '~/core/drafts/discard-button'
 import { ChangeGroup, StagedReviewDrawer } from '~/core/drafts/review-drawer'
 import { formatSql } from '~/utils/formatter'
-import { plural } from '~/utils/plural'
 
 import { applyConsequence } from '../apply'
 import type { DiagramDraft } from '../statements'

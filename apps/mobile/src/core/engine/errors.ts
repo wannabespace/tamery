@@ -14,7 +14,7 @@ export class PrivateCertificateUnsupported extends Schema.TaggedError<PrivateCer
 
 export class NotOnPhone extends Schema.TaggedError<NotOnPhone>()('NotOnPhone', {
   message: Schema.String,
-  reason: Schema.Literals(['file', 'private-host', 'not-synced', 'ssh']),
+  reason: Schema.Literals(['engine', 'file', 'private-host', 'ssh']),
 }) {}
 
 export class ProxyUnreachable extends Schema.TaggedError<ProxyUnreachable>()(
@@ -27,10 +27,11 @@ export class ProxyRefused extends Schema.TaggedError<ProxyRefused>()(
   { message: Schema.String, reason: Schema.String }
 ) {}
 
-export const REFUSALS = {
+export const REFUSALS: Record<NotOnPhone['reason'], string> = {
+  engine:
+    'This engine does not run on an iPhone yet. Open it on your computer.',
   file: 'A database file only opens on your computer.',
-  notSynced:
-    'Only the name of this connection syncs, so the cloud cannot open it. Open it on your computer.',
-  privateHost:
+  'private-host':
     'Tamery Cloud cannot reach a host on a private network. Open this connection on your computer.',
+  ssh: 'SSH tunnels only open on your computer.',
 }
