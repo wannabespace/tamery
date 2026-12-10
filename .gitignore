@@ -5,3 +5,4 @@ node_modules
 .idea
 .pnpm-store
 /brand/*/
+*.bun-build
