@@ -146,6 +146,7 @@ const Conversation = ({
           <MessageView
             decide={session.decide}
             isLast={index === messages.length - 1}
+            isReady={session.status === 'ready'}
             isWorking={session.isWorking}
             message={item}
           />

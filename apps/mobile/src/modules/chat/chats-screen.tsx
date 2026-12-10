@@ -1,4 +1,4 @@
-import { useLiveQuery } from '@tanstack/react-db'
+import { eq, useLiveQuery } from '@tanstack/react-db'
 import { SecureRandom } from 'effect/crypto'
 import { router } from 'expo-router'
 
@@ -13,6 +13,7 @@ import { Screen } from '~/ui/screen'
 import { Skeleton } from '~/ui/skeleton'
 import { space } from '~/ui/theme'
 
+import { useWorkspaces } from '../workspace/use-workspaces'
 import { Composer } from './composer'
 import { useChatTargets } from './use-chat-targets'
 
@@ -23,18 +24,34 @@ const open = (chatId: string, resourceId: string) =>
   router.push({ params: { id: chatId, resourceId }, pathname: '/chat/[id]' })
 
 export const ChatsScreen = () => {
-  const { chatsCollection, connectionsResourcesCollection } = getCollections()
+  const {
+    chatsCollection,
+    connectionsCollection,
+    connectionsResourcesCollection,
+  } = getCollections()
   const { selected } = useChatTargets()
-  const { data: chats, isLoading } = useLiveQuery({
+  const { active } = useWorkspaces()
+  const { data: rows, isLoading } = useLiveQuery({
     query: (q) =>
-      q
-        .from({ chats: chatsCollection })
-        .orderBy(({ chats: row }) => row.createdAt, 'desc'),
+      active
+        ? q
+            .from({ chat: chatsCollection })
+            .innerJoin(
+              { resource: connectionsResourcesCollection },
+              ({ chat, resource }) => eq(chat.connectionResourceId, resource.id)
+            )
+            .innerJoin(
+              { connection: connectionsCollection },
+              ({ connection, resource }) =>
+                eq(resource.connectionId, connection.id)
+            )
+            .where(({ connection }) => eq(connection.workspaceId, active.id))
+            .orderBy(({ chat }) => chat.createdAt, 'desc')
+        : null,
   })
-  const { data: resources } = useLiveQuery({
-    query: (q) => q.from({ resources: connectionsResourcesCollection }),
-  })
-  const history = chats.filter(({ parentChatId }) => !parentChatId)
+  const history = (rows ?? []).flatMap(({ chat }) =>
+    chat.parentChatId ? [] : [chat]
+  )
 
   let body = <Skeleton rows={4} />
   if (history.length > 0) {
@@ -123,7 +140,6 @@ export const ChatsScreen = () => {
         }}
         placeholder={selected ? 'Ask Tamery' : 'Pick a database first'}
       />
-      {resources.length === 0 && null}
     </>
   )
 }

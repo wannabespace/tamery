@@ -1,7 +1,8 @@
 import * as WebBrowser from 'expo-web-browser'
 import type { Token, Tokens } from 'marked'
 import { lexer } from 'marked'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { Fragment } from 'react'
+import { Text as NativeText, ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
 import { fonts, radius, space, useTheme } from '~/ui/theme'
@@ -11,6 +12,7 @@ const WEB_LINK = /^https:\/\//iu
 
 const HEADING_SIZES: Record<number, 'lg' | 'xl'> = { 1: 'xl', 2: 'lg' }
 
+// WARN(engine): Inline runs nest a bare `Text`, never the kit's: it sets size, weight and colour, which would override the bold, heading or link around it.
 const Inline = ({ tokens }: { tokens: Token[] }) => {
   const { colors } = useTheme()
 
@@ -18,37 +20,36 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
     switch (token.type) {
       case 'strong': {
         return (
-          <Text key={index} weight="semibold">
+          <NativeText key={index} style={{ fontFamily: fonts.semibold }}>
             <Inline tokens={(token as Tokens.Strong).tokens} />
-          </Text>
+          </NativeText>
         )
       }
       case 'em': {
         return (
-          <Text key={index} style={{ fontStyle: 'italic' }}>
+          <NativeText key={index} style={{ fontStyle: 'italic' }}>
             <Inline tokens={(token as Tokens.Em).tokens} />
-          </Text>
+          </NativeText>
         )
       }
       case 'del': {
         return (
-          <Text key={index} style={{ textDecorationLine: 'line-through' }}>
+          <NativeText
+            key={index}
+            style={{ textDecorationLine: 'line-through' }}
+          >
             <Inline tokens={(token as Tokens.Del).tokens} />
-          </Text>
+          </NativeText>
         )
       }
       case 'codespan': {
         return (
-          <Text
+          <NativeText
             key={index}
-            size="sm"
-            style={{
-              backgroundColor: colors.accent,
-              fontFamily: fonts.mono,
-            }}
+            style={{ backgroundColor: colors.accent, fontFamily: fonts.mono }}
           >
             {(token as Tokens.Codespan).text}
-          </Text>
+          </NativeText>
         )
       }
       case 'link': {
@@ -57,20 +58,20 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
           return <Inline key={index} tokens={link.tokens} />
         }
         return (
-          <Text
+          <NativeText
             accessibilityRole="link"
             key={index}
             onPress={() => {
               void WebBrowser.openBrowserAsync(link.href)
             }}
-            tone="primary"
+            style={{ color: colors.primary }}
           >
             <Inline tokens={link.tokens} />
-          </Text>
+          </NativeText>
         )
       }
       case 'br': {
-        return <Text key={index}>{'\n'}</Text>
+        return <Fragment key={index}>{'\n'}</Fragment>
       }
       case 'text':
       case 'escape': {
@@ -78,11 +79,11 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
         return text.tokens ? (
           <Inline key={index} tokens={text.tokens} />
         ) : (
-          <Text key={index}>{text.text}</Text>
+          <Fragment key={index}>{text.text}</Fragment>
         )
       }
       default: {
-        return <Text key={index}>{token.raw}</Text>
+        return <Fragment key={index}>{token.raw}</Fragment>
       }
     }
   })

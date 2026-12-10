@@ -2,6 +2,7 @@ import { createToolCallClaims } from '@tamery/chat/claims'
 
 import { getUnreachableReason } from './reachability'
 
-export const { heldToolCallsStore, toolCallClaims } = createToolCallClaims({
-  unreachableReason: getUnreachableReason,
-})
+export const { decidedElsewhereStore, heldToolCallsStore, toolCallClaims } =
+  createToolCallClaims({
+    unreachableReason: getUnreachableReason,
+  })
