@@ -1,10 +1,8 @@
-import { Effect } from 'effect'
 import { Alert, Pressable, Switch, View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
-import { signOut } from '~/core/auth/sign-out'
-import { runtime } from '~/core/runtime'
+import { signOutOrAlert } from '~/core/auth/sign-out'
 import { analyticsEnabled } from '~/core/storage/preferences'
 import { Avatar } from '~/ui/avatar'
 import { Icon } from '~/ui/icon'
@@ -98,14 +96,19 @@ export const SettingsScreen = () => {
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            void runtime.runPromise(
-              signOut().pipe(
-                Effect.catchTag('KeychainLocked', (locked) =>
-                  Effect.sync(() =>
-                    Alert.alert('Could not sign out', locked.message)
-                  )
-                )
-              )
+            Alert.alert(
+              'Sign out?',
+              'Synced data and saved passwords are removed from this iPhone.',
+              [
+                { style: 'cancel', text: 'Cancel' },
+                {
+                  onPress: () => {
+                    void signOutOrAlert()
+                  },
+                  style: 'destructive',
+                  text: 'Sign out',
+                },
+              ]
             )
           }}
           style={({ pressed }) => ({

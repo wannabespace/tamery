@@ -1,5 +1,7 @@
 import { POSTHOG_API_HOST } from '@tamery/shared/telemetry/posthog'
-import type { PostHog } from 'posthog-react-native'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
+import { onlineManager } from '@tanstack/react-query'
+import type { PostHog, PostHogOptions } from 'posthog-react-native'
 
 import { env } from '../env'
 import { analyticsEnabled } from '../storage/preferences'
@@ -10,9 +12,26 @@ let identity: Parameters<PostHog['identify']> | null = null
 const applyChoice = (client: PostHog) =>
   analyticsEnabled.get() ? client.optIn() : client.optOut()
 
+type BeforeSend = Extract<
+  NonNullable<PostHogOptions['before_send']>,
+  (...args: never[]) => unknown
+>
+
+// WARN(security): An exception can carry a connection string or a token, and one raised offline is a dropped network, not a bug.
+export const beforeSend: BeforeSend = (event) => {
+  if (event.event !== '$exception') {
+    return event
+  }
+  if (!onlineManager.isOnline()) {
+    return null
+  }
+  return { ...event, properties: sanitizeLogData(event.properties) }
+}
+
 const init = async () => {
   const { PostHog: PostHogClient } = await import('posthog-react-native')
   const client = new PostHogClient(env.POSTHOG_TOKEN ?? '', {
+    before_send: beforeSend,
     captureAppLifecycleEvents: false,
     host: POSTHOG_API_HOST,
   })

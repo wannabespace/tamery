@@ -1,9 +1,11 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 
+import { useResolveConnections } from '~/modules/connections/use-resolve-connections'
 import { fonts, useTheme } from '~/ui/theme'
 
 export default function TabsLayout() {
   const { colors } = useTheme()
+  useResolveConnections()
 
   return (
     <NativeTabs

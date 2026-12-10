@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { ActionSheetIOS } from 'react-native'
 
 import { posthog } from '~/core/analytics/posthog'
+import { getDatabaseChoices } from '~/core/browse/databases'
 import type { ConnectionString } from '~/core/connection/connection-strings'
 import type { ConnectionResource } from '~/core/connection/sync'
 
@@ -11,25 +12,23 @@ export const useDatabase = (
 ) => {
   const { database } = useLocalSearchParams<{ database?: string }>()
   const defaultName = string?.defaultResourceName ?? null
-  const names = [
-    ...new Set(resources.map(({ name }) => name ?? defaultName ?? 'Default')),
-  ]
+  const choices = getDatabaseChoices(resources, defaultName)
   const resourceName = database ?? defaultName
 
   return {
-    names,
+    choices,
     pick: () => {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          cancelButtonIndex: names.length,
-          options: [...names, 'Cancel'],
+          cancelButtonIndex: choices.length,
+          options: [...choices.map(({ label }) => label), 'Cancel'],
           title: 'Database',
         },
         (index) => {
-          const name = names[index]
-          if (name) {
+          const choice = choices[index]
+          if (choice) {
             void posthog.capture('database_switched')
-            router.setParams({ database: name })
+            router.setParams({ database: choice.name ?? undefined })
           }
         }
       )

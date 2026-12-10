@@ -50,4 +50,7 @@ export const fetchSessionUser = Effect.fn(function* fetchSessionUser(
 })
 
 export const requestSignOut = (token: string) =>
-  request('/sign-out', token, { method: 'POST' }).pipe(Effect.ignore)
+  request('/sign-out', token, { method: 'POST' }).pipe(
+    Effect.timeout('5 seconds'),
+    Effect.ignore
+  )

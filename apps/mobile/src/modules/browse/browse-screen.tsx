@@ -170,7 +170,7 @@ const BrowseBody = ({
       <ConnectionGate availability={availability} connectionId={id}>
         {sql ? (
           <>
-            {database.names.length > 1 ? (
+            {database.choices.length > 1 ? (
               <DatabaseChip
                 name={database.resourceName ?? 'Default'}
                 onPress={() => database.pick()}
