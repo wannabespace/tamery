@@ -64,9 +64,11 @@ In the desktop app, the agent can read the code of the app that uses your databa
 
 Click the folder button under the message box and pick a folder. It belongs to the connection and stays on this computer; click its name to choose another or remove it.
 
-The agent lists, searches and reads the folder's text files of up to 1 MB on its own, and what it reads is stored with the chat. It can't open anything outside the folder, files and folders whose name starts with a dot, such as `.env`, or key files such as `.pem`. Listing and searching also leave out folders such as `node_modules` and `dist`.
+The agent lists, searches and reads the folder's text files of up to 1 MB on its own, and what it reads is stored with the chat. It never opens files and folders whose name starts with a dot, such as `.env`, or key files such as `.pem`. Listing and searching also leave out folders such as `node_modules` and `dist`.
 
-Every change to a file shows as a card with the lines it removes and adds, and waits for **Run**, even in **Auto** mode. Subagents and messages from other chats never reach the folder. A [coding agent](/features/your-own-agent) doesn't use it.
+When the agent needs a folder outside yours, Tamery asks first: **Allow Once**, **Allow in This Chat** (until Tamery quits), **Always Allow** or **Don't Allow**, the default. An allowed folder includes its subfolders. Folders you always allow are listed under the folder's name, with **Forget Allowed Folders**.
+
+Every change to a file, an edit, a new file or a deletion, shows as a card and waits for **Run** in **Ask** mode. In **Auto** mode the same check as for statements runs it when it is sure the change is what you asked for; otherwise it waits for **Run**. Subagents and messages from other chats never reach the folder. A [coding agent](/features/your-own-agent) doesn't use it.
 
 ### Approve changes
 

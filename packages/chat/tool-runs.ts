@@ -20,7 +20,8 @@ type AnyToolCall = Parameters<
 >[0]['toolCall']
 type ToolCall = Exclude<
   AnyToolCall,
-  { dynamic: true } | { toolName: 'ask_user' | 'edit_file' | 'execute' }
+  | { dynamic: true }
+  | { toolName: 'ask_user' | 'delete_file' | 'edit_file' | 'execute' }
 >
 type HostedToolName = Exclude<ToolCall['toolName'], 'query' | 'web_search'>
 
@@ -234,6 +235,7 @@ export const createChatToolRuns = <R>({
       if (
         toolCall.dynamic ||
         toolCall.toolName === 'ask_user' ||
+        toolCall.toolName === 'delete_file' ||
         toolCall.toolName === 'edit_file'
       ) {
         return

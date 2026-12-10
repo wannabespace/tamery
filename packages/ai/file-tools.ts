@@ -10,7 +10,13 @@ const asFileData = ({ output }: { output: unknown }) => ({
 })
 
 const path = Schema.String.annotate({
-  description: 'Path within the folder, e.g. src/db/schema.ts',
+  description:
+    'Path within the folder, e.g. src/db/schema.ts, or an absolute one outside it (~/ for home), which the user must allow first',
+})
+
+const folder = Schema.NullOr(Schema.String).annotate({
+  description:
+    "Folder to look in: null for the user's folder, a path within it, or an absolute one outside it (~/ for home), which the user must allow first",
 })
 
 const contains = Schema.NullOr(Schema.String).annotate({
@@ -20,9 +26,15 @@ const contains = Schema.NullOr(Schema.String).annotate({
 
 /** WARN(security): Offered only to a lead turn of a window with a folder: a subagent or another chat's message never reads the user's files. */
 export const fileTools = {
+  delete_file: tool({
+    description:
+      "Delete a file, never a folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. Only when the user asks for it.",
+    inputSchema: toAiSchema(Schema.Struct({ path })),
+    outputSchema: toAiSchema(Schema.Struct({ deleted: Schema.Boolean })),
+  }),
   edit_file: tool({
     description:
-      "Change or create a text file in the user's folder. Nothing is written until the user presses Run on its card, which shows the change; a declined one comes back as an error, so never retry it unchanged. To change a file, read it first, then give the exact text to replace, found in it once; to create one, set oldText to null.",
+      "Change or create a text file. Nothing is written until the user presses Run on its card, which shows the change, or Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. To change a file, read it first, then give the exact text to replace, found in it once; to create one, set oldText to null.",
     inputSchema: toAiSchema(
       Schema.Struct({
         newText: Schema.String,
@@ -34,8 +46,8 @@ export const fileTools = {
   }),
   list_files: tool({
     description:
-      "List the files in the user's folder, as paths within it. At most 500, marked truncated when there are more.",
-    inputSchema: toAiSchema(Schema.Struct({ contains })),
+      "List the files in a folder, as paths within the user's folder or absolute ones outside it. At most 500, marked truncated when there are more.",
+    inputSchema: toAiSchema(Schema.Struct({ contains, folder })),
     outputSchema: toAiSchema(
       Schema.Struct({
         files: Schema.mutable(Schema.Array(Schema.String)),
@@ -46,7 +58,7 @@ export const fileTools = {
   }),
   read_file: tool({
     description:
-      "Read a text file in the user's folder from a line on. A long file comes back truncated: read on from a later line.",
+      'Read a text file from a line on. A long file comes back truncated: read on from a later line.',
     inputSchema: toAiSchema(
       Schema.Struct({
         line: Schema.Finite.annotate({
@@ -62,8 +74,10 @@ export const fileTools = {
   }),
   search_files: tool({
     description:
-      "Find the lines that contain a text, in any letter case, across the user's folder: a table or column name, a function. At most 200, marked truncated when there are more.",
-    inputSchema: toAiSchema(Schema.Struct({ contains, text: Schema.String })),
+      'Find the lines that contain a text, in any letter case, across a folder: a table or column name, a function. At most 200, marked truncated when there are more.',
+    inputSchema: toAiSchema(
+      Schema.Struct({ contains, folder, text: Schema.String })
+    ),
     outputSchema: toAiSchema(
       Schema.Struct({
         matches: Schema.mutable(
@@ -83,6 +97,7 @@ export const fileTools = {
 }
 
 export const FILE_TOOLS = [
+  'delete_file',
   'edit_file',
   'list_files',
   'read_file',

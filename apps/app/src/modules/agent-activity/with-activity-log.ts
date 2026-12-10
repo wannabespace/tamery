@@ -17,6 +17,7 @@ const LOGGED_TOOLS = {
   column_values: 'column_values',
   combine: null,
   create_share: null,
+  delete_file: null,
   describe_table: 'describe_table',
   edit_file: null,
   execute: 'execute',

@@ -4,8 +4,10 @@ import {
   readFile,
   realpath,
   stat,
+  unlink,
   writeFile,
 } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { Effect, Stream } from 'effect'
@@ -60,6 +62,10 @@ const isOpen = (base: string, file: string) => {
   return !path.isAbsolute(relative) && !relative.split(path.sep).some(isPrivate)
 }
 
+// WARN(security): A `\\host` or `//host` path is refused before the disk is touched: on Windows opening one alone sends the user's sign-in to that host.
+const isPublic = (file: string) =>
+  !/^[\\/]{2}/u.test(file) && !file.split(path.sep).some(isPrivate)
+
 const getRealPath = async (file: string): Promise<string> => {
   try {
     return await realpath(file)
@@ -80,22 +86,45 @@ const openFolder = (root: string) =>
     try: () => realpath(root),
   })
 
-const resolveFile = Effect.fn(function* resolveFile(
-  root: string,
-  file: string
+export type Allow = (folder: string) => Effect.Effect<boolean>
+
+const refuseOutside: Allow = () => Effect.succeed(false)
+
+const OFF_LIMITS = failed(
+  'That path is off-limits: it is hidden (its name starts with a dot) or holds keys.'
+)
+
+const resolvePath = Effect.fn(function* resolvePath(
+  base: string,
+  file: string,
+  allow: Allow,
+  isFolder = false
 ) {
-  const base = yield* openFolder(root)
-  const target = path.resolve(base, file)
-  const refused = failed(
-    'That path is off-limits: it is outside the folder, hidden (its name starts with a dot) or holds keys.'
+  const target = path.resolve(
+    base,
+    file === '~' || file.startsWith('~/')
+      ? path.join(homedir(), file.slice(1))
+      : file
   )
-  // WARN(security): Checked before the disk is touched too: on Windows a `\\host` path alone sends the user's sign-in to that host.
-  if (!isOpen(base, target)) {
-    return yield* refused
+  if (!isOpen(base, target) && !isPublic(target)) {
+    return yield* OFF_LIMITS
   }
   const real = yield* attempt(() => getRealPath(target))
-  return isOpen(base, real) ? real : yield* refused
+  if (isOpen(base, real)) {
+    return real
+  }
+  if (!isPublic(real)) {
+    return yield* OFF_LIMITS
+  }
+  return (yield* allow(isFolder ? real : path.dirname(real)))
+    ? real
+    : yield* failed(
+        'The user did not allow this path outside their folder. Work within the folder, or ask them first.'
+      )
 })
+
+const resolveFile = (root: string, file: string, allow: Allow) =>
+  Effect.flatMap(openFolder(root), (base) => resolvePath(base, file, allow))
 
 const readText = Effect.fn(function* readText(file: string) {
   const stats = yield* attempt(() => stat(file))
@@ -132,21 +161,32 @@ const walk = async function* walk(folder: string): AsyncGenerator<string> {
   }
 }
 
-const findFiles = (root: string, contains: string | null) =>
+export interface FilesInput {
+  contains: string | null
+  folder: string | null
+}
+
+const findFiles = (root: string, input: FilesInput, allow: Allow) =>
   Stream.unwrap(
-    Effect.map(openFolder(root), (base) =>
-      Stream.fromAsyncIterable(walk(base), () =>
+    Effect.gen(function* openFiles() {
+      const base = yield* openFolder(root)
+      const from = input.folder
+        ? yield* resolvePath(base, input.folder, allow, true)
+        : base
+      return Stream.fromAsyncIterable(walk(from), () =>
         failed('The folder could not be read.')
       ).pipe(
         Stream.map((file) => ({
           file,
-          name: path.relative(base, file).replaceAll(path.sep, '/'),
+          name: isOpen(base, file)
+            ? path.relative(base, file).replaceAll(path.sep, '/')
+            : file,
         })),
         Stream.filter(({ name }) =>
-          name.toLowerCase().includes(contains?.toLowerCase() ?? '')
+          name.toLowerCase().includes(input.contains?.toLowerCase() ?? '')
         )
       )
-    )
+    })
   )
 
 const collect = <A>(found: Stream.Stream<A, FolderFailed>, max: number) =>
@@ -182,11 +222,25 @@ const getMatches = (path_: string, text: string, query: string) =>
   )
 
 export const files = {
+  delete: Effect.fn(function* deleteFile(
+    root: string,
+    input: { path: string },
+    allow: Allow = refuseOutside
+  ) {
+    const file = yield* resolveFile(root, input.path, allow)
+    const stats = yield* attempt(() => stat(file))
+    if (!stats.isFile()) {
+      return yield* failed('Only a file can be deleted, never a folder.')
+    }
+    yield* attempt(() => unlink(file))
+    return { deleted: true }
+  }),
   edit: Effect.fn(function* edit(
     root: string,
-    input: { newText: string; oldText: string | null; path: string }
+    input: { newText: string; oldText: string | null; path: string },
+    allow: Allow = refuseOutside
   ) {
-    const file = yield* resolveFile(root, input.path)
+    const file = yield* resolveFile(root, input.path, allow)
     if (!input.oldText) {
       yield* attempt(() => mkdir(path.dirname(file), { recursive: true }))
       // WARN(security): `wx` also refuses a dangling symlink, which would create its target outside the folder.
@@ -209,19 +263,24 @@ export const files = {
   }),
   list: Effect.fn(function* list(
     root: string,
-    input: { contains: string | null }
+    input: FilesInput,
+    allow: Allow = refuseOutside
   ) {
     const { items, truncated } = yield* collect(
-      findFiles(root, input.contains),
+      findFiles(root, input, allow),
       MAX_FILES
     )
     return { files: items.map(({ name }) => name), truncated }
   }),
   read: Effect.fn(function* read(
     root: string,
-    input: { line: number; path: string }
+    input: { line: number; path: string },
+    allow: Allow = refuseOutside
   ) {
-    const text = yield* Effect.flatMap(resolveFile(root, input.path), readText)
+    const text = yield* Effect.flatMap(
+      resolveFile(root, input.path, allow),
+      readText
+    )
     const rest = text
       .split('\n')
       .slice(Math.max(input.line, 1) - 1)
@@ -233,10 +292,11 @@ export const files = {
   }),
   search: Effect.fn(function* search(
     root: string,
-    input: { contains: string | null; text: string }
+    input: FilesInput & { text: string },
+    allow: Allow = refuseOutside
   ) {
     const { items, truncated } = yield* collect(
-      findFiles(root, input.contains).pipe(
+      findFiles(root, input, allow).pipe(
         Stream.mapEffect(
           ({ file, name }) =>
             readText(file).pipe(

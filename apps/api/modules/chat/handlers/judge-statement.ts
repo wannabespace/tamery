@@ -7,6 +7,7 @@ import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
+import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
@@ -20,19 +21,62 @@ const judgedCallPoll = Schedule.spaced(250).pipe(
   Schedule.upTo({ duration: 10_000 })
 )
 
+type Part = AppUIMessage['parts'][number]
+type JudgedCall = Extract<
+  Part,
+  {
+    state: 'input-available'
+    type: 'tool-delete_file' | 'tool-edit_file' | 'tool-execute'
+  }
+>
+
+const isJudged = (part: Part, toolCallId: string): part is JudgedCall =>
+  (part.type === 'tool-execute' ||
+    part.type === 'tool-edit_file' ||
+    part.type === 'tool-delete_file') &&
+  part.toolCallId === toolCallId &&
+  part.state === 'input-available'
+
 // WARN(security): The request is read only up to the call's own answer: a later user message never approves an older pending call.
-const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
-  const isCall = (part: AppUIMessage['parts'][number]) =>
-    part.type === 'tool-execute' &&
-    part.toolCallId === toolCallId &&
-    part.state === 'input-available'
+const pendingCall = (messages: AppUIMessage[], toolCallId: string) => {
   const index = messages.findLastIndex(
-    (message) => message.role === 'assistant' && message.parts.some(isCall)
+    (message) =>
+      message.role === 'assistant' &&
+      message.parts.some((part) => isJudged(part, toolCallId))
   )
-  const call = messages[index]?.parts.findLast(isCall)
-  return call?.type === 'tool-execute' && call.state === 'input-available'
+  const call = messages[index]?.parts.findLast((part) =>
+    isJudged(part, toolCallId)
+  )
+  return call && isJudged(call, toolCallId)
     ? { call, messages: messages.slice(0, index + 1) }
     : null
+}
+
+const describeFileChange = (
+  call: Exclude<JudgedCall, { type: 'tool-execute' }>
+) => {
+  if (call.type === 'tool-delete_file') {
+    return `Delete the file ${call.input.path}`
+  }
+  return call.input.oldText === null
+    ? `Create the file ${call.input.path} with:\n${call.input.newText}`
+    : `In the file ${call.input.path}, replace:\n${call.input.oldText}\nwith:\n${call.input.newText}`
+}
+
+const judgedAs = (call: JudgedCall, type: ConnectionType) => {
+  if (call.type !== 'tool-execute') {
+    return {
+      additive: call.type === 'tool-edit_file' && call.input.oldText === null,
+      dialect: 'file change',
+    }
+  }
+  const dialect = getDialect(type)
+  return {
+    additive: isSqlDialect(dialect)
+      ? additiveOnly(call.input.statement, dialects[dialect])
+      : mongoAdditiveOnly(call.input.statement),
+    dialect,
+  }
 }
 
 export const judgeStatementHandler = ChatRpcs.toLayerHandler(
@@ -53,7 +97,7 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         yield* chatStream
           .isRunning(input.chatId)
           .pipe(Effect.repeat({ schedule: judgedCallPoll, while: Boolean }))
-        const stored = pendingExecute(
+        const stored = pendingCall(
           yield* persist.loadMessages({
             chatId: input.chatId,
             userId: user.id,
@@ -68,12 +112,17 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
           connectionResourceId: chat.connectionResourceId,
           userId: user.id,
         })
-        const { statement } = stored.call.input
-        // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
+        const { call } = stored
+        const statement =
+          call.type === 'tool-execute'
+            ? call.input.statement
+            : describeFileChange(call)
+        // WARN(security): Auto runs the whole change, so one longer than the judge reads must wait for Run; a statement using a safe storage entry always does.
         if (
-          stored.call.input.connectionId !== connection.id ||
-          statement.length > CHAT_LIMITS.excerpt ||
-          safeStorage.names(statement).length > 0
+          (call.type === 'tool-execute' &&
+            (call.input.connectionId !== connection.id ||
+              safeStorage.names(statement).length > 0)) ||
+          statement.length > CHAT_LIMITS.excerpt
         ) {
           return null
         }
@@ -107,15 +156,12 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
             (message, index) => index < asked && message.role === 'assistant'
           ) ?? { parts: [] }
         ).slice(-CHAT_LIMITS.excerpt)
-        const dialect = getDialect(connection.type)
         const scope = {
           chatId: input.chatId,
           feature: AiFeature.ApprovalJudge,
           userId: user.id,
         }
-        const additive = isSqlDialect(dialect)
-          ? additiveOnly(statement, dialects[dialect])
-          : mongoAdditiveOnly(statement)
+        const { additive, dialect } = judgedAs(call, connection.type)
         // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
         const judged = yield* withAbortSignal((signal) =>
           payer.answer(scope, (provider, telemetry) =>

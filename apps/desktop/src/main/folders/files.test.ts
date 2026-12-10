@@ -13,6 +13,7 @@ import path from 'node:path'
 
 import { Effect } from 'effect'
 
+import type { Allow } from './files'
 import { files } from './files'
 
 const home = await realpath(await mkdtemp(path.join(tmpdir(), 'tamery-')))
@@ -48,28 +49,71 @@ beforeEach(async () => {
 afterAll(() => rm(home, { force: true, recursive: true }))
 
 test.each([
-  '../outside.ts',
-  'src/../../outside.ts',
-  '/etc/hosts',
-  'up/outside.ts',
-  'linked.ts',
   '.env',
   'prod.env',
   'config.txt',
   '.git/hooks/pre-commit',
-])('%s is refused, read or written', async (file) => {
+  '~/.ssh/id_ed25519',
+])('%s is off-limits, never asked about', async (file) => {
+  const asked: string[] = []
+  const allow: Allow = (folder) => Effect.sync(() => asked.push(folder) > 0)
+  expect(
+    await failure(files.read(root, { line: 1, path: file }, allow))
+  ).toContain('off-limits')
+  expect(
+    await failure(
+      files.edit(root, { newText: 'x', oldText: null, path: file }, allow)
+    )
+  ).toContain('off-limits')
+  expect(asked).toEqual([])
+})
+
+test.each([
+  '../outside.ts',
+  'src/../../outside.ts',
+  'up/outside.ts',
+  'linked.ts',
+  path.join(home, 'outside.ts'),
+])('%s outside the folder needs the user', async (file) => {
   expect(await failure(files.read(root, { line: 1, path: file }))).toContain(
-    'off-limits'
+    'did not allow'
   )
-  expect(await failure(create(file))).toContain('off-limits')
+  expect(await failure(create(file))).toContain('did not allow')
+  const asked: string[] = []
+  const read = await Effect.runPromise(
+    files.read(root, { line: 1, path: file }, (folder) =>
+      Effect.sync(() => asked.push(folder) > 0)
+    )
+  )
+  expect(read.text).toBe('export const secret = 1\n')
+  expect(asked).toEqual([home])
+})
+
+test('an allowed folder outside is listed by absolute path', async () => {
+  const listed = await Effect.runPromise(
+    files.list(root, { contains: 'outside', folder: home }, () =>
+      Effect.succeed(true)
+    )
+  )
+  expect(listed.files).toEqual([path.join(home, 'outside.ts')])
+})
+
+test('a file is deleted, a folder never', async () => {
+  await Effect.runPromise(files.delete(root, { path: 'src/orders.ts' }))
+  expect(await Bun.file(at('src/orders.ts')).exists()).toBe(false)
+  expect(await failure(files.delete(root, { path: 'src' }))).toContain(
+    'never a folder'
+  )
 })
 
 test('listing and searching keep to the folder: no hidden, generated, secret or linked file', async () => {
-  const listed = await Effect.runPromise(files.list(root, { contains: null }))
+  const listed = await Effect.runPromise(
+    files.list(root, { contains: null, folder: null })
+  )
   expect(listed.files.toSorted()).toEqual(['logo.png', 'src/orders.ts'])
   expect(
     await Effect.runPromise(
-      files.search(root, { contains: null, text: 'SECRET' })
+      files.search(root, { contains: null, folder: null, text: 'SECRET' })
     )
   ).toEqual({
     matches: [{ line: 3, path: 'src/orders.ts', text: 'secret' }],
@@ -127,7 +171,7 @@ test('a new file makes its folders and never replaces a file or follows a link o
 
 test('a folder that is gone says so', async () => {
   await rm(root, { recursive: true })
-  expect(await failure(files.list(root, { contains: null }))).toContain(
-    'no longer there'
-  )
+  expect(
+    await failure(files.list(root, { contains: null, folder: null }))
+  ).toContain('no longer there')
 })

@@ -319,7 +319,7 @@ export const ToolPart = ({
       />
     )
   }
-  if (part.type === 'tool-edit_file') {
+  if (part.type === 'tool-delete_file' || part.type === 'tool-edit_file') {
     return <FileEditPart actions={actions} part={part} />
   }
   if (part.type === 'tool-ask_user') {

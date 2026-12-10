@@ -362,7 +362,7 @@ const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const FOLDER_INSTRUCTION =
-  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change or create a file with edit_file only when the user asks for it; every change waits for the user's Run. Hidden files and keys are off-limits, so never ask for them. Never put what you read there in a web search."
+  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Never put what you read there in a web search."
 
 const stepInstructions = (
   data: ChatStepInput,

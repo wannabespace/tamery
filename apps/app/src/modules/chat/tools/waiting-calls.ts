@@ -33,19 +33,23 @@ const answer = (
 
 export const decideCall = Effect.fn(function* decideCall<R>({
   approved,
+  byUser = true,
   call,
   chat,
   declined,
   event,
+  properties,
   run,
   tool,
   transcript,
 }: {
   approved: boolean
+  byUser?: boolean
   call: WaitingCall
   chat: Chat<AppUIMessage>
   declined: string
   event: string
+  properties?: Record<string, unknown>
   run: Effect.Effect<unknown, unknown, R>
   tool: string
   transcript: AppUIMessage[]
@@ -56,12 +60,12 @@ export const decideCall = Effect.fn(function* decideCall<R>({
       chat.id,
       call.toolCallId,
       call.toolName,
-      true
+      byUser
     ))
   ) {
     return
   }
-  posthog.capture(event, { approved })
+  posthog.capture(event, { ...properties, approved })
   if (!approved) {
     answer(chat, call, { errorText: declined })
     return

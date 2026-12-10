@@ -209,7 +209,9 @@ contextBridge.exposeInMainWorld('electron', {
   ]),
   folders: namespaceBridge('folders', [
     'clear',
+    'delete',
     'edit',
+    'forget',
     'get',
     'list',
     'pick',

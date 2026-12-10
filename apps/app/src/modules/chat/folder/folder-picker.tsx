@@ -6,6 +6,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@tamery/ui/components/dropdown-menu'
 import { InputGroupButton } from '@tamery/ui/components/input-group'
@@ -42,6 +43,12 @@ const ChatFolder = ({ connectionId }: { connectionId: string }) => {
     meta: { event: 'ai_chat_folder_removed' },
     mutationFn: async () => await window.electron?.folders.clear(connectionId),
     mutationKey: ['electron', 'chat-folder-clear'],
+    onSuccess: refresh,
+  })
+  const forget = useMutation({
+    meta: { event: 'ai_chat_folder_outside_forgotten' },
+    mutationFn: async () => await window.electron?.folders.forget(),
+    mutationKey: ['electron', 'chat-folder-forget'],
     onSuccess: refresh,
   })
 
@@ -96,6 +103,22 @@ const ChatFolder = ({ connectionId }: { connectionId: string }) => {
             Remove Folder
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        {folder.allowed.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Always allowed outside it</DropdownMenuLabel>
+              {folder.allowed.map((allowed) => (
+                <DropdownMenuLabel key={allowed} data-mask className="truncate">
+                  {allowed}
+                </DropdownMenuLabel>
+              ))}
+              <DropdownMenuItem onClick={() => forget.mutate()}>
+                Forget Allowed Folders
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
