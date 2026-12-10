@@ -6,6 +6,8 @@ import { Icon } from './icon'
 import type { ColorName } from './theme'
 import { useTheme } from './theme'
 
+const MIN_TARGET = 44
+
 interface GlassIconButtonProps {
   disabled?: boolean
   icon: SymbolViewProps['name']
@@ -21,7 +23,7 @@ export const GlassIconButton = ({
   label,
   onPress,
   prominent,
-  size = 44,
+  size = MIN_TARGET,
 }: GlassIconButtonProps) => {
   const { colors } = useTheme()
   const tinted = prominent && !disabled
@@ -38,6 +40,7 @@ export const GlassIconButton = ({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
+      hitSlop={Math.max(0, (MIN_TARGET - size) / 2)}
       onPress={onPress}
     >
       <Glass
@@ -50,7 +53,7 @@ export const GlassIconButton = ({
         }}
         tintColor={tinted ? colors.primary : undefined}
       >
-        <Icon name={icon} size={size < 44 ? 16 : 22} tone={tone} />
+        <Icon name={icon} size={size < MIN_TARGET ? 16 : 22} tone={tone} />
       </Glass>
     </Pressable>
   )

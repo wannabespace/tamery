@@ -1,3 +1,4 @@
+import { router, Stack } from 'expo-router'
 import { Alert, Pressable, Switch, View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
@@ -23,6 +24,11 @@ export const SettingsScreen = () => {
 
   return (
     <Screen contentContainerStyle={{ gap: space(5), padding: space(4) }}>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button onPress={() => router.back()} variant="done">
+          Done
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
       {session.status === 'signedIn' ? (
         <View
           style={{
