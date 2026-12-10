@@ -63,12 +63,11 @@ const loop = (options: Partial<Parameters<typeof syncLoop<Row, never>>[0]>) => {
   const calls = { reported: 0, unauthorized: 0 }
   const run = syncLoop<Row, never>({
     collection: {
-      _state: { syncedData: new Map() },
+      base: new Map(),
       toArrayWhenReady: () => Promise.resolve([]),
     },
     events: Stream.never,
     firstSync,
-    getKey: (item) => item.id,
     isOnline: () => true,
     onUnauthorized: () => {
       calls.unauthorized += 1

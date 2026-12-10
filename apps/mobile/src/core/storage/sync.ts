@@ -71,7 +71,6 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           collection,
           events: config.events,
           firstSync,
-          getKey: config.getKey,
           isOnline: () => onlineManager.isOnline(),
           onUnauthorized: config.onUnauthorized,
           report: (failure) => posthog.captureException(failure),
