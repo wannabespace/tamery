@@ -8,7 +8,7 @@ import { getCollections } from '~/core/collections'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 
-import { getChatInstance } from './session/chat-instance'
+import { getChatInstance } from './session/chat-client'
 import { useStoredChat } from './session/use-stored-chat'
 import {
   chatDraftsValue,

@@ -11,9 +11,9 @@ import { useSubscription } from 'seitu/react'
 import { useMcpTool } from '~/core/user/mcp-servers'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
+import { decidedElsewhereStore } from '../session/chat-client'
 import type { ToolPartActions } from './chat-tool-types'
 import { runningMcpCallsStore } from './mcp-tool-runs'
-import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
 /** WARN(security): The output came from another app's server; read its fields defensively. */

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
 
-import { getChatInstance } from '../session/chat-instance'
+import { getChatInstance } from '../session/chat-client'
 import type { Chat } from '../sync'
 import { getChatStatus } from './chat-status'
 import { useLiveStatus } from './use-live-status'

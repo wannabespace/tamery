@@ -38,7 +38,7 @@ export type HostedTools<R> = {
 }
 
 export interface ChatToolHost<R> {
-  capture: (event: string, properties: Record<string, unknown>) => void
+  capture: (event: string, properties?: Record<string, unknown>) => void
   checkWrite: (
     input: ChatTools['execute']['input']
   ) => Effect.Effect<unknown, unknown, R>
@@ -93,6 +93,12 @@ export const createChatToolRuns = <R>({
 }) => {
   const runs = new Map<string, AbortController>()
   const stoppedChatsStore = createStore<Record<string, true>>({})
+
+  const proceed = (chatId: string) => {
+    if (stoppedChatsStore.get()[chatId]) {
+      stoppedChatsStore.set((chats) => omit(chats, [chatId]))
+    }
+  }
 
   const getSignal = (chatId: string) => {
     const running = runs.get(chatId)
@@ -327,12 +333,12 @@ export const createChatToolRuns = <R>({
       yield* host.refused('execute', input, SKIPPED)
       fail(chat, 'execute', toolCallId, SKIPPED)
     }),
-    isStopped: (chatId: string) => !!stoppedChatsStore.get()[chatId],
-    proceed: (chatId: string) => {
-      if (stoppedChatsStore.get()[chatId]) {
-        stoppedChatsStore.set((chats) => omit(chats, [chatId]))
-      }
+    forget: (chatId: string) => {
+      runs.delete(chatId)
+      proceed(chatId)
     },
+    isStopped: (chatId: string) => !!stoppedChatsStore.get()[chatId],
+    proceed,
     signal: getSignal,
     stoppedStore: stoppedChatsStore,
     stop: (chatId: string) => {
@@ -382,9 +388,12 @@ export const createChatToolRuns = <R>({
           )
         )
       )
+      if (byUser) {
+        host.capture('ai_chat_write_run', { success: Exit.isSuccess(result) })
+      }
       if (Exit.isFailure(result)) {
         fail(chat, 'execute', toolCallId, failureMessage(result.cause))
-        return yield* Effect.failCause(result.cause)
+        return
       }
       void chat.addToolOutput({
         output: result.value,

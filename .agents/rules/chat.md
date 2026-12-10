@@ -23,7 +23,7 @@
 - `ask_user`, `execute` and MCP tools (any `readOnlyHint`) never run unasked. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails later turns.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat; `persistToolOutputs` never takes a tool input from the window.
-- The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others, Auto included.
+- The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `toolRuns.answer` refuses others, Auto included.
 - Subagents are one level deep and never get `ask_user`, `spawn_agent`, `message_chat` (one hop) or MCP tools; their changes are approved like any other.
 
 ## Untrusted data
@@ -58,6 +58,6 @@
 ## Client
 
 - **The client never bundles the model list**: picks, recents and options are `series`, which the server resolves to the current id; the rest comes from `ai.models`.
-- `packages/chat` is claims, tool runs, the Auto judge and the session hook: apps inject a host; it imports no app code.
+- `packages/chat` (`createChatClient`) is claims, tool runs, Auto judge and session hook: apps inject a host; it imports no app code.
 - One `Chat` per chat id outside React. Retry re-sends the last user message under its id (`regenerate()` throws when reopened), or the continuation after tool outputs. Never use the SDK's `resume` option.
 - `todesktop.json` must keep `NSMicrophoneUsageDescription` (dictation) or macOS kills the app.

@@ -1,8 +1,5 @@
-import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
-import { omit } from '@tamery/shared/utils'
 import type { FileUIPart } from 'ai'
-import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { useEffect, useRef } from 'react'
@@ -17,9 +14,8 @@ import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
-import { chatToolRuns } from '../tools/chat-tools'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
-import { useChatCore } from './chat-core'
+import { useChatCore } from './chat-client'
 import { deliverMessage } from './deliver'
 import { mentionPart } from './message-parts'
 
@@ -39,23 +35,23 @@ export const useChatSession = ({
     decide: coreDecide,
     displayMessages,
     error,
-    firstMessage,
     halt,
     instance,
     isStopped,
     isStreaming,
     isWaitingOnUser,
     isWorking,
-    lastAsked,
-    messages,
     pausedBy,
     pendingCalls,
-    regenerate,
+    proceed,
     replace,
     resume,
+    retry,
     seed,
     sendMessage,
     status,
+    stop,
+    title,
   } = useChatCore({ chatId, collections, connectionResourceId })
 
   const deliver = (message: Omit<QueuedMessage, 'id'>) =>
@@ -122,7 +118,7 @@ export const useChatSession = ({
           mcpToolRuns.decide({
             ...data,
             chat: instance,
-            transcript: resume(),
+            transcript: proceed(),
           })
         ),
     },
@@ -166,36 +162,8 @@ export const useChatSession = ({
     messages: displayMessages,
     queue,
     removeQueued,
-    resume: () => {
-      posthog.capture('ai_chat_continued')
-      void sendMessage({
-        id: SecureRandom.uuidV7Unsafe(),
-        parts: [{ text: 'Continue', type: 'text' }],
-        role: 'user',
-      })
-    },
-    retry: () => {
-      const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
-        messages,
-      })
-      posthog.capture('ai_chat_retried', { continuation: isContinuation })
-      // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
-      if (isContinuation) {
-        chatToolRuns.proceed(chatId)
-        void sendMessage()
-        return
-      }
-      if (messages.length > 0) {
-        void regenerate()
-        return
-      }
-      if (lastAsked) {
-        void sendMessage({
-          ...lastAsked,
-          metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
-        })
-      }
-    },
+    resume,
+    retry,
     send: async (
       text: string,
       mentions: PromptMention[],
@@ -251,11 +219,8 @@ export const useChatSession = ({
       }
       void deliver(message)
     },
-    stop: () => {
-      posthog.capture('ai_chat_stopped')
-      void halt()
-    },
-    title: chat?.title || (firstMessage ? textFromMessage(firstMessage) : null),
+    stop,
+    title,
   }
 }
 

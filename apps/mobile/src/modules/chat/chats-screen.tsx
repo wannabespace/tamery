@@ -1,9 +1,10 @@
+import { userMessage } from '@tamery/chat/session'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { SecureRandom } from 'effect/crypto'
 import { router } from 'expo-router'
 
 import { capture } from '~/core/chat/capture'
-import { getChatInstance, userMessage } from '~/core/chat/chat-instance'
+import { getChatInstance } from '~/core/chat/client'
 import { getCollections } from '~/core/collections'
 import { EmptyState } from '~/ui/empty-state'
 import { Icon } from '~/ui/icon'
