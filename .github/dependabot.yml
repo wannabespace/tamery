@@ -28,6 +28,15 @@ updates:
       # @better-auth/passkey needs ^13, and apps/api's inferred auth type only names the version it declares itself.
       - dependency-name: "@simplewebauthn/*"
         versions: [">=14.0.0"]
+      # beta.55 rejects undeclared errors, which the 0.x handlers (gone after 2027-01) answer by design.
+      - dependency-name: "@orpc/*"
+        versions: [">=2.0.0-beta.55"]
+      # From 1.7 its uploader fails the app's build on a chunk without a sourcemap.
+      - dependency-name: "@posthog/rollup-plugin"
+        versions: [">=1.7.0"]
+      # babel-preset-expo's plugins need Babel 7.
+      - dependency-name: "@babel/core"
+        versions: [">=8.0.0"]
       # The Expo SDK fixes these to one tested set; `npx expo install --fix` moves them together.
       - dependency-name: "expo"
       - dependency-name: "expo-*"

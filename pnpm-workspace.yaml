@@ -55,13 +55,15 @@ catalog:
   '@number-flow/react': ^0.6.2
   '@octokit/rest': ^22.0.1
   '@openrouter/ai-sdk-provider': ^3.1.0
-  '@orpc/client': 2.0.0-beta.55
-  '@orpc/contract': 2.0.0-beta.55
-  '@orpc/effect': 2.0.0-beta.55
-  '@orpc/publisher': 2.0.0-beta.55
-  '@orpc/server': 2.0.0-beta.55
+  # WARN(engine): Held: beta.55 rejects undeclared errors, which the 0.x handlers (gone after 2027-01) answer by design.
+  '@orpc/client': 2.0.0-beta.54
+  '@orpc/contract': 2.0.0-beta.54
+  '@orpc/effect': 2.0.0-beta.54
+  '@orpc/publisher': 2.0.0-beta.54
+  '@orpc/server': 2.0.0-beta.54
   '@playwright/test': ^1.65.2
-  '@posthog/rollup-plugin': ^1.8.0
+  # WARN(engine): Exact: from 1.7 its uploader fails the build on a chunk without a sourcemap (rolldown writes none for a re-export chunk).
+  '@posthog/rollup-plugin': 1.6.4
   '@react-email/components': ^1.0.10
   '@rolldown/plugin-babel': ^0.2.4
   '@shadcn/react': ^0.3.1
@@ -220,6 +222,8 @@ overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
   # WARN(engine): Lifts only vulnerable 7.x: cross-spawn 8 drops the default and `sync` exports that run-p, PostHog's vite plugin and execa import.
   'cross-spawn@<7.1.1': ^7.1.1
+  # WARN(engine): With `@posthog/rollup-plugin`'s pin: 2.1 swaps posthog-cli for the uploader that fails on a chunk without a sourcemap.
+  '@posthog/rollup-plugin>@posthog/plugin-utils': 2.0.1
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
