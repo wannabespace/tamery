@@ -10,12 +10,14 @@ import 'core-js/modules/es.uint8-array.to-hex'
 import { Buffer } from 'buffer/'
 import { install } from 'react-native-quick-crypto'
 
+import { nextTick } from './next-tick'
+
 install()
 
 // WARN(cast): The `buffer` package lacks only Node 24's newest statics, which no mobile code calls.
 globalThis.Buffer = Buffer as unknown as typeof globalThis.Buffer
 Object.assign(globalThis.process, {
-  nextTick: (task: () => void) => queueMicrotask(task),
+  nextTick,
   platform: 'ios',
   version: 'v22.0.0',
   versions: {},

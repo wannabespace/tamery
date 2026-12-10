@@ -1,29 +1,29 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 
 import { posthog } from '~/core/analytics/posthog'
 import { runQuery } from '~/core/browse/run'
 import type { Connection } from '~/core/connection/sync'
 
 export interface Run {
-  nonce: number
+  readOnly: boolean
   sql: string
 }
 
 export const useQueryRun = ({
   connection,
   resourceName,
-  run,
   source,
 }: {
   connection: Connection
   resourceName: string | null
-  run: Run | null
   source: 'editor' | 'saved'
-}) =>
-  useQuery({
-    enabled: run !== null,
-    gcTime: 0,
-    queryFn: async ({ signal }) => {
+}) => {
+  const controller = useRef<AbortController | null>(null)
+  const mutation = useMutation({
+    mutationFn: async ({ readOnly, sql }: Run) => {
+      controller.current = new AbortController()
+      const { signal } = controller.current
       const started = Date.now()
       const capture = (outcome: { failed: boolean; rows: number }) =>
         posthog.capture('query_run', {
@@ -36,7 +36,7 @@ export const useQueryRun = ({
       try {
         const response = await runQuery(
           connection,
-          { query: run?.sql ?? '', resourceName },
+          { query: sql, readOnly, resourceName },
           signal
         )
         void capture({
@@ -49,6 +49,19 @@ export const useQueryRun = ({
         throw error
       }
     },
-    queryKey: ['run', connection.id, resourceName, run?.sql, run?.nonce],
-    staleTime: Infinity,
   })
+
+  useEffect(() => () => controller.current?.abort(), [])
+
+  return {
+    data: mutation.data,
+    error: mutation.error,
+    lastRun: mutation.variables ?? null,
+    run: mutation.mutate,
+    running: mutation.isPending,
+    stop: () => {
+      controller.current?.abort()
+      mutation.reset()
+    },
+  }
+}

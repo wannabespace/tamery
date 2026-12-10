@@ -3,6 +3,7 @@ import { SecureRandom } from 'effect/crypto'
 import { router } from 'expo-router'
 
 import { capture } from '~/core/chat/capture'
+import { getChatInstance, userMessage } from '~/core/chat/chat-instance'
 import { getCollections } from '~/core/collections'
 import { EmptyState } from '~/ui/empty-state'
 import { Icon } from '~/ui/icon'
@@ -18,11 +19,8 @@ import { useChatTargets } from './use-chat-targets'
 const formatWhen = (date: Date) =>
   date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-const open = (chatId: string, resourceId: string, prompt?: string) =>
-  router.push({
-    params: { id: chatId, prompt, resourceId },
-    pathname: '/chat/[id]',
-  })
+const open = (chatId: string, resourceId: string) =>
+  router.push({ params: { id: chatId, resourceId }, pathname: '/chat/[id]' })
 
 export const ChatsScreen = () => {
   const { chatsCollection, connectionsResourcesCollection } = getCollections()
@@ -110,8 +108,18 @@ export const ChatsScreen = () => {
           if (!selected) {
             return
           }
+          const chatId = SecureRandom.uuidV7Unsafe()
           capture('ai_chat_created')
-          open(SecureRandom.uuidV7Unsafe(), selected.id, text)
+          capture('ai_chat_message_sent', {
+            attachments: 0,
+            interrupted: false,
+            queued: false,
+          })
+          void getChatInstance({
+            chatId,
+            connectionResourceId: selected.id,
+          }).sendMessage(userMessage(text))
+          open(chatId, selected.id)
         }}
         placeholder={selected ? 'Ask Tamery' : 'Pick a database first'}
       />

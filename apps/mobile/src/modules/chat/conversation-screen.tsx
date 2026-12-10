@@ -1,7 +1,7 @@
 import { textFromMessage } from '@tamery/ai/message'
 import { getChatBlock, isChatBlockError } from '@tamery/chat/access'
-import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router'
-import { Suspense, useEffect, useRef } from 'react'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { Suspense, useRef } from 'react'
 import { FlatList, View } from 'react-native'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
@@ -43,30 +43,16 @@ const renderHeaderButtons = () => <HeaderButtons />
 
 const Conversation = ({
   chatId,
-  prompt,
   resourceId,
 }: {
   chatId: string
-  prompt?: string
   resourceId: string
 }) => {
-  const navigation = useNavigation<{
-    setParams: (params: { prompt: undefined }) => void
-  }>()
   const session = useChatSession({ chatId, connectionResourceId: resourceId })
   const { block, providers } = useChatAccess()
   const list = useRef<FlatList>(null)
   const isNearBottom = useRef(true)
-  const sentPrompt = useRef(false)
   const { messages } = session
-
-  useEffect(() => {
-    if (prompt && !sentPrompt.current) {
-      sentPrompt.current = true
-      navigation.setParams({ prompt: undefined })
-      void session.send(prompt)
-    }
-  }, [navigation, prompt, session])
 
   const onScroll = ({
     nativeEvent,
@@ -180,15 +166,14 @@ const Conversation = ({
 }
 
 export const ConversationScreen = () => {
-  const { id, prompt, resourceId } = useLocalSearchParams<{
+  const { id, resourceId } = useLocalSearchParams<{
     id: string
-    prompt?: string
     resourceId: string
   }>()
 
   return (
     <Suspense fallback={<View style={{ flex: 1 }} />}>
-      <Conversation chatId={id} prompt={prompt} resourceId={resourceId} />
+      <Conversation chatId={id} resourceId={resourceId} />
     </Suspense>
   )
 }

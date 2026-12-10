@@ -1,5 +1,6 @@
 import type { ChatTools } from '@tamery/ai/tools'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
+import { useMutation } from '@tanstack/react-query'
 import { View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
@@ -30,6 +31,7 @@ export const WriteApproval = ({
   toolCallId: string
 }) => {
   const mode = useSubscription(approvalMode)
+  const { isPending, mutate, variables } = useMutation({ mutationFn: decide })
   const approval = useSubscription(autoApprovalsStore, {
     selector: (approvals) => approvals[toolCallId],
   })
@@ -67,22 +69,24 @@ export const WriteApproval = ({
         <View style={{ flex: 1 }}>
           <GlassButton
             compact
-            disabled={approval === 'run'}
+            disabled={approval === 'run' || isPending}
             label="Decline"
+            loading={isPending && !variables.approved}
             onPress={() => {
               capture('ai_chat_write_declined', properties)
-              void decide({ approved: false, input, toolCallId })
+              mutate({ approved: false, input, toolCallId })
             }}
           />
         </View>
         <View style={{ flex: 1 }}>
           <GlassButton
             compact
-            disabled={isDesktopOnly || approval === 'run'}
+            disabled={isDesktopOnly || approval === 'run' || isPending}
             label="Run"
+            loading={isPending && variables.approved}
             onPress={() => {
               capture('ai_chat_write_approved', properties)
-              void decide({ approved: true, input, toolCallId })
+              mutate({ approved: true, input, toolCallId })
             }}
             prominent
           />

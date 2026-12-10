@@ -2,6 +2,7 @@ import { isChatBlockError } from '@tamery/chat/access'
 import type { ChatInstanceData } from '@tamery/chat/instance'
 import { createChatInstance } from '@tamery/chat/instance'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { runtime } from '../runtime'
 import { autoApprove } from './auto-approval'
@@ -38,3 +39,9 @@ export const getChatInstance = (data: ChatInstanceData) => {
   instances.set(data.chatId, created)
   return created
 }
+
+export const userMessage = (text: string) => ({
+  id: SecureRandom.uuidV7Unsafe(),
+  parts: [{ text, type: 'text' as const }],
+  role: 'user' as const,
+})

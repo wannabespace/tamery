@@ -1,9 +1,13 @@
+import * as WebBrowser from 'expo-web-browser'
 import type { Token, Tokens } from 'marked'
 import { lexer } from 'marked'
-import { Linking, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Text } from '~/ui/text'
 import { fonts, radius, space, useTheme } from '~/ui/theme'
+
+// WARN(security): Model text carries untrusted data: a `tamery://`, `tel:` or another app's link would act for the user, so only web links open.
+const WEB_LINK = /^https:\/\//iu
 
 const HEADING_SIZES: Record<number, 'lg' | 'xl'> = { 1: 'xl', 2: 'lg' }
 
@@ -49,11 +53,15 @@ const Inline = ({ tokens }: { tokens: Token[] }) => {
       }
       case 'link': {
         const link = token as Tokens.Link
+        if (!WEB_LINK.test(link.href)) {
+          return <Inline key={index} tokens={link.tokens} />
+        }
         return (
           <Text
+            accessibilityRole="link"
             key={index}
             onPress={() => {
-              void Linking.openURL(link.href)
+              void WebBrowser.openBrowserAsync(link.href)
             }}
             tone="primary"
           >

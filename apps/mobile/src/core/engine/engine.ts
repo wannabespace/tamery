@@ -29,6 +29,7 @@ export interface EngineQuery {
   maxRows?: number
   queryId?: string
   query: string
+  readOnly?: boolean
   values?: unknown[]
 }
 
@@ -62,6 +63,9 @@ const proxyFailure = <A, R>(call: Effect.Effect<A, ProxyError, R>) =>
       }
     })
   )
+
+// WARN(security): `readsOnly` passes a `SELECT f()` that writes, so a read nobody confirmed runs in a rolled-back read-only transaction (security.md).
+const READ_ONLY = 'read only'
 
 const proxyInput = ({ connectionId, resourceName }: EngineTarget) => ({
   connectionId,
@@ -163,38 +167,68 @@ const make = (services: Layer.Layer<Executors>) =>
 
       execute: Effect.fn(function* execute(
         target: EngineTarget,
-        { maxRows, query, queryId, values }: EngineQuery
+        { maxRows, query, queryId, readOnly = false, values }: EngineQuery
       ) {
         const { connectionString, route } = yield* resolve(target)
-        const limit = Math.min(maxRows ?? PHONE_MAX_ROWS, PHONE_MAX_ROWS)
+        const run = {
+          maxRows: Math.min(maxRows ?? PHONE_MAX_ROWS, PHONE_MAX_ROWS),
+          query,
+          queryId,
+        }
         if (route.kind === 'cloud-proxy') {
+          const input = { ...proxyInput(target), dialect: route.dialect }
           return yield* proxyFailure(
-            proxy.ExecuteQuery({
-              ...proxyInput(target),
-              dialect: route.dialect,
-              maxRows: limit,
-              query,
-              queryId,
-              values,
-            })
+            readOnly
+              ? Effect.acquireUseRelease(
+                  proxy.BeginTransaction({ ...input, accessMode: READ_ONLY }),
+                  ({ txId }) =>
+                    proxy.ExecuteTransactionQuery({
+                      ...run,
+                      dialect: route.dialect,
+                      txId,
+                      values: values ?? [],
+                    }),
+                  ({ txId }) =>
+                    Effect.ignore(
+                      proxy.RollbackTransaction({
+                        dialect: route.dialect,
+                        txId,
+                      })
+                    )
+                )
+              : proxy.ExecuteQuery({ ...input, ...run, values })
           )
         }
+        const resourceString = resourceConnectionString(
+          connectionString,
+          target.resourceName ?? null
+        )
         return yield* recovering(
           onDevice(route, (executor) =>
-            executor.execute({
-              connectionString: resourceConnectionString(
-                connectionString,
-                target.resourceName ?? null
-              ),
-              maxRows: limit,
-              query,
-              queryId,
-              values,
-            })
+            readOnly
+              ? Effect.acquireUseRelease(
+                  executor.beginTransaction({
+                    accessMode: READ_ONLY,
+                    connectionString: resourceString,
+                  }),
+                  ({ txId }) =>
+                    executor.executeTransaction({
+                      ...run,
+                      txId,
+                      values: values ?? [],
+                    }),
+                  ({ txId }) =>
+                    Effect.ignore(executor.rollbackTransaction({ txId }))
+                )
+              : executor.execute({
+                  ...run,
+                  connectionString: resourceString,
+                  values,
+                })
           ),
           {
             connectionString,
-            readOnly: readsOnly(query, dialects[route.dialect]),
+            readOnly: readOnly || readsOnly(query, dialects[route.dialect]),
           }
         )
       }),

@@ -1,4 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
@@ -30,6 +31,7 @@ export const AskUser = ({
   toolCallId: string
 }) => {
   const { colors } = useTheme()
+  const { isPending, mutate } = useMutation({ mutationFn: answer })
   const [chosen, setChosen] = useState<string[][]>(() =>
     questions.map(() => [])
   )
@@ -147,12 +149,13 @@ export const AskUser = ({
       <GlassButton
         disabled={!isComplete}
         label="Answer"
+        loading={isPending}
         onPress={() => {
           capture('ai_chat_questions_answered', {
             own: own.filter((value) => value.trim()).length,
             questions: questions.length,
           })
-          void answer({ output: { answers }, toolCallId })
+          mutate({ output: { answers }, toolCallId })
         }}
         prominent
       />
