@@ -22,6 +22,7 @@ import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { chatModelsQuery } from '../model/chat-models'
+import { playTurnSound } from '../sounds/sounds'
 import {
   chatModelOptionsValue,
   chatModelValue,
@@ -171,6 +172,9 @@ export const chatInstanceHost = (
     void refreshAi()
     if (!data.subagent && !event.isAbort) {
       unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
+    }
+    if (!data.subagent) {
+      playTurnSound(event)
     }
     for (const listener of finishListeners.get(data.chatId) ?? []) {
       listener(event)

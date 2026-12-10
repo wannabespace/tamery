@@ -165,6 +165,7 @@ export const settingsSections = [
       'Fallback',
       'Order',
       'Compact at',
+      'Sounds',
       'Memory',
       'What Tamery AI remembers',
     ],

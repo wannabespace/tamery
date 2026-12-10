@@ -18,6 +18,7 @@ mock.module('../stores', () => ({
 mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => {} },
 }))
+mock.module('../sounds/sounds', () => ({ playChatSound: () => {} }))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
 mock.module('~/core/api/urls', () => ({

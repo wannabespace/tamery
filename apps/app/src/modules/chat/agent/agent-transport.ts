@@ -12,6 +12,7 @@ import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
 
+import { playChatSound } from '../sounds/sounds'
 import { chatProviderPinsValue } from '../stores'
 import { createAcpChunks } from './acp-chunks'
 import { AgentUnanswered } from './errors'
@@ -142,6 +143,9 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
       }
       stopListening = acp.onEvent((event) => {
         if (event.chatId === turn.chatId) {
+          if (event.event.kind === 'permission') {
+            playChatSound('warning')
+          }
           push(chunks.map(event.event))
         }
       })

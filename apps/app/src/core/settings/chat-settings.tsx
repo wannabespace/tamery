@@ -2,14 +2,18 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { Switch } from '@tamery/ui/components/switch'
+import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
 import { authClient } from '~/core/auth/auth'
+import { chatSoundsValue } from '~/modules/chat/sounds/sounds'
 
 import { CompactAtField } from './compact-at-field'
 
-export const ChatCompaction = () => {
+export const ChatSettings = () => {
   const { data: session } = authClient.useSession()
+  const isSoundOn = useSubscription(chatSoundsValue)
   if (!session) {
     return null
   }
@@ -35,6 +39,21 @@ export const ChatCompaction = () => {
             if (error) {
               throw new Error(error.message)
             }
+          }}
+        />
+      </SettingsRow>
+      <SettingsRow
+        htmlFor="chat-sounds"
+        title="Sounds"
+        description="Plays a sound when an answer is ready, fails, or waits for your reply, Run or Allow."
+      >
+        <Switch
+          id="chat-sounds"
+          size="sm"
+          checked={isSoundOn}
+          onCheckedChange={(enabled) => {
+            chatSoundsValue.set(enabled)
+            posthog.capture('ai_chat_sounds_toggled', { enabled })
           }}
         />
       </SettingsRow>

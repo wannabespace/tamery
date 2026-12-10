@@ -120,6 +120,7 @@ mock.module('../agent/agent-transport', () => ({
 }))
 const failures: unknown[] = []
 mock.module('../tools/chat-tools', () => ({ hostedTools: {} }))
+mock.module('../sounds/sounds', () => ({ playTurnSound: () => {} }))
 mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
 mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
