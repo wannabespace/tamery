@@ -1,9 +1,9 @@
 import { omit } from '@tamery/shared/utils'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { SecureRandom } from 'effect/crypto'
 
 import { capture } from '~/core/chat/capture'
 import { useChatCore } from '~/core/chat/chat-core'
+import { userMessage } from '~/core/chat/chat-instance'
 import { chatToolRuns } from '~/core/chat/chat-tools'
 import { getCollections } from '~/core/collections'
 
@@ -38,11 +38,7 @@ export const useChatSession = ({
     if (isWorking) {
       await halt()
     }
-    await sendMessage({
-      id: SecureRandom.uuidV7Unsafe(),
-      parts: [{ text, type: 'text' }],
-      role: 'user',
-    })
+    await sendMessage(userMessage(text))
   }
 
   return {
@@ -50,11 +46,7 @@ export const useChatSession = ({
     messages: displayMessages,
     resume: () => {
       capture('ai_chat_continued')
-      void sendMessage({
-        id: SecureRandom.uuidV7Unsafe(),
-        parts: [{ text: 'Continue', type: 'text' }],
-        role: 'user',
-      })
+      void sendMessage(userMessage('Continue'))
     },
     retry: () => {
       const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({

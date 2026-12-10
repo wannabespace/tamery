@@ -133,15 +133,17 @@ const checkWrite = Effect.fn(function* checkWrite(
 })
 
 const run = Effect.fn(function* run({
+  readOnly,
   sql,
   target,
 }: {
+  readOnly: boolean
   sql: string
   target: EngineTarget
 }) {
   const engine = yield* Engine
   const { result } = yield* engine
-    .execute(target, { query: sql })
+    .execute(target, { query: sql, readOnly })
     .pipe(
       Effect.mapError(
         (failure) => new ToolCallRefused({ message: engineMessage(failure) })
@@ -214,7 +216,7 @@ export const phoneDatabase = {
     return {
       connection,
       kind: 'read' as OperationKind,
-      run: run({ sql, target }),
+      run: run({ readOnly: true, sql, target }),
     }
   }),
   prepareWrite: Effect.fn(function* prepareWrite({
@@ -231,7 +233,7 @@ export const phoneDatabase = {
       additive: additiveOnly(sql, spec),
       connection,
       kind,
-      run: run({ sql, target }),
+      run: run({ readOnly: false, sql, target }),
     }
   }),
 }
