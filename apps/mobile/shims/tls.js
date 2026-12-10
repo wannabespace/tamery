@@ -57,7 +57,7 @@ const connect = (options, onSecureConnect) => {
   if (onSecureConnect) {
     socket.once('secureConnect', onSecureConnect)
   }
-  // WARN(engine): secureConnect fires on a timer, not after the handshake (as the library's own connectTLS does); it holds only because GCDAsyncSocket queues writes until TLS is up.
+  // WARN(engine): secureConnect fires on a timer, not after the handshake; safe only because GCDAsyncSocket queues writes until TLS is up.
   setTimeout(() => {
     if (!socket.failed) {
       socket.emit('secureConnect')
