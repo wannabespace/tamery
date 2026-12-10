@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { createToolCallClaims } from '@tamery/chat/claims'
 import { Effect, Layer } from 'effect'
 
 import type { ChatStatus } from './chat-status'
@@ -66,7 +67,6 @@ mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => {} },
 }))
 mock.module('../session/deliver', () => ({ deliverMessage: mock() }))
-mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 const sent: AppUIMessage[] = []
 let finish: ((event: unknown) => void) | null = null
 let refusesSend = false
@@ -100,8 +100,15 @@ const instance = {
     }
   },
 }
-mock.module('../session/chat-instance', () => ({
+const { heldToolCallsStore, onHeldCall } = createToolCallClaims({
+  unreachableReason: () => Effect.succeed(null),
+})
+mock.module('../session/chat-client', () => ({
   getChatInstance: () => instance,
+  onHeldCall,
+  toolRuns: {},
+}))
+mock.module('../session/chat-instance', () => ({
   onChatFinish: (_chatId: string, listener: (event: unknown) => void) => {
     finish = listener
     return () => {
@@ -118,7 +125,6 @@ mock.module('~/core/api/urls', () => ({
 }))
 const { ApiClient } = await import('~/core/api/api')
 const { MAX_MESSAGES_PER_TURN, messageChat } = await import('./message-chat')
-const { heldToolCallsStore } = await import('../tools/tool-call-claim')
 
 const call = (n: number): AppUIMessage['parts'][number] => ({
   input: { chatId: 'target', message: 'Count invoices', wait: false },

@@ -1,10 +1,7 @@
-import { omit } from '@tamery/shared/utils'
-import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { userMessage } from '@tamery/chat/session'
 
 import { capture } from '~/core/chat/capture'
-import { useChatCore } from '~/core/chat/chat-core'
-import { userMessage } from '~/core/chat/chat-instance'
-import { chatToolRuns } from '~/core/chat/chat-tools'
+import { useChatCore } from '~/core/chat/client'
 import { getCollections } from '~/core/collections'
 
 export const useChatSession = ({
@@ -19,61 +16,20 @@ export const useChatSession = ({
     collections: getCollections(),
     connectionResourceId,
   })
-  const {
-    displayMessages,
-    halt,
-    isWorking,
-    lastAsked,
-    messages,
-    regenerate,
-    sendMessage,
-  } = core
-
-  const send = async (text: string) => {
-    capture('ai_chat_message_sent', {
-      attachments: 0,
-      interrupted: isWorking,
-      queued: false,
-    })
-    if (isWorking) {
-      await halt()
-    }
-    await sendMessage(userMessage(text))
-  }
 
   return {
     ...core,
-    messages: displayMessages,
-    resume: () => {
-      capture('ai_chat_continued')
-      void sendMessage(userMessage('Continue'))
-    },
-    retry: () => {
-      const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
-        messages,
+    messages: core.displayMessages,
+    send: async (text: string) => {
+      capture('ai_chat_message_sent', {
+        attachments: 0,
+        interrupted: core.isWorking,
+        queued: false,
       })
-      capture('ai_chat_retried', { continuation: isContinuation })
-      // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
-      if (isContinuation) {
-        chatToolRuns.proceed(chatId)
-        void sendMessage()
-        return
+      if (core.isWorking) {
+        await core.halt()
       }
-      if (messages.length > 0) {
-        void regenerate()
-        return
-      }
-      if (lastAsked) {
-        void sendMessage({
-          ...lastAsked,
-          metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
-        })
-      }
-    },
-    send,
-    stop: () => {
-      capture('ai_chat_stopped')
-      void halt()
+      await core.sendMessage(userMessage(text))
     },
   }
 }

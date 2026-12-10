@@ -1,14 +1,14 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
-import { createChatInstance } from '@tamery/chat/instance'
+import type { ChatInstanceData, ChatInstanceHost } from '@tamery/chat/instance'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { Effect, Option } from 'effect'
-import { memoize } from 'memoza'
 
 import { ApiClient } from '~/core/api/api'
 import { queryClient } from '~/core/api/query-client'
+import type { AppServices } from '~/core/runtime/runtime'
 import { runtime } from '~/core/runtime/runtime'
 import { refreshAi } from '~/core/settings/refresh-ai'
 import type { AiProvider } from '~/core/user/ai-providers'
@@ -21,7 +21,6 @@ import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
-import { autoApprove } from '../approval/auto-approval'
 import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
@@ -30,7 +29,6 @@ import {
   getPinnedProvider,
   unreadChatsValue,
 } from '../stores'
-import { chatToolRuns } from '../tools/chat-tools'
 
 const modelPick = (model = chatModelValue.get()) => ({
   ...chatModelOptionsValue.get()[model],
@@ -159,121 +157,97 @@ export const onChatFinish = (
   return () => listeners.delete(listener)
 }
 
-export const getChatInstance = memoize(
-  (data: {
-    chatId: string
-    connectionResourceId: string
-    model?: string
-    subagent?: { parentChatId: string; title: string }
-  }) =>
-    createChatInstance({
-      autoApprove,
-      data,
-      host: {
-        localTools: getLocalMcpTools,
-        modelPick,
-        onError: (error) => {
-          if (isChatBlockError(error)) {
-            void refreshAi()
-          }
-        },
-        onFinish: (event) => {
-          void refreshAi()
-          if (!data.subagent && !event.isAbort) {
-            unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
-          }
-          for (const listener of finishListeners.get(data.chatId) ?? []) {
-            listener(event)
-          }
-          const provider = event.message.metadata?.provider
-          for (const failed of event.message.metadata?.failedProviders ?? []) {
-            if (failed.status) {
-              failedAt.set(failed.id, Date.now())
-            }
-          }
-          if (provider) {
-            failedAt.delete(provider.id)
-          }
-          const asked = event.messages.at(-2)
-          if (
-            provider?.kind === 'agent' &&
-            asked &&
-            event.message.role === 'assistant' &&
-            event.message.parts.length > 0
-          ) {
-            void runtime.runPromise(
-              saveAgentAnswer({
-                chatId: data.chatId,
-                connectionResourceId: data.connectionResourceId,
-                messages: [asked, event.message],
-                provider,
-              })
-            )
-          }
-        },
-        providerId: pinnedProviderId,
-        runtime,
-        send: ({ abortSignal, messageId, messages, pick, stream, trigger }) => {
-          const message = messages.at(-1)
-          if (!message || data.subagent) {
-            return stream()
-          }
-          return Effect.gen(function* send() {
-            const startedAt = Date.now()
-            const agents = yield* leadingAgents(
-              pick.model,
-              data.chatId,
-              message
-            )
-            const tryFrom = (
-              index: number,
-              failedProviders: FailedAgent[]
-            ): Effect.Effect<
-              ReadableStream<UIMessageChunk>,
-              unknown,
-              ApiClient
-            > => {
-              const provider = agents[index]
-              return provider
-                ? sendToAgent({
-                    abortSignal,
-                    chatId: data.chatId,
-                    connectionResourceId: data.connectionResourceId,
-                    failedProviders,
-                    fallBack: (failure, failed) =>
-                      provider.id === chatProviderPinsValue.get()[data.chatId]
-                        ? Effect.andThen(ApiClient, (api) =>
-                            api.RecordAgentFailure({
-                              id: provider.id,
-                              startedAt,
-                              status: failed.status,
-                            })
-                          ).pipe(
-                            Effect.ignore,
-                            Effect.andThen(
-                              Effect.fail(
-                                new PinnedProviderUnavailable({
-                                  message: toError(failure).message,
-                                })
-                              )
-                            )
-                          )
-                        : tryFrom(index + 1, [...failedProviders, failed]),
-                    fresh:
-                      trigger === 'regenerate-message' ||
-                      messageId !== undefined,
-                    message,
-                    provider,
-                  })
-                : stream(failedProviders)
-            }
-            return yield* tryFrom(0, [])
-          })
-        },
-      },
-      toolRuns: chatToolRuns,
-    }),
-  {
-    cacheKey: ({ chatId }) => chatId,
-  }
-)
+export const chatInstanceHost = (
+  data: ChatInstanceData
+): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
+  localTools: getLocalMcpTools,
+  modelPick,
+  onError: (error) => {
+    if (isChatBlockError(error)) {
+      void refreshAi()
+    }
+  },
+  onFinish: (event) => {
+    void refreshAi()
+    if (!data.subagent && !event.isAbort) {
+      unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
+    }
+    for (const listener of finishListeners.get(data.chatId) ?? []) {
+      listener(event)
+    }
+    const provider = event.message.metadata?.provider
+    for (const failed of event.message.metadata?.failedProviders ?? []) {
+      if (failed.status) {
+        failedAt.set(failed.id, Date.now())
+      }
+    }
+    if (provider) {
+      failedAt.delete(provider.id)
+    }
+    const asked = event.messages.at(-2)
+    if (
+      provider?.kind === 'agent' &&
+      asked &&
+      event.message.role === 'assistant' &&
+      event.message.parts.length > 0
+    ) {
+      void runtime.runPromise(
+        saveAgentAnswer({
+          chatId: data.chatId,
+          connectionResourceId: data.connectionResourceId,
+          messages: [asked, event.message],
+          provider,
+        })
+      )
+    }
+  },
+  providerId: pinnedProviderId,
+  send: ({ abortSignal, messageId, messages, pick, stream, trigger }) => {
+    const message = messages.at(-1)
+    if (!message || data.subagent) {
+      return stream()
+    }
+    return Effect.gen(function* send() {
+      const startedAt = Date.now()
+      const agents = yield* leadingAgents(pick.model, data.chatId, message)
+      const tryFrom = (
+        index: number,
+        failedProviders: FailedAgent[]
+      ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient> => {
+        const provider = agents[index]
+        return provider
+          ? sendToAgent({
+              abortSignal,
+              chatId: data.chatId,
+              connectionResourceId: data.connectionResourceId,
+              failedProviders,
+              fallBack: (failure, failed) =>
+                provider.id === chatProviderPinsValue.get()[data.chatId]
+                  ? Effect.andThen(ApiClient, (api) =>
+                      api.RecordAgentFailure({
+                        id: provider.id,
+                        startedAt,
+                        status: failed.status,
+                      })
+                    ).pipe(
+                      Effect.ignore,
+                      Effect.andThen(
+                        Effect.fail(
+                          new PinnedProviderUnavailable({
+                            message: toError(failure).message,
+                          })
+                        )
+                      )
+                    )
+                  : tryFrom(index + 1, [...failedProviders, failed]),
+              fresh:
+                trigger === 'regenerate-message' || messageId !== undefined,
+              message,
+              provider,
+            })
+          : stream(failedProviders)
+      }
+      return yield* tryFrom(0, [])
+    })
+  },
+})

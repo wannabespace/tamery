@@ -22,9 +22,6 @@ mock.module('../stores', () => ({
     },
   },
 }))
-mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
-}))
 mock.module('~/core/api/rpc', () => ({
   rpc: {
     AbortChatStream: {
@@ -33,10 +30,11 @@ mock.module('~/core/api/rpc', () => ({
     },
   },
 }))
-mock.module('../session/chat-instance', () => ({
+mock.module('../session/chat-client', () => ({
   getChatInstance: ({ chatId }: { chatId: string }) => ({
     stop: () => stopped.push(`chat:${chatId}`),
   }),
+  toolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
 }))
 mock.module('~/core/analytics/posthog', () => ({
   posthog: {

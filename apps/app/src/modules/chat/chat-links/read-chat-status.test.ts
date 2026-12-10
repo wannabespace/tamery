@@ -58,7 +58,7 @@ mock.module('~/core/collections', () => ({
     chatsMessagesPartsCollection: { toArray: parts },
   }),
 }))
-mock.module('../session/chat-instance', () => ({
+mock.module('../session/chat-client', () => ({
   getChatInstance: () => ({ messages: [], status: 'ready' }),
 }))
 

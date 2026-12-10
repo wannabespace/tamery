@@ -21,7 +21,7 @@ mock.module('~/core/runtime/runtime', () => ({
 mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => {} },
 }))
-mock.module('../approval/auto-approval', () => ({ getJudgedVerdict: () => {} }))
+mock.module('../session/chat-client', () => ({ getJudgedVerdict: () => {} }))
 
 const { runtime } = await import('~/core/runtime/runtime')
 const { runSql } = await import('./sql-run')

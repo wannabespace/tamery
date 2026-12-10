@@ -9,9 +9,9 @@ import { SecureRandom } from 'effect/crypto'
 
 import { getCollections } from '~/core/collections'
 
-import { getChatInstance, onChatFinish } from '../session/chat-instance'
+import { getChatInstance, onHeldCall } from '../session/chat-client'
+import { onChatFinish } from '../session/chat-instance'
 import { ANSWER_LIMIT } from '../subagents/subagents'
-import { onHeldCall } from '../tools/tool-call-claim'
 import { getTurnEnd } from './chat-status'
 import { readChatStatus } from './read-chat-status'
 import { onStatusChange } from './use-live-status'

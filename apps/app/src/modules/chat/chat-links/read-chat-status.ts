@@ -5,7 +5,7 @@ import { Effect } from 'effect'
 import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
 
-import { getChatInstance } from '../session/chat-instance'
+import { getChatInstance } from '../session/chat-client'
 import type { Chat } from '../sync'
 import { getChatStatus } from './chat-status'
 
