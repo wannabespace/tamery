@@ -34,8 +34,9 @@ const DocsRoute = () => {
 export const Route = createFileRoute('/$')({
   component: DocsRoute,
   loader: async ({ params }) => {
-    const { lastModified } = await getDocsPage(params._splat).data.load()
-    return { lastModified }
+    const { data } = getDocsPage(params._splat)
+    await data.load()
+    return { lastModified: data.lastModified }
   },
   head: ({ loaderData, params }) => {
     const page = getDocsPage(params._splat)

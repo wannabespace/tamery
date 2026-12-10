@@ -17,6 +17,8 @@ export const docs = defineDocs({
         types: ['heading', 'paragraph', 'blockquote', 'table'],
       },
     }),
+    // WARN(engine): The Markdown export imports `fumadocs-core`, which a page in the root `docs/` cannot resolve.
+    postprocess: { includeProcessedMarkdown: false },
     schema: pageSchema.extend({
       keywords: z.array(z.string()).optional(),
       sidebarTitle: z.string().optional(),
