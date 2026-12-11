@@ -92,3 +92,19 @@ export class VaultUnreadable extends Schema.TaggedError<VaultUnreadable>()(
   { message: Schema.String },
   { httpApiStatus: 500 }
 ) {}
+
+export class MachineOffline extends Schema.TaggedError<MachineOffline>()(
+  'MachineOffline',
+  withMessage(
+    'The machine is offline. Open Tamery or run `tamery machine` on that computer.'
+  ),
+  { httpApiStatus: 503 }
+) {}
+
+export class MachineRefused extends Schema.TaggedError<MachineRefused>()(
+  'MachineRefused',
+  withMessage(
+    'The machine refused this request: its key changed or the request came too late. Pair this browser with it again.'
+  ),
+  { httpApiStatus: 409 }
+) {}

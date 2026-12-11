@@ -53,7 +53,19 @@ const make = Effect.gen(function* makePublisher() {
     const codec = Schema.toCodecJson(schema)
     const encode = Schema.encodeEffect(codec)
     const decode = Schema.decodeUnknownResult(codec)
+    // WARN(race): Subscribed once it succeeds, so a reply published right after is never missed; `subscribe` subscribes only when its stream runs.
+    const listen = Effect.fn('Publisher.listen')(function* listen(key: string) {
+      const subscription = yield* PubSub.subscribe(
+        yield* RcMap.get(hubs, channel)
+      )
+      return Stream.fromSubscription(subscription).pipe(
+        Stream.filter((envelope) => envelope.key === key),
+        Stream.buffer({ capacity: SUBSCRIBER_BUFFER, strategy: 'sliding' }),
+        Stream.filterMap(({ value }) => decode(value))
+      )
+    })
     return {
+      listen,
       // WARN(race): Callers never wait on a publish: while Redis is down the client queues commands, so an awaited one hangs the write.
       publish: (key: string, value: S['Type']) =>
         encode(value).pipe(
@@ -72,20 +84,7 @@ const make = Effect.gen(function* makePublisher() {
           Effect.asVoid
         ),
       subscribe: (key: string): Stream.Stream<S['Type']> =>
-        Stream.unwrap(
-          RcMap.get(hubs, channel).pipe(
-            Effect.map((pubsub) =>
-              Stream.fromPubSub(pubsub).pipe(
-                Stream.filter((envelope) => envelope.key === key),
-                Stream.buffer({
-                  capacity: SUBSCRIBER_BUFFER,
-                  strategy: 'sliding',
-                }),
-                Stream.filterMap(({ value }) => decode(value))
-              )
-            )
-          )
-        ),
+        Stream.unwrap(listen(key)),
     }
   }
 })
