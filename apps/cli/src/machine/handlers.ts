@@ -11,6 +11,7 @@ import type {
 import { challenge } from '@tamery/shared/auth/challenge'
 import { BadRequest } from '@tamery/shared/errors/http'
 import {
+  AgentsNotAllowed,
   AgentsOff,
   NotAttested,
   OtherAccount,
@@ -37,15 +38,18 @@ import { pairings } from './pairings'
 import { MachineRpcs } from './rpcs'
 
 export interface Approver {
+  /** WARN(security): `agents` only from a separate yes at this computer, never implied by `allowed`. */
   ask: (request: {
     code: string
     label: string
     linked: boolean
-  }) => Effect.Effect<boolean>
+  }) => Effect.Effect<{ agents: boolean; allowed: boolean }>
   isFull: () => boolean
 }
 
 export interface MachineAgents {
+  /** WARN(security): Asked at this computer, apart from any pairing. */
+  allow: (from: string) => Effect.Effect<boolean>
   list: Effect.Effect<readonly string[] | null>
   run: (
     prompt: RemoteAgentPrompt,
@@ -89,6 +93,21 @@ export const machineHandlers = MachineRpcs.toLayer(
       string,
       { expires: number; machineNonce: string; session: string }
     >()
+
+    // WARN(security): Agents answer only over the link, sealed end to end; at its address the machine runs none.
+    const linkedAgents = machine.linkKey === null ? null : machine.agents
+
+    /** WARN(security): The one gate to agents: a paired browser this computer let use them, apart from its queries. */
+    const reachAgents = Effect.gen(function* reachAgents() {
+      const pairing = pairings.find(yield* BrowserId)
+      if (linkedAgents && !pairing?.agents) {
+        return yield* new AgentsNotAllowed()
+      }
+      return {
+        agents: linkedAgents,
+        from: pairing?.label ?? UNNAMED_BROWSER,
+      }
+    })
 
     // WARN(security): Over the link the code comes only from an offer made in this same session, so a relay's own session cannot take the browser's.
     const getPairingCode = Effect.fn(function* getPairingCode({
@@ -197,7 +216,30 @@ export const machineHandlers = MachineRpcs.toLayer(
           )
         }),
       ListLocalSkills: () => Effect.promise(() => localSkills.list()),
-      ListMachineAgents: () => machine.agents?.list ?? Effect.succeed(null),
+      AllowMachineAgents: () =>
+        Effect.gen(function* allowMachineAgents() {
+          if (!linkedAgents) {
+            return yield* new AgentsOff()
+          }
+          const browserId = yield* BrowserId
+          const allowed = yield* linkedAgents.allow(
+            pairings.find(browserId)?.label ?? UNNAMED_BROWSER
+          )
+          yield* analytics.capture('machine_agents_answered', { allowed })
+          if (allowed) {
+            pairings.setAgents(browserId, true)
+          }
+          return allowed
+        }),
+      ForgetMachineAgents: () =>
+        Effect.andThen(BrowserId, (browserId) =>
+          Effect.sync(() => pairings.setAgents(browserId, false))
+        ),
+      ListMachineAgents: () =>
+        Effect.andThen(
+          reachAgents,
+          ({ agents }) => agents?.list ?? Effect.succeed(null)
+        ),
       OfferPairing: (input) =>
         Effect.gen(function* offerPairing() {
           const now = yield* Clock.currentTimeMillis
@@ -256,29 +298,30 @@ export const machineHandlers = MachineRpcs.toLayer(
           }
           const label = input.label || UNNAMED_BROWSER
           const code = yield* getPairingCode(input)
-          const allowed = yield* machine.approver.ask({
+          const { agents, allowed } = yield* machine.approver.ask({
             code,
             label,
             linked: machine.linkKey !== null,
           })
-          yield* analytics.capture('machine_pair_answered', { allowed })
+          yield* analytics.capture('machine_pair_answered', {
+            agents,
+            allowed,
+          })
           if (!allowed) {
             log.info(`Did not allow ${paint.bold(label)}.`)
             return yield* new PairingDeclined()
           }
           log.success(`Allowed ${paint.bold(label)}.`)
-          return { ...pairings.add(label), info: yield* getInfo }
+          return {
+            ...pairings.add(label, allowed && agents),
+            info: yield* getInfo,
+          }
         }),
       RunMachineAgent: (input) =>
         Stream.unwrap(
-          BrowserId.pipe(
-            Effect.map((browserId) =>
-              machine.agents
-                ? machine.agents.run(
-                    input,
-                    pairings.find(browserId)?.label ?? UNNAMED_BROWSER
-                  )
-                : Stream.fail(new AgentsOff())
+          reachAgents.pipe(
+            Effect.map(({ agents, from }) =>
+              agents ? agents.run(input, from) : Stream.fail(new AgentsOff())
             )
           )
         ),

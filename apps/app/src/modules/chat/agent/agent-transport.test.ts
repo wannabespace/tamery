@@ -20,6 +20,7 @@ const saved: unknown[] = []
 const recorded: unknown[] = []
 let saveFails = false
 let saveRefusal: unknown = null
+let saveWait: Promise<void> | null = null
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatProviderPinsValue: { get: () => pins },
@@ -49,7 +50,12 @@ mock.module('~/core/runtime/runtime', () => ({
           if (saveRefusal) {
             return Effect.fail(saveRefusal)
           }
-          return saveFails ? Effect.fail(new Error('offline')) : Effect.void
+          if (saveFails) {
+            return Effect.fail(new Error('offline'))
+          }
+          return saveWait
+            ? Effect.promise(() => saveWait ?? Promise.resolve())
+            : Effect.void
         }),
     } as never)
   ),
@@ -153,6 +159,7 @@ const say = (text: string) =>
 beforeEach(() => {
   played.length = 0
   saveRefusal = null
+  saveWait = null
   saved.length = 0
   prompts.length = 0
   toasts.length = 0
@@ -543,6 +550,23 @@ test('Stop ends the turn on the other computer', async () => {
   await answering.cancel()
 
   expect(await stopped.promise).toBe(true)
+})
+
+test('Stop while the question is still saving never starts the agent on the other computer', async () => {
+  const saving = Promise.withResolvers<undefined>()
+  saveWait = saving.promise
+  let runs = 0
+  const remote = makeRemoteAgent(() => {
+    runs += 1
+    return Stream.never
+  })
+  const answering = await send(false, remote)
+  await answering.cancel()
+  saving.resolve(undefined)
+  await Bun.sleep(5)
+
+  expect(saved).toHaveLength(1)
+  expect(runs).toBe(0)
 })
 
 test('a turn the other computer ends without an answer fails and hands the turn on', async () => {

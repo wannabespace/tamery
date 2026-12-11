@@ -1,3 +1,5 @@
+import { homedir } from 'node:os'
+
 import type {
   RequestPermissionRequest,
   SessionUpdate,
@@ -133,22 +135,21 @@ const make = Effect.gen(function* makeAcp() {
 
   const openSession = openAcpSession({ ask, mcp, shellEnv })
   const openUnwatched = (agent: AcpAgent) =>
-    Effect.andThen(agentFolder.get, (folder) =>
-      openSession(agent, null, folder)
-    )
+    openSession(agent, null, { folder: homedir(), remote: false })
   const sessions = yield* RcMap.make({
     idleTimeToLive: IDLE_TIME,
     lookup: ({
       agentId,
       chatId,
-      folder,
+      ...place
     }: {
       agentId: string
       chatId: string
       folder: string
+      remote: boolean
     }) =>
       findAgent(agentId).pipe(
-        Effect.andThen((agent) => openSession(agent, chatId, folder))
+        Effect.andThen((agent) => openSession(agent, chatId, place))
       ),
   })
 
@@ -191,10 +192,13 @@ const make = Effect.gen(function* makeAcp() {
     sender: WebContents | undefined,
     watched: Watched
   ) {
+    const remote = watched.decide !== null
+    // WARN(security): Turns from another device get sessions of their own, in the agent folder; this window's chats start at home as before.
     const key = {
       agentId: prompt.agentId,
       chatId: prompt.chatId,
-      folder: yield* agentFolder.get,
+      folder: remote ? yield* agentFolder.get : homedir(),
+      remote,
     }
     const leave = () => Effect.runFork(cancel(prompt.chatId))
     const leaveOnNavigation = (

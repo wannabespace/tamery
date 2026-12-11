@@ -30,7 +30,7 @@ export type MachineProcessRequest =
       port: number
       publicUrl: string | null
     }
-  | { type: 'answer'; id: string; allowed: boolean }
+  | { type: 'answer'; id: string; agents: boolean; allowed: boolean }
   | { type: 'agents'; id: string; agentIds: readonly string[] | null }
   | { type: 'agent-item'; id: string; item: RemoteAgentItem }
   | { type: 'agent-end'; id: string; off: boolean }
@@ -47,6 +47,7 @@ export type MachineProcessReply =
       code: string
       linked: boolean
     }
+  | { type: 'allow-agents'; id: string; from: string }
   | { type: 'settled'; id: string }
   | { type: 'list-agents'; id: string }
   | { type: 'run-agent'; id: string; from: string; prompt: RemoteAgentPrompt }
@@ -58,28 +59,43 @@ const MAX_WAITING = 3
 const reply = (message: MachineProcessReply) =>
   process.parentPort.postMessage(message)
 
-const waiting = new Map<string, Deferred.Deferred<boolean>>()
+interface Answer {
+  agents: boolean
+  allowed: boolean
+}
+
+const DECLINED: Answer = { agents: false, allowed: false }
+
+const waiting = new Map<string, Deferred.Deferred<Answer>>()
+
+const askMain = Effect.fn(function* askMain(
+  question:
+    | Omit<Extract<MachineProcessReply, { type: 'allow-agents' }>, 'id'>
+    | Omit<Extract<MachineProcessReply, { type: 'approval' }>, 'id'>
+) {
+  const id = randomUUID()
+  const answer = yield* Deferred.make<Answer>()
+  waiting.set(id, answer)
+  reply({ ...question, id })
+  return yield* Deferred.await(answer).pipe(
+    Effect.timeoutOrElse({
+      duration: ANSWER_TIMEOUT_MS,
+      orElse: () => Effect.succeed(DECLINED),
+    }),
+    Effect.ensuring(
+      Effect.sync(() => {
+        waiting.delete(id)
+        reply({ id, type: 'settled' })
+      })
+    )
+  )
+})
+
+const isFull = () => waiting.size >= MAX_WAITING
 
 const approver: Approver = {
-  ask: Effect.fn(function* ask(request) {
-    const id = randomUUID()
-    const answer = yield* Deferred.make<boolean>()
-    waiting.set(id, answer)
-    reply({ ...request, id, type: 'approval' })
-    return yield* Deferred.await(answer).pipe(
-      Effect.timeoutOrElse({
-        duration: ANSWER_TIMEOUT_MS,
-        orElse: () => Effect.succeed(false),
-      }),
-      Effect.ensuring(
-        Effect.sync(() => {
-          waiting.delete(id)
-          reply({ id, type: 'settled' })
-        })
-      )
-    )
-  }),
-  isFull: () => waiting.size >= MAX_WAITING,
+  ask: (request) => askMain({ ...request, type: 'approval' }),
+  isFull,
 }
 
 const LIST_TIMEOUT = '5 seconds'
@@ -92,6 +108,12 @@ const turns = new Map<
 
 /** WARN(security): Agents run in main, which alone decides whether this computer serves them and answers their asks. */
 const agents: MachineAgents = {
+  allow: (from) =>
+    isFull()
+      ? Effect.succeed(false)
+      : askMain({ from, type: 'allow-agents' }).pipe(
+          Effect.map(({ allowed }) => allowed)
+        ),
   list: Effect.gen(function* list() {
     const id = randomUUID()
     const listed = yield* Deferred.make<readonly string[] | null>()
@@ -192,7 +214,10 @@ process.parentPort.on(
       case 'answer': {
         const answer = waiting.get(data.id)
         if (answer) {
-          Deferred.doneUnsafe(answer, Exit.succeed(data.allowed))
+          Deferred.doneUnsafe(
+            answer,
+            Exit.succeed({ agents: data.agents, allowed: data.allowed })
+          )
         }
         return
       }

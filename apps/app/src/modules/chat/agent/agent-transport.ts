@@ -258,6 +258,9 @@ export const sendToAgent = ({
               resumeOf,
             })
           )
+          if (!live) {
+            return
+          }
           posthog.capture('acp_chat_prompt_sent', { remote: runner.isRemote })
           const reply = yield* Effect.raceFirst(
             runner.prompt({

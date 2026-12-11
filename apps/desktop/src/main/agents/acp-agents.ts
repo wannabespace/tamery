@@ -34,7 +34,7 @@ const OWNER_ONLY = 0o700
 const getFolder = () =>
   store.get('folder') ?? path.join(app.getPath('userData'), 'Agent')
 
-/** WARN(security): Agents start in a folder picked in main, else an empty one of Tamery's, never home: a turn from another device must not find `~/.ssh` at hand. */
+/** WARN(security): A turn from another device starts in a folder picked in main, else an empty one of Tamery's, never home, so `~/.ssh` is not at hand. */
 export const agentFolder = {
   get: Effect.suspend(() => {
     const folder = getFolder()

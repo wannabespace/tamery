@@ -15,6 +15,7 @@ import { cn } from '@tamery/ui/utils/cn'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 
 import { Link } from '~/components/link'
+import { posthog } from '~/core/analytics/posthog'
 import { queryClient, trackMutation } from '~/core/api/query-client'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
 import { agentsQuery } from '~/modules/chat/agent/agents'
@@ -35,6 +36,9 @@ const keepStatus = (status: AgentHostStatus) =>
   queryClient.setQueryData(agentHostQuery.queryKey, status)
 
 window.electron?.agentHost.onStatus(keepStatus)
+window.electron?.agentHost.onDecided((decided) =>
+  posthog.capture('agent_ask_answered_here', decided)
+)
 
 const useAgentHosting = () => {
   const { data: status } = useQuery({
@@ -69,7 +73,7 @@ const describeHosting = ({
   if (!isMachineOn) {
     return 'Needs Settings → Machines → This computer on, so your other devices can reach it.'
   }
-  return 'Tamery on the web and your other computers, once connected to this one in Settings → Machines, can chat with agents added here. Every Allow is asked here.'
+  return 'Tamery on the web and your other computers that this one lets use its agents, once connected in Settings → Machines, can chat with agents added here. Every Allow is asked here.'
 }
 
 export const AgentHostingSettings = () => {

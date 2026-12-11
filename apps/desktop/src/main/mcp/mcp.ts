@@ -16,7 +16,7 @@ import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { AgentActivity } from '../agents/agent-activity'
 import { createPrivateStore } from '../keys/private-store'
-import { isAuthorized, newToken } from './mcp-token'
+import { getDecideWrite, isAuthorized, newToken } from './mcp-token'
 
 const store = createPrivateStore<{
   access: Record<string, McpAccess>
@@ -38,6 +38,7 @@ const connectionAccess = () => store.get('access')
 const SESSION_IDLE_MS = 30 * 60 * 1000
 
 interface Session {
+  authorization: string | undefined
   client: Implementation
   lastSeenAt: number
   transport: StreamableHTTPServerTransport
@@ -122,6 +123,7 @@ const handle = async (
     }
     closeSessions(now - SESSION_IDLE_MS)
     const opened: Session = {
+      authorization: req.headers.authorization,
       client: body.params.clientInfo,
       lastSeenAt: now,
       transport: new StreamableHTTPServerTransport({
@@ -137,12 +139,14 @@ const handle = async (
     }
     await createMcpServer({
       access: connectionAccess,
+      decideWrite: getDecideWrite(req.headers.authorization),
       record: (call) => recordCall(call, opened.client.name),
     }).connect(opened.transport)
     session = opened
   } else {
     session = sessions.get(String(sessionId))
-    if (!session) {
+    // WARN(security): A session keeps the token that opened it: another one must not take over its way of approving writes.
+    if (!session || session.authorization !== req.headers.authorization) {
       jsonRpcError(res, 404, 'Session not found')
       return
     }

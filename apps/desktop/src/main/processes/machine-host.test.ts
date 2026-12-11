@@ -44,7 +44,8 @@ let workers: FakeWorker[] = []
 let forked = Promise.withResolvers<FakeWorker>()
 const sent: { channel: string; window: number; status: unknown }[] = []
 const boxes: {
-  answer: (response: number) => void
+  answer: (response: number, checkboxChecked?: boolean) => void
+  checkboxLabel: string | undefined
   parent: unknown
   signal: AbortSignal
 }[] = []
@@ -87,11 +88,18 @@ mock.module('electron', () => ({
     getFocusedWindow: () => null,
   },
   dialog: {
-    showMessageBox: (parent: unknown, { signal }: { signal: AbortSignal }) => {
-      const { promise, resolve } = Promise.withResolvers<{ response: number }>()
-      const answer = (response: number) => resolve({ response })
+    showMessageBox: (
+      parent: unknown,
+      { checkboxLabel, signal }: { checkboxLabel?: string; signal: AbortSignal }
+    ) => {
+      const { promise, resolve } = Promise.withResolvers<{
+        checkboxChecked: boolean
+        response: number
+      }>()
+      const answer = (response: number, checkboxChecked = false) =>
+        resolve({ checkboxChecked, response })
       signal.addEventListener('abort', () => answer(0))
-      boxes.push({ answer, parent, signal })
+      boxes.push({ answer, checkboxLabel, parent, signal })
       return promise
     },
   },
@@ -120,7 +128,13 @@ const answered = {
   kind: 'answer' as const,
 }
 
+const devicesAsked: string[] = []
 const agentHost = Layer.succeed(AgentHost, {
+  allowDevice: (from) =>
+    Effect.sync(() => {
+      devicesAsked.push(from)
+      return true
+    }),
   list: Effect.succeed(['claude']),
   pickFolder: () => Effect.die('unused'),
   run: (prompt, from) => {
@@ -391,7 +405,7 @@ test('an approval asks on a window, answers the machine, and its box closes once
 
   expect(boxes[1]?.signal.aborted).toBe(true)
   expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
-    { allowed: true, id: 'answered', type: 'answer' },
+    { agents: false, allowed: true, id: 'answered', type: 'answer' },
   ])
 
   worker.reply({
@@ -424,8 +438,57 @@ test('with no window open an approval is declined without a box', async () => {
 
   expect(boxes).toHaveLength(shown)
   expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
-    { allowed: false, id: 'windowless', type: 'answer' },
+    { agents: false, allowed: false, id: 'windowless', type: 'answer' },
   ])
+  await machineHost.turnOff()
+})
+
+test('a pairing over the link gets agents only from their own unticked box', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+  const shown = boxes.length
+  const approve = async (id: string, linked: boolean, agents: boolean) => {
+    worker.reply({
+      code: 'AB12',
+      id,
+      label: 'Chrome',
+      linked,
+      type: 'approval',
+    })
+    await until(
+      () => boxes.length > shown + ['queries', 'agents', 'direct'].indexOf(id)
+    )
+    const box = boxes.at(-1)
+    box?.answer(1, agents)
+    await until(() =>
+      worker.requests.some((request) => 'id' in request && request.id === id)
+    )
+    return box?.checkboxLabel
+  }
+
+  expect(await approve('queries', true, false)).toBe(
+    'Also let it chat with agents on this computer'
+  )
+  expect(await approve('agents', true, true)).toBeDefined()
+  expect(await approve('direct', false, true)).toBeUndefined()
+  expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
+    { agents: false, allowed: true, id: 'queries', type: 'answer' },
+    { agents: true, allowed: true, id: 'agents', type: 'answer' },
+    { agents: false, allowed: true, id: 'direct', type: 'answer' },
+  ])
+
+  worker.reply({ from: 'Arc', id: 'later', type: 'allow-agents' })
+  await until(() =>
+    worker.requests.some((request) => 'id' in request && request.id === 'later')
+  )
+  expect(devicesAsked).toEqual(['Arc'])
+  expect(worker.requests.at(-1)).toEqual({
+    agents: true,
+    allowed: true,
+    id: 'later',
+    type: 'answer',
+  })
   await machineHost.turnOff()
 })
 

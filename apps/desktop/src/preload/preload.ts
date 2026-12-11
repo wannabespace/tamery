@@ -7,7 +7,10 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { AgentHostStatus } from '../main/agents/agent-host'
+import type {
+  AgentAskDecided,
+  AgentHostStatus,
+} from '../main/agents/agent-host'
 import type { ElectronApi } from '../main/ipc/events'
 import type { sendToast } from '../main/main'
 import type { DesktopCapture } from '../main/windows/capture'
@@ -34,6 +37,7 @@ export type ElectronPreload = Promisified<ElectronApi> & {
     ) => () => void
   }
   agentHost: {
+    onDecided: (callback: (decided: AgentAskDecided) => void) => () => void
     onStatus: (callback: (status: AgentHostStatus) => void) => () => void
   }
   app: {
@@ -176,6 +180,7 @@ contextBridge.exposeInMainWorld('electron', {
   },
   agentHost: {
     ...namespaceBridge('agentHost', ['pickFolder', 'setHosting', 'status']),
+    onDecided: (onMessage) => onEvent('agentHost.decided', onMessage),
     onStatus: (onMessage) => onEvent('agentHost.status', onMessage),
   },
   app: {

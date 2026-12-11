@@ -8,10 +8,12 @@ import type {
 import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
 import { silently } from '@tamery/shared/utils'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { app } from 'electron'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import type { Mcp } from '../mcp/mcp'
+import type { DecideWrite } from '../mcp/mcp-token'
 import { lendToken } from '../mcp/mcp-token'
 import type { AcpAgent } from './acp-agents'
 import { spawnAgent } from './acp-agents'
@@ -52,7 +54,7 @@ export const openAcpSession = ({
   Effect.fn(function* openSession(
     agent: AcpAgent,
     chatId: string | null,
-    folder: string
+    { folder, remote }: { folder: string; remote: boolean }
   ) {
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
     let stderr = ''
@@ -78,6 +80,26 @@ export const openAcpSession = ({
       stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
     })
     let watched: Watched | null = null
+    // WARN(security): A session for turns from another device never runs a write on "ask" without main's box, even between its turns.
+    const decideWrite: DecideWrite | null = remote
+      ? ({ connection, statement }, signal) =>
+          watched?.decide
+            ? watched.decide(
+                {
+                  content: [
+                    {
+                      content: { text: statement, type: 'text' },
+                      type: 'content',
+                    },
+                  ],
+                  kind: 'execute',
+                  title: `change ${connection}`,
+                  toolCallId: SecureRandom.uuidV7Unsafe(),
+                },
+                signal
+              )
+            : Effect.succeed(false)
+      : null
     const connection = yield* Effect.acquireRelease(
       Effect.sync(() =>
         acp
@@ -125,7 +147,7 @@ export const openAcpSession = ({
               headers: [
                 {
                   name: 'Authorization',
-                  value: `Bearer ${yield* lendToken}`,
+                  value: `Bearer ${yield* lendToken(decideWrite)}`,
                 },
               ],
               name: 'tamery',

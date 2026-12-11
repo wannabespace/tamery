@@ -9,7 +9,12 @@ import { configFiles } from '../config-files'
 
 const decodeBrowserFile = Schema.decodeUnknownSync(
   Schema.fromJsonString(
-    Schema.Struct({ hash: Schema.String, label: Schema.String })
+    Schema.Struct({
+      /** WARN(security): Agents apart from queries, allowed at this computer; a pairing from before it has none. */
+      agents: Schema.optionalKey(Schema.Boolean),
+      hash: Schema.String,
+      label: Schema.String,
+    })
   )
 )
 
@@ -24,14 +29,25 @@ const readBrowsers = () =>
 
 export const pairings = {
   /** WARN(security): Call only after an approval (`approvals`). */
-  add: (label: string) => {
+  add: (label: string, agents: boolean) => {
     const secret = randomBytes(32).toString('base64url')
     const browserId = randomUUID()
     configFiles.write(
       getFile(browserId),
-      JSON.stringify({ hash: machineKey.hash(secret), label })
+      JSON.stringify({ agents, hash: machineKey.hash(secret), label })
     )
     return { browserId, secret }
+  },
+  /** WARN(security): Call with `true` only after an approval at this computer. */
+  setAgents: (browserId: string, agents: boolean) => {
+    const browser = pairings.find(browserId)
+    if (browser) {
+      const { hash, label } = browser
+      configFiles.write(
+        getFile(browserId),
+        JSON.stringify({ agents, hash, label })
+      )
+    }
   },
   authenticate: (authorization: string | null) => {
     if (!authorization?.startsWith(BEARER_PREFIX)) {

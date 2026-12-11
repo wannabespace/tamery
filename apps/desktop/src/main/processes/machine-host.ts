@@ -83,22 +83,27 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   return key
 })
 
+const DECLINED = { agents: false, allowed: false }
+
 const askApproval = ({
   code,
   label,
   linked,
+  offerAgents,
 }: {
   code: string
   label: string
   linked: boolean
+  offerAgents: boolean
 }) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     // WARN(engine): macOS runs a box without a parent synchronously, blocking main and ignoring `signal`, so with no window decline and let the browser ask again.
     if (!parent) {
-      return Effect.succeed(false)
+      return Effect.succeed(DECLINED)
     }
+    const asksAgents = linked && offerAgents
     parent.show()
     app.focus({ steal: true })
     return Effect.promise((signal) =>
@@ -110,8 +115,18 @@ const askApproval = ({
         message: 'Allow a browser to use this computer?',
         signal,
         type: 'question',
+        // WARN(security): Agents are a separate yes, unticked: allowing queries never lets a browser start them.
+        ...(asksAgents && {
+          checkboxChecked: false,
+          checkboxLabel: 'Also let it chat with agents on this computer',
+        }),
       } satisfies MessageBoxOptions)
-    ).pipe(Effect.map(({ response }) => response === 1))
+    ).pipe(
+      Effect.map(({ checkboxChecked, response }) => ({
+        agents: asksAgents && response === 1 && checkboxChecked,
+        allowed: response === 1,
+      }))
+    )
   })
 
 const send = (worker: UtilityProcess, request: MachineProcessRequest) =>
@@ -230,11 +245,30 @@ const make = Effect.gen(function* makeMachineHost() {
         Match.value(reply).pipe(
           Match.discriminators('type')({
             approval: (approval) =>
-              askApproval(approval).pipe(
-                Effect.map((allowed) =>
-                  send(worker, { allowed, id: approval.id, type: 'answer' })
+              agentHost.list.pipe(
+                Effect.andThen((agentIds) =>
+                  askApproval({
+                    ...approval,
+                    offerAgents: !!agentIds && agentIds.length > 0,
+                  })
+                ),
+                Effect.map((answer) =>
+                  send(worker, { ...answer, id: approval.id, type: 'answer' })
                 ),
                 FiberMap.run(approvals, approval.id),
+                Effect.asVoid
+              ),
+            'allow-agents': ({ from, id: askId }) =>
+              agentHost.allowDevice(from).pipe(
+                Effect.map((allowed) =>
+                  send(worker, {
+                    agents: allowed,
+                    allowed,
+                    id: askId,
+                    type: 'answer',
+                  })
+                ),
+                FiberMap.run(approvals, askId),
                 Effect.asVoid
               ),
             'list-agents': ({ id: listingId }) =>

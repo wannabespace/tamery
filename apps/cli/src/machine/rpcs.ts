@@ -6,6 +6,7 @@ import {
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { BadRequest, NotFound } from '@tamery/shared/errors/http'
 import {
+  AgentsNotAllowed,
   AgentsOff,
   KeychainRefused,
   MachineHostKey,
@@ -134,14 +135,26 @@ export const ListLocalSkills = makeRpc('ListLocalSkills', {
   ),
 }).middleware(Paired)
 
+/** WARN(security): False unless the user allows it at this computer, which is asked in its own box. */
+export const AllowMachineAgents = makeRpc('AllowMachineAgents', {
+  error: AgentsOff,
+  success: Schema.Boolean,
+}).middleware(Paired)
+
+export const ForgetMachineAgents = makeRpc(
+  'ForgetMachineAgents',
+  {}
+).middleware(Paired)
+
 /** WARN(contract): Null when this machine runs no agents for other devices: the CLI, or a desktop app where the user turned that off. */
 export const ListMachineAgents = makeRpc('ListMachineAgents', {
+  error: AgentsNotAllowed,
   success: Schema.NullOr(Schema.Array(Schema.String)),
 }).middleware(Paired)
 
 /** WARN(security): The prompt and every update travel sealed over the link; only the computer running the agent decides its asks. */
 export const RunMachineAgent = makeRpc('RunMachineAgent', {
-  error: AgentsOff,
+  error: Schema.Union([AgentsNotAllowed, AgentsOff]),
   payload: RemoteAgentPromptSchema.fields,
   stream: true,
   success: RemoteAgentItemSchema,
@@ -157,6 +170,8 @@ export const MachineRpcs = RpcGroup.make(
   FindLocalDatabases,
   KeepFoundPassword,
   ListLocalSkills,
+  AllowMachineAgents,
+  ForgetMachineAgents,
   ListMachineAgents,
   RunMachineAgent
 )

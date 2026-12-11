@@ -50,7 +50,7 @@ export type AgentPlaces = ReadonlyMap<string, AgentPlace>
 const HERE: AgentPlace = { kind: 'here' }
 
 export const AGENT_REACH_HINT =
-  'Open Tamery on the computer you added it on, with Settings → Machines → This computer and Settings → AI → Your other devices on there, then connect to that computer here in Settings → Machines.'
+  'Open Tamery on the computer you added it on, with Settings → Machines → This computer and Settings → AI → Your other devices on there, then connect to that computer here in Settings → Machines and allow its agents.'
 const MACHINE_AGENTS_POLL_MS = 30_000
 
 /** WARN(security): Asks only a paired machine, so no synced row makes this browser contact one it never connected. */
@@ -61,16 +61,17 @@ export const machineAgentsQuery = (pairing: MachinePairing) =>
     queryKey: [MACHINE_QUERY_KEY, pairing.browserId, 'agents'],
     refetchInterval: MACHINE_AGENTS_POLL_MS,
     retry: false,
+    // WARN(contract): A computer asleep, offline or on an older Tamery fails this, which only leaves its agents out.
+    throwOnError: false,
   })
 
-// WARN(engine): The desktop app reaches an address through main, which hands back a whole answer, so an agent's stream there takes only a link pairing.
+/** WARN(security): A machine runs agents only over the link, sealed; one reached at its address lists none. */
 const otherPairings = (
   pairings: Record<string, MachinePairing>,
   thisMachineId: string | null
 ) =>
   Object.values(pairings).filter(
-    ({ linkKey, machineId }) =>
-      machineId !== thisMachineId && (!window.electron || !!linkKey)
+    ({ linkKey, machineId }) => machineId !== thisMachineId && !!linkKey
   )
 
 const toPlaces = (
@@ -109,13 +110,15 @@ export const findAgentPlaces = Effect.gen(function* findAgentPlaces() {
   return toPlaces(local, remote)
 })
 
+export const hasAgentProvider = (
+  aiProviders: readonly { enabled: boolean; kind: string }[]
+) => aiProviders.some(({ enabled, kind }) => enabled && kind === 'agent')
+
 /** WARN(contract): Undefined while any computer has not answered yet, so a check in flight never reads as offline. */
 export const useAgentPlaces = (
   aiProviders: readonly { enabled: boolean; kind: string }[]
 ): AgentPlaces | undefined => {
-  const needsAgents = aiProviders.some(
-    ({ enabled, kind }) => enabled && kind === 'agent'
-  )
+  const needsAgents = hasAgentProvider(aiProviders)
   const local = useQuery({
     ...agentsQuery,
     enabled: !!window.electron && needsAgents,

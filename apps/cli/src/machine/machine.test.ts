@@ -26,7 +26,7 @@ import { challenge } from '@tamery/shared/auth/challenge'
 import { encrypt } from '@tamery/shared/crypto/node'
 import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
-import { AgentsOff } from '@tamery/shared/errors/machine'
+import { AgentsNotAllowed, AgentsOff } from '@tamery/shared/errors/machine'
 import { machineKey } from '@tamery/shared/machine'
 import type { LinkFrame, LinkRequest } from '@tamery/shared/machine-link'
 import {
@@ -263,10 +263,11 @@ const logout = () => runtime.runPromise(commands.logout)
 confineSqliteFiles()
 
 const agentRuns: { from: string; prompt: RemoteAgentPrompt }[] = []
-const agentsHost = { on: true, stopped: 0 }
+const agentsHost = { allows: true, on: true, stopped: 0 }
 const HANGING_AGENT = 'hangs'
 
 const agents: MachineAgents = {
+  allow: () => Effect.sync(() => agentsHost.allows),
   list: Effect.sync(() => (agentsHost.on ? ['claude', HANGING_AGENT] : null)),
   run: (prompt, from) => {
     if (!agentsHost.on) {
@@ -1487,6 +1488,7 @@ const startLinkWith = (respond: (request: Request) => Promise<Response>) =>
       refused: string | null
       relayId: string
     }>()
+    const pushed: string[] = []
     const linkApi = {
       rpc: {
         LinkMachine: () => Stream.fromQueue(linkCommands),
@@ -1495,7 +1497,10 @@ const startLinkWith = (respond: (request: Request) => Promise<Response>) =>
           linkId: string
           refused: string | null
           relayId: string
-        }) => Queue.offer(pushes, push),
+        }) => {
+          pushed.push(push.relayId)
+          return Queue.offer(pushes, push)
+        },
       },
     }
     yield* Queue.offer(linkCommands, { kind: 'linked', linkId: LINK_ID })
@@ -1526,7 +1531,7 @@ const startLinkWith = (respond: (request: Request) => Promise<Response>) =>
           )
         })
       )
-    return { linkCommands, link, pushes, relay }
+    return { linkCommands, link, pushed, pushes, relay }
   })
 
 const LINK_ID = '0190a1b2-0000-7000-8000-0000000000aa'
@@ -1545,6 +1550,15 @@ const agentClient = (secret: string | null) =>
     }),
   })
 
+const overLink = <A, E>(call: Effect.Effect<A, E>) =>
+  Effect.runPromise(
+    Effect.provideService(
+      call,
+      FetchHttpClient.Fetch,
+      linkFetch(LINK_KEY, answerMachine())
+    )
+  )
+
 describe('agents', () => {
   const prompt = {
     agentId: 'claude',
@@ -1554,9 +1568,9 @@ describe('agents', () => {
     text: 'What changed in orders today?',
   }
   let agent: Awaited<ReturnType<typeof pair>>
-
   beforeAll(async () => {
     agent = await pair()
+    await overLink(agentClient(agent.secret).AllowMachineAgents())
   })
 
   test('an unpaired browser neither lists nor runs agents', async () => {
@@ -1599,11 +1613,76 @@ describe('agents', () => {
     expect(carried.join('\n')).not.toContain('agent_message_chunk')
   })
 
+  test('a pairing this computer never let use its agents is refused until it does, and can give them up', async () => {
+    const runs = agentRuns.length
+    const secret = crypto.randomUUID()
+    configFiles.write(
+      path.join(configFiles.browsers, `${crypto.randomUUID()}.json`),
+      JSON.stringify({ hash: machineKey.hash(secret), label: 'Old browser' })
+    )
+    const client = agentClient(secret)
+    const refused = async () => {
+      expect(
+        await overLink(Effect.flip(client.ListMachineAgents()))
+      ).toBeInstanceOf(AgentsNotAllowed)
+      expect(
+        await overLink(
+          client.RunMachineAgent(prompt).pipe(Stream.runCollect, Effect.flip)
+        )
+      ).toBeInstanceOf(AgentsNotAllowed)
+    }
+
+    await refused()
+    agentsHost.allows = false
+    expect(await overLink(client.AllowMachineAgents())).toBe(false)
+    await refused()
+    agentsHost.allows = true
+    expect(await overLink(client.AllowMachineAgents())).toBe(true)
+    expect(await overLink(client.ListMachineAgents())).toEqual([
+      'claude',
+      HANGING_AGENT,
+    ])
+    await overLink(client.ForgetMachineAgents())
+    await refused()
+    expect(agentRuns).toHaveLength(runs)
+  })
+
+  test('a new pairing gets agents only when allowed apart from its queries', async () => {
+    const queriesOnly = await pair()
+    expect(
+      await overLink(
+        Effect.flip(agentClient(queriesOnly.secret).ListMachineAgents())
+      )
+    ).toBeInstanceOf(AgentsNotAllowed)
+  })
+
+  test('at its address the machine runs no agents, even for a paired browser', async () => {
+    const runs = agentRuns.length
+    expect(await createClient(agent.secret).ListMachineAgents()).toBeNull()
+    const ran = await Effect.runPromise(
+      agentClient(agent.secret)
+        .RunMachineAgent(prompt)
+        .pipe(Stream.runCollect, Effect.flip)
+    )
+    expect(ran).toBeInstanceOf(AgentsOff)
+    expect(agentRuns).toHaveLength(runs)
+    expect(
+      await Effect.runPromise(
+        Effect.flip(agentClient(agent.secret).AllowMachineAgents())
+      )
+    ).toBeInstanceOf(AgentsOff)
+    expect(
+      await overLink(agentClient(agent.secret).ListMachineAgents())
+    ).toEqual(['claude', HANGING_AGENT])
+  })
+
   test('a computer that turned agents off lists none and refuses a turn', async () => {
     agentsHost.on = false
     try {
-      expect(await createClient(agent.secret).ListMachineAgents()).toBeNull()
-      const ran = await Effect.runPromise(
+      expect(
+        await overLink(agentClient(agent.secret).ListMachineAgents())
+      ).toBeNull()
+      const ran = await overLink(
         agentClient(agent.secret)
           .RunMachineAgent(prompt)
           .pipe(Stream.runCollect, Effect.flip)
@@ -1687,6 +1766,38 @@ describe('link', () => {
       )
     )
     expect(text).toBe('hello there')
+  })
+
+  test('a streamed answer goes out in a few pushes, so a long turn stays under the push limit', async () => {
+    const parts = 40
+    const { pushed, text } = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* streamed() {
+          const link = yield* startLinkWith(() =>
+            Promise.resolve(
+              new Response(
+                Stream.toReadableStream(
+                  Stream.range(1, parts).pipe(
+                    Stream.tap(() => Effect.sleep('5 millis')),
+                    Stream.map((part) => new TextEncoder().encode(`${part};`))
+                  )
+                )
+              )
+            )
+          )
+          const fetchLink = yield* fetchThroughLink(link.relay)
+          const response = yield* Effect.promise(() =>
+            fetchLink('tamery-link://machine/rpc', { method: 'POST' })
+          )
+          return {
+            pushed: link.pushed,
+            text: yield* Effect.promise(() => response.text()),
+          }
+        })
+      )
+    )
+    expect(text.split(';')).toHaveLength(parts + 1)
+    expect(pushed.length).toBeLessThanOrEqual(3)
   })
 
   test('a request the machine cannot open is refused with its reason', async () => {

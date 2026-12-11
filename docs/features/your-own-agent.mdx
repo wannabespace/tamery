@@ -41,13 +41,16 @@ When the agent wants to edit a file or run a command, you **Allow** or **Decline
 An agent you add in the desktop app also answers your chats in Tamery on the web and in the desktop app on your other computers. This is on by default; the desktop app shows it with an icon in the title bar. For it to answer elsewhere:
 
 1. On the computer with the agent, keep Tamery running with **Settings → Machines → This computer** and **Settings → AI → Your other devices → Chat with agents on this computer** on.
-2. On your other device, connect to that computer: open **Settings → Machines** and click **Connect** next to it, then check that both show the same code and allow it on that computer.
+2. On your other device, connect to that computer: open **Settings → Machines** and click **Connect** next to it, then check that both show the same code and allow it on that computer with **Also let it chat with agents on this computer** ticked.
+
+Agents are a separate permission from running queries. A device you connected before, or without ticking it, shows **Agents on** that computer in **Settings → Machines**: click **Allow…** and allow it on that computer. **Stop** there takes the permission back. Only a connection through Tamery reaches agents, not one to a machine's own address.
 
 Settings → AI then shows the agent as **on another computer**. If it isn't reachable, it says what to turn on, and the chat answers with your next provider.
 
 - Your messages, the agent's steps and its answer are sealed between your device and that computer, the way your [machine's queries](/connections/security#how-your-devices-reach-a-machine) are: Tamery passes them on but can't read or change them. The chat is then saved to your account like any other chat.
-- Every **Allow** or **Decline** is asked on the computer running the agent, in a system dialog that defaults to **Don't Allow**. Your other device shows the request but can't answer it. A request nobody answers within 2 minutes, or with no Tamery window open there, is declined.
-- **Stop** stops the agent on that computer too. Turning **Chat with agents on this computer** off stops any answer in progress.
+- Every **Allow** or **Decline** is asked on the computer running the agent, in a system dialog that defaults to **Don't Allow** and shows what the request runs. That includes a change to a connection set to **Ask before writing**, which the dialog shows without a row estimate; one set to **Read and write** changes without asking, as on that computer. Your other device shows the request but can't answer it. A request nobody answers within 2 minutes, with no Tamery window open there, or too long to show whole is declined.
+- **Stop** stops the agent on that computer too, and closes a request it's asking there. Turning **Chat with agents on this computer** off stops any answer in progress; turning it back on is asked in a dialog.
+- That computer answers up to 3 chats from your other devices at once, and stops an agent that sends nothing for 10 minutes.
 - The iPhone app can't reach your agent yet. Chat with it on the web or on another computer.
 
 ## Your databases
@@ -56,4 +59,4 @@ With the [MCP server](/mcp/overview) on, the agent can list and query your conne
 
 ## What Tamery keeps
 
-The agent starts in its own empty folder, or one you pick in **Settings → AI → Your other devices → Agent folder**. It still runs as you, so a command it runs can reach your other files and credentials: decline requests you don't expect. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh: it gets your earlier messages and agents' answers as text, but not what it read or ran.
+In chats on the computer it was added on, the agent starts in your home folder. In chats from your other devices, it starts in its own empty folder, or one you pick in **Settings → AI → Your other devices → Agent folder**. It still runs as you, so a command it runs can reach your other files and credentials: decline requests you don't expect. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh: it gets your earlier messages and agents' answers as text, but not what it read or ran.

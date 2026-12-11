@@ -5,7 +5,7 @@ import { agentReport } from './agent-report'
 
 const TEXT_LENGTH = 100_000
 const HISTORY_LENGTH = 30_000
-const MESSAGE_LENGTH = 1000
+export const REMOTE_MESSAGE_LENGTH = 1000
 const ID_LENGTH = 200
 
 const Id = Schema.String.check(Schema.isMaxLength(ID_LENGTH))
@@ -29,7 +29,7 @@ export const RemoteAgentAnswerSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('answered'), report: agentReport }),
   Schema.Struct({
     kind: Schema.Literal('failed'),
-    message: Schema.String.check(Schema.isMaxLength(MESSAGE_LENGTH)),
+    message: Schema.String.check(Schema.isMaxLength(REMOTE_MESSAGE_LENGTH)),
   }),
   Schema.Struct({
     kind: Schema.Literal('limited'),
