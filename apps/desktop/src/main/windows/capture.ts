@@ -10,6 +10,10 @@ export type DesktopCapture =
       }
     }
   | {
+      event: 'ai_chat_auto_mode_confirmed'
+      properties: { confirmed: boolean }
+    }
+  | {
       event: 'ai_chat_folder_outside_decided'
       properties: { decision: 'always' | 'chat' | 'never' | 'once' }
     }

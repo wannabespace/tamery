@@ -117,6 +117,7 @@ const makeElectron = Effect.gen(function* makeElectron() {
     folders: {
       ...folders,
       runCommand: fromRenderer(runCommand),
+      setAuto: fromRenderer(folders.setAuto),
       stopCommand,
     },
     localDatabases: {
