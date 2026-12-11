@@ -125,6 +125,7 @@ mock.module('../agent/agent-transport', () => ({
   },
 }))
 mock.module('../tools/chat-tools', () => ({ hostedTools: {} }))
+mock.module('../sounds/sounds', () => ({ playChatSound: () => Effect.void }))
 mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({

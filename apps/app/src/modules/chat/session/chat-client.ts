@@ -13,6 +13,7 @@ import {
 } from '~/modules/agent-activity/with-activity-log'
 
 import { fileChangesHost } from '../folder/folder'
+import { playChatSound } from '../sounds/sounds'
 import { approvalModeValue } from '../stores'
 import { resumeSubagent } from '../subagents/subagents-store'
 import { hostedTools } from '../tools/chat-tools'
@@ -39,6 +40,7 @@ export const {
   useChatCore,
 } = createChatClient<AppServices>({
   approvalMode: () => approvalModeValue.get(),
+  awaitsRun: () => Effect.runFork(playChatSound('warning')),
   beforeRun: (toolCallId) =>
     Effect.promise(() =>
       queryClient.cancelQueries({ queryKey: estimateKey(toolCallId) })

@@ -8,6 +8,7 @@ import { posthog } from './core/analytics/posthog'
 import { history, lastLocationStorageValue } from './core/auth/last-location'
 import { transparentBackgroundValue } from './core/shell/transparent-background'
 import { holdShellComposer } from './modules/chat/composer-stand-in'
+import { unlockChatSoundsOnGesture } from './modules/chat/sounds/sounds'
 import { routeTree } from './routeTree.gen'
 
 if (window.electron) {
@@ -15,6 +16,8 @@ if (window.electron) {
     immediate: true,
   })
 }
+
+unlockChatSoundsOnGesture()
 
 transparentBackgroundValue.subscribe((isTransparent) =>
   document.documentElement.classList.toggle('opaque', !isTransparent)

@@ -37,7 +37,10 @@ import {
   waitIfLimited,
 } from '../limits/waits'
 import { chatModelsQuery } from '../model/chat-models'
+import { playChatSound } from '../sounds/sounds'
+import { getTurnSound } from '../sounds/turn-sound'
 import {
+  approvalModeValue,
   chatModelOptionsValue,
   chatModelValue,
   chatProviderPinsValue,
@@ -218,6 +221,14 @@ export const chatInstanceHost = (
     }
     if (!data.subagent && !event.isAbort) {
       unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
+    }
+    const sound = getTurnSound({
+      ...event,
+      approvalMode: approvalModeValue.get(),
+      isSubagent: !!data.subagent,
+    })
+    if (sound) {
+      Effect.runFork(playChatSound(sound))
     }
     for (const listener of finishListeners.get(data.chatId) ?? []) {
       listener(event)

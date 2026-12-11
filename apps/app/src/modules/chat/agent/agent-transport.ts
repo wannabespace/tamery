@@ -13,6 +13,7 @@ import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
 
+import { playChatSound } from '../sounds/sounds'
 import { chatProviderPinsValue } from '../stores'
 import type { AcpEvent } from './acp-chunks'
 import { createAcpChunks } from './acp-chunks'
@@ -179,6 +180,9 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           return
         }
         isHeard = true
+        if (event.kind === 'permission') {
+          Effect.runFork(playChatSound('warning'))
+        }
         // WARN(contract): An agent may word its failure as its only text and then fail, so a first text waits for the next update or a clean end: until then the turn can still pass on.
         if (
           !answered &&

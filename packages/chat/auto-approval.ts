@@ -16,6 +16,7 @@ import type { ChatToolRuns } from './tool-runs'
 
 export interface ChatApprovalHost<R> {
   approvalMode: () => 'ask' | 'auto'
+  awaitsRun?: () => void
   beforeRun: (toolCallId: string) => Effect.Effect<void>
   capture: (event: string, properties?: Record<string, unknown>) => void
   prepareWrite: (input: ChatTools['execute']['input']) => Effect.Effect<
@@ -135,6 +136,9 @@ export const createAutoApproval = <R>({
     // WARN(race): Judged unclaimed (`write` and `skip` claim): a statement the judge cannot rate, or rated after a switch to Ask, waits for any window's Run.
     if (signal.aborted || !verdict || host.approvalMode() !== 'auto') {
       forget(toolCallId)
+      if (!signal.aborted) {
+        host.awaitsRun?.()
+      }
       return
     }
     if (verdict.autoRun) {

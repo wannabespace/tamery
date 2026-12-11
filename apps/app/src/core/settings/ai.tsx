@@ -1,13 +1,13 @@
 import { AiMemorySettings } from './ai-memory'
 import { ProvidersSettings } from './ai-providers'
-import { ChatCompaction } from './chat-compaction'
+import { ChatSettings } from './chat-settings'
 import { McpServersSettings } from './mcp-servers'
 
 export const AiSettings = () => (
   <>
     <ProvidersSettings />
     <McpServersSettings />
-    <ChatCompaction />
+    <ChatSettings />
     <AiMemorySettings />
   </>
 )
