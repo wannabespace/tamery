@@ -2,7 +2,10 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 
 import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
+import { FetchHttpClient } from 'effect/http'
+import { Redis } from 'effect/persistence'
 
+import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { Emails } from '~/platform/emails'
 import { GitHub } from '~/platform/github'
@@ -23,6 +26,11 @@ const runtime = ManagedRuntime.make(
   Releases.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
+        BackgroundWork.layer,
+        FetchHttpClient.layer,
+        Layer.succeed(Redis.Redis, {
+          send: () => Effect.die('unused'),
+        } as never),
         Layer.succeed(ApiConfig, {
           ALERTS_EMAIL: 'alerts@tamery.test',
           GITHUB_TOKEN: Redacted.make('test'),
