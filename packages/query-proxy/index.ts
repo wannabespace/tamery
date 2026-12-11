@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto'
 import { Executors } from '@tamery/connection/dialects'
 import type { DriverError } from '@tamery/connection/errors/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
+import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
-import { Effect, Schema } from 'effect'
+import { Clock, Effect, Schema } from 'effect'
 import type { Rpc } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
@@ -26,21 +27,25 @@ export type { ConnectionInput } from './rpcs'
 export { DriverFailed } from './errors'
 export { makeQueryRpcs } from './rpcs'
 
+type WriteGuard<E> = (query: string) => Effect.Effect<void, E>
+
 export interface QueryResolvers<E, R> {
-  /** WARN(security): A `guardWrite` makes the connection read-only: every statement passes it and runs in a read-only transaction that never commits. */
+  /** WARN(security): With `guardWrite` every statement passes it in a read-only transaction never committed; `recheck` re-asks it before each later step. */
   connection: (
     input: ConnectionInput,
     dialect: Dialect
   ) => Effect.Effect<
     {
       connectionString: string
-      guardWrite: ((query: string) => Effect.Effect<void, E>) | null
+      guardWrite: WriteGuard<E> | null
       ownerId: string
+      recheck: Effect.Effect<WriteGuard<E> | null, E, R> | null
     },
     E,
     R
   >
-  owner: Effect.Effect<string, E, R>
+  /** WARN(security): A `rechecked` caller reaches only a transaction opened here, so a pruned or forged id never skips the recheck. */
+  owner: Effect.Effect<{ id: string; rechecked: boolean }, E, R>
 }
 
 const getScopedQueryId = (ownerId: string, queryId: string) =>
@@ -49,6 +54,7 @@ const getScopedQueryId = (ownerId: string, queryId: string) =>
     .digest('hex')
 
 const MAX_ROWS = 100_000
+const GRANT_IDLE_MS = 30 * 60 * 1000
 
 const decodeDriverError = Schema.decodeSync(DriverErrorSchema)
 
@@ -71,51 +77,96 @@ const answer = <A>(
     Effect.mapError(toDriverFailed)
   )
 
-export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
-  const readOnlyTransactions = new Map<
-    string,
-    (query: string) => Effect.Effect<void, E>
-  >()
-  const beginReadOnly = (
-    dialect: Dialect,
-    {
-      connectionString,
-      guardWrite,
-      ownerId,
-    }: Effect.Success<ReturnType<QueryResolvers<E, R>['connection']>>
-  ) =>
-    answer(dialect, (executor) =>
-      executor.beginTransaction({
-        accessMode: 'read only',
-        connectionString,
-        ownerId,
-      })
-    ).pipe(
-      Effect.tap(({ txId }) =>
-        Effect.sync(
-          () => guardWrite && readOnlyTransactions.set(txId, guardWrite)
-        )
-      )
+const gone = (dialect: Dialect) =>
+  Effect.fail(
+    toDriverFailed(
+      toDriverError(dialect, new Error('The transaction is no longer open.'))
     )
-  const end = (txId: string) =>
-    Effect.sync(() => readOnlyTransactions.delete(txId))
+  )
+
+export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
+  const grants = new Map<
+    string,
+    {
+      guardWrite: WriteGuard<E> | null
+      recheck: Effect.Effect<WriteGuard<E> | null, E, R> | null
+      usedAt: number
+    }
+  >()
+
+  const forget = (ownerId: string, txId: string) =>
+    Effect.sync(() => grants.delete(getScopedQueryId(ownerId, txId)))
+
+  const rollback = (dialect: Dialect, ownerId: string, txId: string) =>
+    answer(dialect, (executor) =>
+      executor.rollbackTransaction({ ownerId, txId })
+    ).pipe(Effect.ensuring(forget(ownerId, txId)))
+
+  const begin = Effect.fn(function* begin(
+    dialect: Dialect,
+    input: ConnectionInput,
+    open: (
+      executor: typeof Executor.Service,
+      connection: { connectionString: string; ownerId: string }
+    ) => Effect.Effect<{ txId: string }, DriverError>
+  ) {
+    const { connectionString, guardWrite, ownerId, recheck } =
+      yield* resolve.connection(input, dialect)
+    const begun = yield* answer(dialect, (executor) =>
+      guardWrite
+        ? executor.beginTransaction({
+            accessMode: 'read only',
+            connectionString,
+            ownerId,
+          })
+        : open(executor, { connectionString, ownerId })
+    )
+    if (guardWrite || recheck) {
+      const now = yield* Clock.currentTimeMillis
+      for (const [key, grant] of grants) {
+        if (now - grant.usedAt > GRANT_IDLE_MS) {
+          grants.delete(key)
+        }
+      }
+      grants.set(getScopedQueryId(ownerId, begun.txId), {
+        guardWrite,
+        recheck,
+        usedAt: now,
+      })
+    }
+    return begun
+  })
+
+  // WARN(security): Before every step after the first, so revoking access or a role change stops a transaction already open; a refusal rolls it back.
+  const authorize = Effect.fn(function* authorize(
+    dialect: Dialect,
+    txId: string
+  ) {
+    const owner = yield* resolve.owner
+    const grant = grants.get(getScopedQueryId(owner.id, txId))
+    if (!grant) {
+      if (owner.rechecked) {
+        yield* Effect.ignore(rollback(dialect, owner.id, txId))
+        return yield* gone(dialect)
+      }
+      return { began: null, current: null, ownerId: owner.id }
+    }
+    const current = grant.recheck
+      ? yield* grant.recheck.pipe(
+          Effect.tapError(() =>
+            Effect.ignore(rollback(dialect, owner.id, txId))
+          )
+        )
+      : null
+    grant.usedAt = yield* Clock.currentTimeMillis
+    return { began: grant.guardWrite, current, ownerId: owner.id }
+  })
 
   return {
-    BeginTransaction: Effect.fn(function* beginTransaction(
-      input: Rpc.Payload<typeof BeginTransaction>
-    ) {
-      const connection = yield* resolve.connection(input, input.dialect)
-      if (connection.guardWrite) {
-        return yield* beginReadOnly(input.dialect, connection)
-      }
-      return yield* answer(input.dialect, (executor) =>
-        executor.beginTransaction({
-          ...input,
-          connectionString: connection.connectionString,
-          ownerId: connection.ownerId,
-        })
-      )
-    }),
+    BeginTransaction: (input: Rpc.Payload<typeof BeginTransaction>) =>
+      begin(input.dialect, input, (executor, connection) =>
+        executor.beginTransaction({ ...input, ...connection })
+      ),
     CancelQuery: Effect.fn(function* cancel(
       input: Rpc.Payload<typeof CancelQuery>
     ) {
@@ -134,10 +185,18 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
       dialect,
       txId,
     }: Rpc.Payload<typeof CommitTransaction>) {
-      const ownerId = yield* resolve.owner
+      const { began, current, ownerId } = yield* authorize(dialect, txId)
+      const guardWrite = began ?? current
+      if (guardWrite) {
+        yield* rollback(dialect, ownerId, txId)
+        if (!began) {
+          yield* guardWrite('COMMIT')
+        }
+        return
+      }
       return yield* answer(dialect, (executor) =>
         executor.commitTransaction({ ownerId, txId })
-      ).pipe(Effect.ensuring(end(txId)))
+      ).pipe(Effect.ensuring(forget(ownerId, txId)))
     }),
     ExecuteQuery: Effect.fn(function* execute(
       input: Rpc.Payload<typeof ExecuteQuery>
@@ -147,11 +206,13 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
       if (guardWrite) {
         yield* guardWrite(input.query)
         return yield* Effect.acquireUseRelease(
-          beginReadOnly(input.dialect, {
-            connectionString,
-            guardWrite,
-            ownerId,
-          }),
+          answer(input.dialect, (executor) =>
+            executor.beginTransaction({
+              accessMode: 'read only',
+              connectionString,
+              ownerId,
+            })
+          ),
           ({ txId }) =>
             answer(input.dialect, (executor) =>
               executor.executeTransaction({
@@ -168,7 +229,7 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
           ({ txId }) =>
             answer(input.dialect, (executor) =>
               executor.rollbackTransaction({ ownerId, txId })
-            ).pipe(Effect.ignore, Effect.ensuring(end(txId)))
+            ).pipe(Effect.ignore)
         )
       }
       return yield* answer(input.dialect, (executor) =>
@@ -186,8 +247,11 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
       dialect,
       ...input
     }: Rpc.Payload<typeof ExecuteTransactionQuery>) {
-      const ownerId = yield* resolve.owner
-      yield* readOnlyTransactions.get(input.txId)?.(input.query) ?? Effect.void
+      const { began, current, ownerId } = yield* authorize(dialect, input.txId)
+      const guardWrite = began ?? current
+      if (guardWrite) {
+        yield* guardWrite(input.query)
+      }
       return yield* answer(dialect, (executor) =>
         executor.executeTransaction({
           ...input,
@@ -203,33 +267,21 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
       dialect,
       txId,
     }: Rpc.Payload<typeof GetTransactionStatus>) {
-      const ownerId = yield* resolve.owner
+      const { ownerId } = yield* authorize(dialect, txId)
       return yield* answer(dialect, (executor) =>
         executor.transactionStatus({ ownerId, txId })
       )
     }),
-    OpenSession: Effect.fn(function* openSession(
-      input: Rpc.Payload<typeof OpenSession>
-    ) {
-      const connection = yield* resolve.connection(input, input.dialect)
-      if (connection.guardWrite) {
-        return yield* beginReadOnly(input.dialect, connection)
-      }
-      return yield* answer(input.dialect, (executor) =>
-        executor.openSession({
-          connectionString: connection.connectionString,
-          ownerId: connection.ownerId,
-        })
-      )
-    }),
+    OpenSession: (input: Rpc.Payload<typeof OpenSession>) =>
+      begin(input.dialect, input, (executor, connection) =>
+        executor.openSession(connection)
+      ),
     RollbackTransaction: Effect.fn(function* rollbackTransaction({
       dialect,
       txId,
     }: Rpc.Payload<typeof RollbackTransaction>) {
-      const ownerId = yield* resolve.owner
-      return yield* answer(dialect, (executor) =>
-        executor.rollbackTransaction({ ownerId, txId })
-      ).pipe(Effect.ensuring(end(txId)))
+      const owner = yield* resolve.owner
+      return yield* rollback(dialect, owner.id, txId)
     }),
   }
 }

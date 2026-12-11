@@ -2,10 +2,10 @@ import { ApiClient } from '@tamery/api-contract/client'
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
 import { MachineOffline, MachineRefused } from '@tamery/shared/errors/machine'
 import type { MachineId } from '@tamery/shared/machine'
-import { createLinkFetch, machineLink } from '@tamery/shared/machine-link'
+import { makeLinkFetch } from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
-import { Context, Effect, Layer, pipe, RcMap, Record, Stream } from 'effect'
+import { Context, Effect, Layer, pipe, RcMap, Record } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcClientError } from 'effect/rpc'
@@ -82,6 +82,7 @@ export const mapCalls = <T>(client: object, wrap: (call: Call) => Call): T =>
     )
   ) as T
 
+// WARN(engine): The fetch's own failure sits a few causes deep in the RPC client's error, so it is looked up there.
 const findLinkFailure = (
   error: unknown
 ): MachineOffline | MachineRefused | null => {
@@ -91,23 +92,16 @@ const findLinkFailure = (
   return error instanceof Error ? findLinkFailure(error.cause) : null
 }
 
-const makeLinkFetch = Effect.fn(function* makeLinkFetch(
-  link: NonNullable<MachineAddress['link']>
-) {
+/** WARN(security): Sealed here with the pinned key, so the relay, like main for an address, only ever carries what it cannot read. */
+const fetchOverLink = Effect.fn(function* fetchOverLink({
+  key,
+  machineId,
+}: NonNullable<MachineAddress['link']>) {
   const api = yield* ApiClient
-  return createLinkFetch({
-    machineKey: machineLink.decodeKey(link.key),
-    relay: (request, signal) =>
-      api.RelayMachine({ machineId: link.machineId, request }).pipe(
-        Stream.interruptWhen(
-          Effect.callback((resume) => {
-            signal.addEventListener('abort', () => resume(Effect.void), {
-              once: true,
-            })
-          })
-        ),
-        Stream.toAsyncIterable
-      ),
+  return yield* makeLinkFetch({
+    machineId,
+    machineKey: key,
+    relay: (request) => api.RelayMachine({ machineId, request }),
   })
 })
 
@@ -132,7 +126,7 @@ const makeMachineClient = Effect.fn(function* makeMachineClient({
       init?.signal?.throwIfAborted()
       return answered
     })
-  const customFetch = link ? yield* makeLinkFetch(link) : throughMain
+  const customFetch = link ? yield* fetchOverLink(link) : throughMain
   const at = link ? '' : ` at ${url}`
   return yield* RpcClient.make(MachineRpcs).pipe(
     Effect.map((client) =>

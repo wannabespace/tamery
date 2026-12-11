@@ -1,7 +1,7 @@
 import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
-import { Auth } from '../middleware'
+import { Auth, RateLimit, UserRateLimit } from '../middleware'
 import { Attestation } from './schemas'
 
 export const IdentifyMachineAttestation = makeRpc(
@@ -16,4 +16,11 @@ export const IdentifyMachineAttestation = makeRpc(
       })
     ),
   }
-).middleware(Auth)
+)
+  .middleware(UserRateLimit)
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    key: 'machine-identify',
+    limit: 30,
+    window: '1 minute',
+  })

@@ -72,8 +72,9 @@ const handlersFor = (connectionString: string) =>
         connectionString,
         guardWrite: null,
         ownerId,
+        recheck: null,
       })),
-    owner: Effect.service(User),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: false })),
   })
 
 const as =
@@ -353,8 +354,9 @@ test('a read-only connection checks every statement and never writes', async () 
             ? Effect.void
             : Effect.fail(new Error('Only reads')),
         ownerId,
+        recheck: null,
       })),
-    owner: Effect.service(User),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: false })),
   })
   const owner = as('owner')
   const input = { connectionId: 'shared', dialect: Dialect.Postgres }

@@ -1,45 +1,12 @@
-import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
-import { machineKey } from '@tamery/shared/machine'
-import { machineLink } from '@tamery/shared/machine-link'
 import { toast } from 'sonner'
 
 import { queryClient, trackMutation } from '~/core/api/query-client'
-import { getSessionUser } from '~/core/auth/auth'
 import { getCollections } from '~/core/collections'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
 import { runtime } from '~/core/runtime/runtime'
-
-export interface PairingStart {
-  browserNonce: string
-  linkKey: string | null
-  /** WARN(security): Set only for another member's machine, which must attest as this owner. */
-  owner: { id: string; name: string } | null
-}
-
-export const startPairing = async (
-  machineId: MachineId
-): Promise<PairingStart> => {
-  const [link, user] = await Promise.all([
-    runtime.runPromise(machine.findLink(machineId)),
-    getSessionUser(),
-  ])
-  return {
-    browserNonce: machineKey.nonce(),
-    linkKey: link?.publicKey ?? null,
-    owner:
-      link && link.ownerId !== user?.id
-        ? { id: link.ownerId, name: link.ownerName }
-        : null,
-  }
-}
-
-export const getPairingCode = ({ browserNonce, linkKey }: PairingStart) =>
-  linkKey
-    ? machineLink.code(browserNonce, machineLink.decodeKey(linkKey))
-    : challenge.getUserCode(browserNonce)
 
 export const connectMachineMutation = (
   machineId: MachineId,
@@ -47,13 +14,13 @@ export const connectMachineMutation = (
 ) =>
   trackMutation(
     'machine_paired',
-    ({ linkKey, owner }: PairingStart) => ({
-      teammate: !!owner,
-      transport: linkKey ? 'link' : 'address',
+    (_onCode: (code: string) => void, pairing) => ({
+      teammate: !!pairing?.teammateOf,
+      transport: pairing?.linkKey ? 'link' : 'address',
     }),
     {
-      mutationFn: (start: PairingStart) =>
-        runtime.runPromise(machine.pair({ ...start, machineId, urls })),
+      mutationFn: (onCode: (code: string) => void) =>
+        runtime.runPromise(machine.pair({ machineId, onCode, urls })),
       mutationKey: ['connect-machine', machineId],
     }
   )
@@ -68,16 +35,24 @@ export const connectPickedMachine = async (runsOn: RunsOn) => {
     route.machineId,
     getCollections().machinesCollection.get(route.machineId)?.urls ?? []
   )
-  const start = await startPairing(route.machineId)
   if (queryClient.isMutating({ mutationKey: mutation.mutationKey }) > 0) {
     return
   }
-  toast.promise(
-    queryClient.getMutationCache().build(queryClient, mutation).execute(start),
-    {
-      error: (error: Error) => error.message,
-      loading: `Allow this app on that computer only if it shows ${getPairingCode(start)}.`,
-      success: 'Machine connected',
-    }
-  )
+  const toastId = toast.loading('Connecting…')
+  try {
+    await queryClient
+      .getMutationCache()
+      .build(queryClient, mutation)
+      .execute((code) => {
+        toast.loading(
+          `Allow this app on that computer only if it shows ${code}.`,
+          { id: toastId }
+        )
+      })
+    toast.success('Machine connected', { id: toastId })
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : String(error), {
+      id: toastId,
+    })
+  }
 }

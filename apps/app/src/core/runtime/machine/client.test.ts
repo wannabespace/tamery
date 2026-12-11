@@ -5,18 +5,25 @@ import { ApiClient } from '@tamery/api-contract/client'
 import { MachineOffline, MachineRefused } from '@tamery/shared/errors/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
 import type { LinkFrame, LinkRequest } from '@tamery/shared/machine-link'
-import {
-  createLinkAnswerer,
-  MACHINE_LINK_HOST,
-  machineLink,
-  machineLinkOrigin,
-} from '@tamery/shared/machine-link'
+import { machineLink, makeLinkAnswerer } from '@tamery/shared/machine-link'
 import { Effect, Layer, Stream } from 'effect'
 
 import { machineCalls, MachineClients, toMachineAddress } from './client'
 import { MachineUnreachable } from './errors'
 
-Object.assign(globalThis, { window: {} })
+const mainFetches: string[] = []
+Object.assign(globalThis, {
+  window: {
+    electron: {
+      machine: {
+        fetch: (request: { url: string }) => {
+          mainFetches.push(request.url)
+          return Promise.reject(new Error('main must not carry the link'))
+        },
+      },
+    },
+  },
+})
 
 const machineId = machineIdSchema.parse('0190a1b2-0000-7000-8000-000000000001')
 const pinned = machineLink.keyPair()
@@ -26,14 +33,14 @@ const pairing = {
   machineId,
   name: 'db-box',
   secret: 'secret-a',
-  url: machineLinkOrigin(machineId),
+  url: machineLink.origin(machineId),
 }
 
 const greet = (
   relay: (input: {
     machineId: string
-    request: LinkRequest
-  }) => Stream.Stream<LinkFrame, MachineOffline | MachineRefused>
+    request: typeof LinkRequest.Type
+  }) => Stream.Stream<typeof LinkFrame.Type, MachineOffline | MachineRefused>
 ) =>
   Effect.runPromise(
     machineCalls(toMachineAddress(pairing, pairing.secret))
@@ -43,14 +50,8 @@ const greet = (
         Effect.provide(
           MachineClients.layer.pipe(
             Layer.provide(
-              // WARN(cast): The machine client calls only these two.
+              // WARN(cast): The machine client calls only RelayMachine.
               Layer.succeed(ApiClient, {
-                GetMachineLink: () =>
-                  Effect.succeed({
-                    publicKey: machineLink.encodeKey(
-                      machineLink.keyPair().publicKey
-                    ),
-                  }),
                 RelayMachine: relay,
               } as unknown as Api)
             )
@@ -59,43 +60,33 @@ const greet = (
       )
   )
 
-test('a linked machine is reached through the relay with its pinned key', async () => {
+test('a linked machine is reached only through the relay, sealed with its pinned key', async () => {
   const seen: Request[] = []
-  const answer = createLinkAnswerer({
+  const answer = makeLinkAnswerer({
     answer: (request) => {
       seen.push(request)
       return Promise.resolve(new Response(null, { status: 503 }))
     },
     keyPair: pinned,
+    machineId,
   })
   const relayed: string[] = []
   const error = await greet(({ machineId: id, request }) => {
-    relayed.push(id)
-    return Stream.unwrap(
-      Effect.promise(async () => {
-        const frames: LinkFrame[] = []
-        await answer(
-          request,
-          (frame) => {
-            frames.push(frame)
-            return Promise.resolve()
-          },
-          new AbortController().signal
-        )
-        return Stream.fromIterable(frames)
-      })
-    )
+    relayed.push(JSON.stringify(request))
+    expect(id).toBe(machineId)
+    return answer(request)
   })
 
-  expect(relayed).toEqual([machineId])
+  expect(relayed).toHaveLength(2)
+  expect(relayed.join('')).not.toContain('secret-a')
+  expect(mainFetches).toEqual([])
   expect(seen).toHaveLength(1)
-  expect(seen[0]?.headers.get('host')).toBe(MACHINE_LINK_HOST)
   expect(seen[0]?.headers.get('authorization')).toBe('Bearer secret-a')
   expect(error).toBeInstanceOf(MachineUnreachable)
   expect(error.message).not.toContain('tamery-link://')
 })
 
-test.each([new MachineOffline(), new MachineRefused()])(
+test.each([new MachineOffline(), MachineRefused.of('unreadable')])(
   'a relay failure %# is a MachineUnreachable with its message',
   async (failure) => {
     const error = await greet(() => Stream.fail(failure))

@@ -30,6 +30,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - Machine and CLI commands are separate processes: state is one file per entry, re-read on every call.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
+- Link traps: `WARN(security)` in `machine-link.ts`, `vault.ts`, API `link.ts`.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
@@ -37,10 +38,10 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
-- Pair over the link pinning the key the code came from (`linkKey`), or with a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1`, never `localhost`.
-- **A pairing is stored only after Tamery vouches** (`OtherAccount` proves nothing): each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user and origin. Before that only label, user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is refused until it updates; bump it with any machine RPC change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
-- `writeRunsOn` never drops the other app's choice. **Runs on** offers only listed machines or the connection's route: a pairing is a credential, never a route.
+- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link: code committed first (`OfferPairing`), key pinned, `info.id` checked, and both attestations bound to that transcript (`attestedNonce`), so a swapped key fails a teammate too, who sees no code.
+- **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user (a teammate: the machine's owner) and origin. Before that only label, user id and nonces reach the machine.
+- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. A machine below `MACHINE_PROTOCOL` is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
+- `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines or the connection's route: a pairing is a credential, never a route.
 - Never fall back: an unreachable target fails the call; a run, and a transaction (`transport.pinned`), keeps its starting target. A draft runs nowhere when **Runs on** names a machine.
 - Answer `NeedsSecrets` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`Unconfirmed`): it may be another member's edit.
 
@@ -48,7 +49,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - **Main is the only owner of machine state**, pushed to every window; no window polls, writes or copies it. This computer's machine never calls itself over HTTP.
 - Main refuses a start, **Turn on** or address save when signed out; only the recorded account changes the address. Approval defaults to Don't Allow.
-- Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
+- Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL; link calls go sealed to the API.
 - Electron hardening stays: `fuses` off, no remote debugging, no navigation off the app, IPC only from app frames (`isAppUrl`), sandboxed renderers, permissions denied except clipboard and audio-only microphone (`restrictPermissions`).
 
 ## Device key

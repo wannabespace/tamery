@@ -29,7 +29,7 @@ import { Headers, HttpServerRequest } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
-import { BrowserId } from './middleware'
+import { Browser } from './middleware'
 import { pairings } from './pairings'
 import {
   GreetMachine,
@@ -147,8 +147,8 @@ const authed = base
       context: {
         'effect/context': EffectContext.add(
           context['effect/context'],
-          BrowserId,
-          browser.id
+          Browser,
+          browser
         ),
       },
     })

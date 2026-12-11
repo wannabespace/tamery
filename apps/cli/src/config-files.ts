@@ -36,7 +36,6 @@ export const configFiles = {
   },
   duckdb: path.join(CONFIG_DIR, 'duckdb'),
   key: path.join(CONFIG_DIR, 'machine.key'),
-  linkKey: path.join(CONFIG_DIR, 'machine-link.key'),
   machineId: path.join(CONFIG_DIR, 'machine-id'),
   readAll: <T extends object>(dir: string, decode: (text: string) => T) =>
     fs.existsSync(dir)

@@ -1,12 +1,11 @@
 import type { MachineId } from '@tamery/shared/machine'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
-import {
-  connectMachineMutation,
-  getPairingCode,
-  startPairing,
-} from './connect-machine'
+import { queryClient } from '~/core/api/query-client'
+
+import { connectMachineMutation } from './connect-machine'
 
 export const useConnectMachine = ({
   machineId,
@@ -17,18 +16,24 @@ export const useConnectMachine = ({
 }) => {
   const options = connectMachineMutation(machineId, urls)
   const isPending = useIsMutating({ mutationKey: options.mutationKey }) > 0
+  const [code, setCode] = useState<string | null>(null)
   const {
     error,
     isPending: isOwn,
     mutate,
-    variables,
   } = useMutation({
     ...options,
     onSuccess: () => toast.success('Machine connected'),
   })
   return {
-    code: isOwn && variables ? getPairingCode(variables) : null,
-    connect: async () => mutate(await startPairing(machineId)),
+    code: isOwn ? code : null,
+    connect: () => {
+      if (queryClient.isMutating({ mutationKey: options.mutationKey }) > 0) {
+        return
+      }
+      setCode(null)
+      mutate(setCode)
+    },
     error,
     isPending,
   }

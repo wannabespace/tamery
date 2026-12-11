@@ -21,10 +21,9 @@ import { Schema, SchemaTransformation } from 'effect'
 import { RpcGroup } from 'effect/rpc'
 
 import { Paired, Unexpected } from './middleware'
-import { printable } from './printable'
+import { MAX_LABEL_LENGTH, printable } from './printable'
 
 const HEX_64 = /^[\dA-Fa-f]{64}$/u
-const MAX_LABEL_LENGTH = 100
 
 const Nonce = Schema.String.check(Schema.isPattern(HEX_64))
 const ConnectionString = Schema.String.check(Schema.isMinLength(1))
@@ -48,6 +47,13 @@ export const GreetMachine = makeRpc('GreetMachine', {
     ...MachineInfo.fields,
     proof: Schema.NullOr(Schema.String),
   }),
+})
+
+/** WARN(security): Over the link the browser commits to its nonce before the machine sends its own, so a relay cannot steer both codes to match. */
+export const OfferPairing = makeRpc('OfferPairing', {
+  error: PairingDeclined,
+  payload: { commitment: Nonce },
+  success: Schema.Struct({ machineNonce: Nonce }),
 })
 
 /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
@@ -143,6 +149,7 @@ export const TEAMMATE_RPCS: ReadonlySet<string> = new Set([
 
 export const MachineRpcs = RpcGroup.make(
   GreetMachine,
+  OfferPairing,
   PairBrowser,
   SaveSecrets,
   TrustHostKey,

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import process from 'node:process'
 
 import { decrypt, encrypt } from '@tamery/shared/crypto/node'
+import { LinkKey, machineLink } from '@tamery/shared/machine-link'
 import { omit } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Ref, Result, Schema } from 'effect'
 
@@ -26,6 +27,9 @@ export type VaultAccount = typeof vaultAccount.Type
 const vaultData = Schema.Struct({
   account: Schema.NullOr(vaultAccount),
   connections: Schema.Record(Schema.String, Schema.String),
+  linkKey: Schema.optional(
+    Schema.Struct({ publicKey: LinkKey, secretKey: LinkKey })
+  ),
 })
 
 type VaultData = typeof vaultData.Type
@@ -120,6 +124,21 @@ const make = Effect.gen(function* makeVault() {
     connection: (id: string) =>
       read.pipe(Effect.map(({ connections }) => connections[id] ?? null)),
     keyInFile: readKey.pipe(Effect.map(({ keyInFile }) => keyInFile)),
+    /** WARN(security): Kept in the vault, so it is encrypted at rest and goes with `reset` on logout or another account. */
+    linkKey: Effect.gen(function* linkKey() {
+      const saved = yield* read
+      if (saved.linkKey) {
+        return saved.linkKey
+      }
+      const created = machineLink.keyPair()
+      const encoded = {
+        publicKey: machineLink.encodeKey(created.publicKey),
+        secretKey: machineLink.encodeKey(created.secretKey),
+      }
+      yield* change((data) => ({ ...data, linkKey: data.linkKey ?? encoded }))
+      const kept = yield* read
+      return kept.linkKey ?? encoded
+    }),
     removeConnection: (id: string) =>
       change((data) => ({
         ...data,

@@ -1,10 +1,7 @@
 import { log } from '@clack/prompts'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
-import {
-  MACHINE_LINK_HOST,
-  machineLinkOrigin,
-} from '@tamery/shared/machine-link'
+import { machineLink } from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { VERSION_HEADER } from '@tamery/shared/rpc'
 import {
@@ -28,7 +25,7 @@ import type { Connections } from './connections'
 import type { Approver } from './handlers'
 import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy-deprecated'
-import { BrowserId, Paired, Unexpected } from './middleware'
+import { Browser, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
 import { MachineRpcs, TEAMMATE_RPCS } from './rpcs'
 
@@ -59,27 +56,24 @@ const refuse = (status: number, reason: string) => {
   return new Response(reason, { status })
 }
 
-const pairedLayer = Layer.succeed(Paired, (effect, { rpc }) =>
-  Effect.gen(function* checkPairing() {
-    const headers = yield* httpRequestHeaders
-    const browser = pairings.authenticate(headers.get('authorization'))
-    if (!browser) {
-      return yield* new Unauthorized({
-        message: 'This browser is not paired with the machine.',
-      })
-    }
-    if (
-      browser.teammate &&
-      (!TEAMMATE_RPCS.has(rpc._tag) ||
-        headers.get('host') !== MACHINE_LINK_HOST)
-    ) {
-      return yield* new Unauthorized({
-        message: 'A teammate can only run queries through this computer.',
-      })
-    }
-    return yield* Effect.provideService(effect, BrowserId, browser.id)
-  })
-)
+const pairedLayer = (isLinked: boolean) =>
+  Layer.succeed(Paired, (effect, { rpc }) =>
+    Effect.gen(function* checkPairing() {
+      const headers = yield* httpRequestHeaders
+      const browser = pairings.authenticate(headers.get('authorization'))
+      if (!browser) {
+        return yield* new Unauthorized({
+          message: 'This browser is not paired with the machine.',
+        })
+      }
+      if (browser.teammate && !(isLinked && TEAMMATE_RPCS.has(rpc._tag))) {
+        return yield* new Unauthorized({
+          message: 'A teammate can only run queries through this computer.',
+        })
+      }
+      return yield* Effect.provideService(effect, Browser, browser)
+    })
+  )
 
 const unexpectedLayer = Layer.succeed(Unexpected, (effect) =>
   Effect.catchDefect(effect, (defect) =>
@@ -91,14 +85,15 @@ const unexpectedLayer = Layer.succeed(Unexpected, (effect) =>
 )
 
 export const serveMachine = Effect.fn(function* serveMachine({
+  linkKey,
   machine,
   port,
   publicUrl,
 }: {
+  linkKey: string | null
   machine: {
     approver: Approver
     id: string
-    linkKey: Uint8Array
     name: string
     userId: string
   }
@@ -107,48 +102,52 @@ export const serveMachine = Effect.fn(function* serveMachine({
 }) {
   const services = yield* Effect.context<MachineServices>()
   const webOrigin = new URL(env.WEB_URL).origin
-  const handlers = yield* Layer.build(
-    machineHandlers.pipe(
-      Layer.provide(
-        Layer.succeed(ThisMachine, {
-          ...machine,
-          // WARN(security): `host` is the request's own, already checked below to be loopback or the public URL; the loopback origin takes the port this server listens on.
-          origin: (host) => {
-            if (host === MACHINE_LINK_HOST) {
-              return machineLinkOrigin(machine.id)
-            }
-            return publicUrl !== null && host === publicUrl.host
-              ? publicUrl.origin
-              : `http://127.0.0.1:${getPort()}`
-          },
-        })
-      ),
-      Layer.provide(Layer.succeedContext(services))
+  const makeRpcHandler = Effect.fn(function* makeRpcHandler(
+    thisMachine: typeof ThisMachine.Service
+  ) {
+    const handlers = yield* Layer.build(
+      machineHandlers.pipe(
+        Layer.provide(Layer.succeed(ThisMachine, thisMachine)),
+        Layer.provide(Layer.succeedContext(services))
+      )
     )
-  )
-  const { dispose, handler } = HttpRouter.toWebHandler(
-    RpcServer.layerHttp({
-      group: MachineRpcs,
-      path: `${RPC_PATH}/`,
-      protocol: 'http',
-    }).pipe(
-      Layer.provide(heartbeat()),
-      Layer.provide([
-        Layer.succeedContext(handlers),
-        pairedLayer,
-        unexpectedLayer,
-        RpcSerialization.layerNdjson,
-      ])
-    ),
-    { disableLogger: true }
-  )
-  yield* Effect.addFinalizer(() => Effect.promise(dispose))
-  const answerRpc = async (request: Request) =>
-    await serveRpc(request, {
-      effect: handler,
-      // WARN(deprecated): 0.x apps' legacy oRPC; remove after 2027-01.
-      legacy: (legacy) => handleLegacyRpc(legacy, handlers),
-    })
+    const { dispose, handler } = HttpRouter.toWebHandler(
+      RpcServer.layerHttp({
+        group: MachineRpcs,
+        path: `${RPC_PATH}/`,
+        protocol: 'http',
+      }).pipe(
+        Layer.provide(heartbeat()),
+        Layer.provide([
+          Layer.succeedContext(handlers),
+          pairedLayer(thisMachine.linkKey !== null),
+          unexpectedLayer,
+          RpcSerialization.layerNdjson,
+        ])
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+    return { handler, handlers }
+  })
+  const direct = yield* makeRpcHandler({
+    ...machine,
+    linkKey: null,
+    // WARN(security): `host` is the request's own, already checked below to be loopback or the public URL; the loopback origin takes the port this server listens on.
+    origin: (host) =>
+      publicUrl !== null && host === publicUrl.host
+        ? publicUrl.origin
+        : `http://127.0.0.1:${getPort()}`,
+  })
+  // WARN(security): The link gets its own handler, never the HTTP server's: no Host, path or legacy oRPC request passes as linked.
+  const link =
+    linkKey === null
+      ? null
+      : yield* makeRpcHandler({
+          ...machine,
+          linkKey,
+          origin: () => machineLink.origin(machine.id),
+        })
 
   const server = serve({
     bun: { idleTimeout: IDLE_TIMEOUT_S },
@@ -178,7 +177,11 @@ export const serveMachine = Effect.fn(function* serveMachine({
           status: 204,
         })
       }
-      const answer = await answerRpc(request)
+      const answer = await serveRpc(request, {
+        effect: direct.handler,
+        // WARN(deprecated): 0.x apps' legacy oRPC; remove after 2027-01.
+        legacy: (legacy) => handleLegacyRpc(legacy, direct.handlers),
+      })
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)
       }
@@ -205,6 +208,5 @@ export const serveMachine = Effect.fn(function* serveMachine({
     }),
     () => Effect.promise(() => server.close(true))
   )
-  // WARN(security): Only the link calls `answerRpc` with `MACHINE_LINK_HOST`; the server above refuses that Host, so no direct request passes as linked.
-  return { answerRpc, port: getPort() }
+  return { answerLink: link?.handler ?? null, port: getPort() }
 })

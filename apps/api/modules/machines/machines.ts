@@ -26,20 +26,20 @@ const make = Effect.gen(function* makeMachines() {
         .innerJoin(users, eq(users.id, machines.userId))
         .where(eq(machines.id, machineId))
         .pipe(Effect.map(([owner]) => owner ?? null)),
-    /** WARN(security): Only while the owner can still edit the connection's workspace and the teammate is still in it. */
-    getTeammateRole: ({
-      connectionId,
+    /** WARN(security): Only while the owner can still edit the connection's workspace and the teammate is still in it; `null` ids asks for any connection. */
+    getTeammateRoles: ({
+      connectionIds,
       machineId,
       ownerId,
       userId,
     }: {
-      connectionId: string | null
+      connectionIds: readonly string[] | null
       machineId: string
       ownerId: string
       userId: string
     }) =>
       db
-        .select({ role: members.role })
+        .select({ connectionId: connections.id, role: members.role })
         .from(connections)
         .innerJoin(
           machines,
@@ -66,11 +66,12 @@ const make = Effect.gen(function* makeMachines() {
         .where(
           and(
             eq(connections.workspaceMachineId, machineId),
-            connectionId === null ? undefined : eq(connections.id, connectionId)
+            connectionIds === null
+              ? undefined
+              : inArray(connections.id, [...connectionIds])
           )
         )
-        .limit(1)
-        .pipe(Effect.map(([row]) => row?.role ?? null)),
+        .limit(connectionIds?.length ?? 1),
     register: (
       userId: string,
       machine: { id: string; name: string; urls: readonly string[] }
