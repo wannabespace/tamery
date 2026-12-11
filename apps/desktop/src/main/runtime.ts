@@ -2,6 +2,7 @@ import { Layer, ManagedRuntime } from 'effect'
 
 import { Acp } from './agents/acp'
 import { AgentActivity } from './agents/agent-activity'
+import { AgentHost } from './agents/agent-host'
 import { Commands } from './folders/commands'
 import { DeviceEncryption } from './keys/device-encryption'
 import { Mcp } from './mcp/mcp'
@@ -10,7 +11,8 @@ import { QueryProcess } from './processes/query-process'
 
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
-    Acp.layer.pipe(
+    AgentHost.layer.pipe(
+      Layer.provideMerge(Acp.layer),
       Layer.provideMerge(Mcp.layer),
       Layer.provideMerge(AgentActivity.layer)
     ),

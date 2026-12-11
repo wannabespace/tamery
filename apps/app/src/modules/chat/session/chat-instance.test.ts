@@ -574,23 +574,19 @@ test('an agent whose session starts mid-chat hears what was said to agents, neve
   expect(history).not.toContain('Rename it')
 })
 
-test('a pinned agent that cannot take the turn says why here instead of asking the server', async () => {
+test('a pinned agent added on another computer answers through the server, which reaches that computer', async () => {
   pins = { 'pinned-elsewhere': 'agent-row' }
   agents = []
+  serverChunks = []
   const before = streamed.length
 
-  await expect(
-    transportOf('pinned-elsewhere').sendMessages({
-      messages: [asked],
-      trigger: 'submit-message',
-    })
-  ).rejects.toMatchObject({
-    _tag: 'PinnedProviderUnavailable',
-    message: expect.stringContaining(
-      'Claude Code is not set up on this computer'
-    ),
+  await transportOf('pinned-elsewhere').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
   })
-  expect(streamed).toHaveLength(before)
+  expect(streamed.slice(before)).toMatchObject([
+    { chatId: 'pinned-elsewhere', providerId: 'agent-row' },
+  ])
 })
 
 test('an agent at its limit pauses the chat once the turn ends, on the model it ran, naming what the chat held', () => {

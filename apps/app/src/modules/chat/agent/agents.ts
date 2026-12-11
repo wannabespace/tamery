@@ -25,7 +25,14 @@ export const agentsQuery = queryOptions({
   queryKey: ['acp', 'agents'],
 })
 
-export const useLocalAgentIds = (
+const ONLINE_POLL_MS = 30_000
+
+export const onlineAgentsQuery = {
+  ...rpc.ListOnlineAgents.queryOptions(),
+  refetchInterval: ONLINE_POLL_MS,
+}
+
+export const useReachableAgentIds = (
   aiProviders: readonly { enabled: boolean; kind: string }[]
 ) => {
   const needsAgents = aiProviders.some(
@@ -35,13 +42,18 @@ export const useLocalAgentIds = (
     ...agentsQuery,
     enabled: !!window.electron && needsAgents,
   })
-  if (!window.electron) {
-    return null
-  }
+  const { data: online = [] } = useQuery({
+    ...onlineAgentsQuery,
+    enabled: needsAgents,
+  })
   if (!needsAgents) {
     return []
   }
-  return data?.map(({ id }) => id) ?? (isError ? [] : undefined)
+  if (!window.electron) {
+    return online
+  }
+  const local = data?.map(({ id }) => id) ?? (isError ? [] : undefined)
+  return local && [...local, ...online]
 }
 
 const LEGACY_LABELS: Record<string, string> = {

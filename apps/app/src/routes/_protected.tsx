@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 
 import { EventsProvider } from '~/components/events-provider'
 import { queryClient } from '~/core/api/query-client'
+import { bearerToken } from '~/core/auth/auth'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { useUnpairRemovedMachines } from '~/core/runtime/machine/machine'
 import { useDropQueriesOnMachineChange } from '~/core/runtime/machine/pairing'
@@ -113,6 +114,9 @@ export const Route = createFileRoute('/_protected')({
     const thisMachine = queryClient.getQueryData(thisMachineQuery.queryKey)
     if (cause === 'enter' && thisMachine) {
       void silently(() => machine.startThisComputer())
+    }
+    if (cause === 'enter') {
+      void silently(() => window.electron?.acp.host(bearerToken.get()))
     }
 
     return { collections: c }

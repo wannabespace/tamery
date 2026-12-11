@@ -21,7 +21,7 @@ import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { agentsQuery } from '~/modules/chat/agent/agents'
+import { agentsQuery, onlineAgentsQuery } from '~/modules/chat/agent/agents'
 
 import {
   ADD_PROVIDER_TRIGGER,
@@ -29,10 +29,24 @@ import {
   addProviderMenu,
   providerChoices,
 } from './add-ai-provider'
+import type { AgentReach } from './ai-provider-description'
 import { ProviderRow } from './ai-provider-row'
 import type { Editing } from './edit-ai-provider-dialog'
 import { EditAiProviderDialog } from './edit-ai-provider-dialog'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
+
+const NO_ONLINE: readonly string[] = []
+
+const getReach = (
+  agentId: string | null,
+  local: readonly { id: string }[],
+  online: readonly string[]
+): AgentReach => {
+  if (local.some(({ id }) => id === agentId)) {
+    return 'here'
+  }
+  return online.includes(agentId ?? '') ? 'online' : 'offline'
+}
 
 const NO_AGENTS: never[] = []
 const NO_PROVIDERS: AiProvider[] = []
@@ -47,6 +61,10 @@ export const ProvidersSettings = () => {
   const { data: agents = NO_AGENTS } = useQuery({
     ...agentsQuery,
     enabled: !!window.electron,
+  })
+  const { data: online = NO_ONLINE } = useQuery({
+    ...onlineAgentsQuery,
+    enabled: aiProviders.some(({ kind }) => kind === 'agent'),
   })
   const [dragged, setDragged] = useState<string[] | null>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -168,9 +186,7 @@ export const ProvidersSettings = () => {
                     isFirst={index === 0}
                     isLast={index === order.length - 1}
                     isReordering={dragged !== null}
-                    isLocal={agents.some(
-                      (agent) => agent.id === provider.agentId
-                    )}
+                    reach={getReach(provider.agentId, agents, online)}
                     onMove={(delta) => move(id, delta)}
                     onEdit={(kind) => setEditing({ kind, provider })}
                     onDragEnd={() => {

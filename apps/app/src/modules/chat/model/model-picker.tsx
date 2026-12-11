@@ -43,7 +43,7 @@ import {
 } from '~/core/user/ai-providers'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
-import { useLocalAgentIds } from '../agent/agents'
+import { useReachableAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions } from '../stores'
 import {
@@ -103,7 +103,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     ...aiProvidersQueryOptions,
     throwOnError: false,
   })
-  const localAgentIds = useLocalAgentIds(providers)
+  const agentIds = useReachableAgentIds(providers)
   const pinned = getPinnedProvider(
     providers,
     chatId,
@@ -136,7 +136,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     (recentSeries.includes(current.series)
       ? `recent:${current.series}`
       : current.series)
-  const limitOf = useModelLimits({ chatId, localAgentIds, pinned, providers })
+  const limitOf = useModelLimits({ chatId, agentIds, pinned, providers })
   const isUnavailable = !!data && picked !== AUTO_MODEL && !current
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
@@ -428,12 +428,12 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 ref={optionsRef}
                 automatic={providers.find(({ id }) => id === activeModel.via)}
                 choices={
-                  localAgentIds === undefined
+                  agentIds === undefined
                     ? []
                     : getProviderChoices(
                         providers,
                         activeModel,
-                        localAgentIds,
+                        agentIds,
                         pinned
                       )
                 }

@@ -1,14 +1,20 @@
 import type {
   RequestPermissionRequest,
+  SessionUpdate,
   ToolCallContent,
   ToolCallUpdate,
   ToolKind,
 } from '@agentclientprotocol/sdk'
 import type { UIMessageChunk } from 'ai'
 
-export type AcpEvent = Parameters<
-  Parameters<NonNullable<typeof window.electron>['acp']['onEvent']>[0]
->[0]['event']
+export type AcpEvent =
+  | { kind: 'update'; update: SessionUpdate }
+  | {
+      id: string
+      kind: 'permission'
+      toolCall: RequestPermissionRequest['toolCall']
+    }
+  | { approved: boolean; id: string; kind: 'decision'; toolCallId: string }
 
 export const PLAN_TOOL = 'plan'
 

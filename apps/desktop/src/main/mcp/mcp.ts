@@ -16,7 +16,7 @@ import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { AgentActivity } from '../agents/agent-activity'
 import { createPrivateStore } from '../keys/private-store'
-import { isAuthorized, newToken } from './mcp-token'
+import { getAskAway, isAuthorized, newToken } from './mcp-token'
 
 const store = createPrivateStore<{
   access: Record<string, McpAccess>
@@ -137,6 +137,7 @@ const handle = async (
     }
     await createMcpServer({
       access: connectionAccess,
+      askAway: getAskAway(req.headers.authorization),
       record: (call) => recordCall(call, opened.client.name),
     }).connect(opened.transport)
     session = opened

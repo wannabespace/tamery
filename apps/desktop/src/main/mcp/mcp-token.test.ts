@@ -8,7 +8,12 @@ const bearer = (token: string) => `Bearer ${token}`
 
 test('a lent token opens the server only until its session closes', async () => {
   const scope = Effect.runSync(Scope.make())
-  const token = await Effect.runPromise(Scope.provide(lendToken, scope))
+  const token = await Effect.runPromise(
+    Scope.provide(
+      lendToken(() => Effect.succeed(null)),
+      scope
+    )
+  )
 
   expect(isAuthorized(bearer(token), 'saved')).toBe(true)
   await Effect.runPromise(Scope.close(scope, Exit.void))

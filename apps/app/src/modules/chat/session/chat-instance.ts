@@ -1,3 +1,4 @@
+import { getAgentHistory, isAgentQuestion } from '@tamery/ai/agent/history'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
@@ -19,7 +20,6 @@ import {
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
 
-import { getAgentHistory, isAgentQuestion } from '../agent/agent-history'
 import type { FailedAgent } from '../agent/agent-transport'
 import {
   getResetsAt,
@@ -90,13 +90,14 @@ const leadingAgents = Effect.fn(function* leadingAgents(
           new PinnedProviderUnavailable({ message: `${pinned.name} ${reason}` })
         )
       : Effect.succeed([])
-  if (!window.electron) {
-    return yield* unreached('runs only in the desktop app where you added it.')
-  }
   if (!isAgentQuestion(message)) {
     return yield* unreached(
       'takes only typed messages. Use any provider for SQL you run, files, mentions or messages from other chats.'
     )
+  }
+  // WARN(contract): An agent on another computer answers through the API, which falls back as usual when that computer is offline.
+  if (!window.electron) {
+    return []
   }
   const agents = yield* Effect.promise(() =>
     queryClient.query({ ...agentsQuery, staleTime: 'static' })
@@ -110,9 +111,7 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       : []
   )
   if (local.length === 0) {
-    return yield* unreached(
-      'is not set up on this computer. Open the chat where it runs, or use any provider.'
-    )
+    return []
   }
   let picked: { provider: string } | undefined
   if (pick !== AUTO_MODEL) {
@@ -172,6 +171,33 @@ export const onChatFinish = (
 }
 
 const agentLimits = new Map<string, AgentLimited>()
+
+// WARN(race): Only an answer this window's agent gave is saved from here; the API stores one relayed from another computer.
+const localAnswers = new Set<string>()
+
+const saveLocalAnswer = (
+  data: ChatInstanceData,
+  { message, messages }: FinishListener
+) => {
+  const provider = message.metadata?.provider
+  const question = messages.at(-2)
+  if (
+    localAnswers.delete(data.chatId) &&
+    provider?.kind === 'agent' &&
+    question &&
+    message.role === 'assistant' &&
+    message.parts.length > 0
+  ) {
+    void runtime.runPromise(
+      saveAgentAnswer({
+        chatId: data.chatId,
+        connectionResourceId: data.connectionResourceId,
+        messages: [question, message],
+        provider,
+      })
+    )
+  }
+}
 
 export const chatInstanceHost = (
   data: ChatInstanceData
@@ -246,22 +272,7 @@ export const chatInstanceHost = (
         failedAt.set(failed.id, Date.now())
       }
     }
-    const question = event.messages.at(-2)
-    if (
-      provider?.kind === 'agent' &&
-      question &&
-      event.message.role === 'assistant' &&
-      event.message.parts.length > 0
-    ) {
-      void runtime.runPromise(
-        saveAgentAnswer({
-          chatId: data.chatId,
-          connectionResourceId: data.connectionResourceId,
-          messages: [question, event.message],
-          provider,
-        })
-      )
-    }
+    saveLocalAnswer(data, event)
   },
   providerId: () =>
     pinnedProviderId(data.subagent?.parentChatId ?? data.chatId),
@@ -288,6 +299,11 @@ export const chatInstanceHost = (
         failedProviders: FailedAgent[]
       ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient> => {
         const provider = agents[index]
+        if (provider) {
+          localAnswers.add(data.chatId)
+        } else {
+          localAnswers.delete(data.chatId)
+        }
         return provider
           ? sendToAgent({
               abortSignal,

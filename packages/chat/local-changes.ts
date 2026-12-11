@@ -1,11 +1,11 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools, StatementVerdict } from '@tamery/ai/tools'
-import { omit } from '@tamery/shared/utils'
+import { omit, whenAborted } from '@tamery/shared/utils'
 import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
-import { failureMessage, untilAborted, whenAborted } from './abort'
+import { failureMessage, untilAborted } from './abort'
 import type { ToolCallClaims } from './claims'
 import { isTurnStopped } from './pending-calls'
 import type { ChatToolRuns } from './tool-runs'

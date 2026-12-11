@@ -1,3 +1,4 @@
+import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
 import { replaceErrorPrefix } from '@tamery/connection/queries'
 import type { McpReply, McpRequest, McpSource } from '@tamery/shared/ai/mcp'
 import type { UpdatesStatus } from '@tamery/shared/desktop/updates'
@@ -6,7 +7,6 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { AcpEvent } from '../main/agents/acp-session'
 import type { ElectronApi } from '../main/ipc/events'
 import type { sendToast } from '../main/main'
 import type { DesktopCapture } from '../main/windows/capture'
@@ -163,6 +163,7 @@ contextBridge.exposeInMainWorld('electron', {
       'close',
       'detect',
       'forgetLimits',
+      'host',
       'limits',
       'prompt',
       'refreshLimits',

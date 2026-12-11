@@ -138,6 +138,15 @@ test('the block names what is missing from the Tamery row', () => {
   expect(getChatBlock([{ ...tamery('limited'), enabled: false }])).toBe('off')
 })
 
+test('an enabled agent no computer hosts blocks the chat as offline', () => {
+  const agent = row({ agentId: 'claude', kind: 'agent' })
+  expect(getChatBlock([agent, tamery('needs-plan')], [])).toBe('offline')
+  expect(getChatBlock([agent, tamery('needs-plan')], ['claude'])).toBe(
+    'needs-plan'
+  )
+  expect(getChatBlock([agent, tamery('needs-plan')])).toBe('needs-plan')
+})
+
 test('a refused chat, a spent budget and no provider block the chat; other errors do not', () => {
   expect(isChatBlockError(MissingPermission.of('ai.chat.use'))).toBe(true)
   expect(isChatBlockError(new AiBudgetSpent())).toBe(true)

@@ -1,3 +1,5 @@
+import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
+import { createAcpChunks } from '@tamery/ai/agent/acp-chunks'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
@@ -15,8 +17,6 @@ import { runtime } from '~/core/runtime/runtime'
 
 import { playChatSound } from '../sounds/sounds'
 import { chatProviderPinsValue } from '../stores'
-import type { AcpEvent } from './acp-chunks'
-import { createAcpChunks } from './acp-chunks'
 import { AgentLimited, AgentUnanswered } from './errors'
 
 interface AgentProvider {

@@ -9,12 +9,12 @@ import {
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { AgentToolInput } from '@tamery/ai/agent/acp-chunks'
+import { PLAN_TOOL } from '@tamery/ai/agent/acp-chunks'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { Response } from '@tamery/ui/components/response'
 import type { DynamicToolUIPart } from 'ai'
 
-import type { AgentToolInput } from '../agent/acp-chunks'
-import { PLAN_TOOL } from '../agent/acp-chunks'
 import { AgentApproval } from '../approval/agent-approval'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from '../messages/model-elements'

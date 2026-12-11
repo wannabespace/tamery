@@ -15,6 +15,7 @@ import { AiProviders } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
+import { AgentRelay } from '../agent-relay'
 import {
   invalidMessages,
   busy,
@@ -42,6 +43,7 @@ const ATTACHMENT_ERRORS = {
 export const streamChatHandler = ChatRpcs.toLayerHandler(
   'StreamChat',
   Effect.gen(function* makeStreamChat() {
+    const agentRelay = yield* AgentRelay
     const aiProviders = yield* AiProviders
     const attachments = yield* Attachments
     const background = yield* BackgroundWork
@@ -117,6 +119,38 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
             return yield* ATTACHMENT_ERRORS[attachmentsError]()
           }
           const owner = { chatId: input.chatId, userId: user.id }
+          const persistTurn = Effect.gen(function* persistTurn() {
+            if (
+              input.resumeOf &&
+              !(yield* persist.isPausedAt({
+                chatId: input.chatId,
+                resumeOf: input.resumeOf,
+              }))
+            ) {
+              return yield* goneOn()
+            }
+            if (turn.role !== 'user') {
+              const accepted = yield* persist.persistToolOutputs({
+                ...owner,
+                message: turn,
+              })
+              return accepted ? undefined : yield* invalidMessages()
+            }
+            const stored = yield* attachments.store(input.chatId, turn)
+            // WARN(race): Truncate and store commit together: a failure in between would delete the old turn on every device and store no new one.
+            const publish = yield* db.transaction(() =>
+              Effect.all([
+                persist.truncateFrom({ ...owner, messageId: turn.id }),
+                // WARN(security): A user turn's metadata is the server's: `stopped` and `provider` steer later turns, so the window's copy is dropped.
+                persist.persistMessage({
+                  ...owner,
+                  message: omit(stored.message, ['metadata']),
+                }),
+              ])
+            )
+            yield* Effect.all(publish, { discard: true })
+            yield* background.fork(stored.copy)
+          })
           const failed = namedAgents(access.aiProviders, input.failedProviders)
           const since = new Date()
           for (const agent of failed) {
@@ -124,11 +158,29 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
               aiProviders.recordStatus(user.id, agent.id, agent.status, since)
             )
           }
+          const relayed = yield* agentRelay.answer({
+            access,
+            chat,
+            chatId: input.chatId,
+            failed,
+            model: input.model,
+            persistTurn,
+            providerId: input.providerId,
+            turn,
+            user,
+          })
+          if (relayed.stream) {
+            return relayed.stream
+          }
           const payer = input.providerId
             ? yield* aiProviders.payFor({ ...access, user }, input.providerId)
             : yield* Payer
           if (!payer) {
-            return yield* getUnpaidError(access, input.providerId, failed)
+            return yield* getUnpaidError(
+              access,
+              input.providerId,
+              relayed.failed
+            )
           }
           const startTurn = Effect.suspend(() =>
             chatTurn.start({
@@ -138,43 +190,12 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
                 compactPercent:
                   chat.compactPercent ?? user.chatCompactPercent ?? null,
               },
-              failedProviders: failed,
+              failedProviders: relayed.failed,
               commandShell: input.commandShell,
               hasFolder: input.hasFolder,
               localTools: input.localTools,
               payer,
-              persistTurn: Effect.gen(function* persistTurn() {
-                if (
-                  input.resumeOf &&
-                  !(yield* persist.isPausedAt({
-                    chatId: input.chatId,
-                    resumeOf: input.resumeOf,
-                  }))
-                ) {
-                  return yield* goneOn()
-                }
-                if (turn.role !== 'user') {
-                  const accepted = yield* persist.persistToolOutputs({
-                    ...owner,
-                    message: turn,
-                  })
-                  return accepted ? undefined : yield* invalidMessages()
-                }
-                const stored = yield* attachments.store(input.chatId, turn)
-                // WARN(race): Truncate and store commit together: a failure in between would delete the old turn on every device and store no new one.
-                const publish = yield* db.transaction(() =>
-                  Effect.all([
-                    persist.truncateFrom({ ...owner, messageId: turn.id }),
-                    // WARN(security): A user turn's metadata is the server's: `stopped` and `provider` steer later turns, so the window's copy is dropped.
-                    persist.persistMessage({
-                      ...owner,
-                      message: omit(stored.message, ['metadata']),
-                    }),
-                  ])
-                )
-                yield* Effect.all(publish, { discard: true })
-                yield* background.fork(stored.copy)
-              }),
+              persistTurn,
               settings: input,
             })
           )

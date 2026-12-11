@@ -1,4 +1,5 @@
 import type { AppMessageMetadata, AppMessagePart } from '@tamery/ai/message'
+import { agentReport } from '@tamery/shared/ai/agent-report'
 import {
   MAX_MCP_SERVERS,
   MCP_SERVER_NAME_CHARS,
@@ -12,6 +13,7 @@ import {
   PaidCallsBusy,
 } from '@tamery/shared/errors/billing'
 import {
+  AgentLimitReached,
   ChatNotFound,
   ModelUnavailable,
   PinnedProviderUnavailable,
@@ -75,11 +77,99 @@ export const UnpaidError = [
 export const StartTurnError = [
   ...NoChat,
   ...UnpaidError,
+  AgentLimitReached,
   ModelUnavailable,
   PaidCallsBusy,
 ]
 
 export const ToolCallId = limited(200)
+
+export const AgentHostCommand = Schema.Union([
+  Schema.Struct({
+    agentId: Uuid7,
+    chatId: Uuid7,
+    fresh: Schema.Boolean,
+    history: Schema.NullOr(Schema.String),
+    kind: Schema.Literal('turn'),
+    text: Schema.String,
+    turnId: Uuid7,
+  }),
+  Schema.Struct({ kind: Schema.Literal('stop'), turnId: Uuid7 }),
+  Schema.Struct({
+    approved: Schema.Boolean,
+    id: Uuid7,
+    kind: Schema.Literal('answer'),
+  }),
+])
+
+export const AgentAnswer = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('answered'), report: agentReport }),
+  Schema.Struct({
+    kind: Schema.Literal('failed'),
+    message: limited(1000),
+    status: Schema.Literals(['invalid', 'unavailable']),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('limited'),
+    resetsAt: Schema.NullOr(Schema.Finite),
+  }),
+])
+
+const ChunkId = limited(200)
+
+// WARN(security): Only the parts an agent answer holds; the server adds `dynamic`, so no chunk names a Tamery tool the window would run.
+export const AgentChunk = Schema.Union([
+  Schema.Struct({
+    id: ChunkId,
+    type: Schema.Literals([
+      'reasoning-end',
+      'reasoning-start',
+      'text-end',
+      'text-start',
+    ]),
+  }),
+  Schema.Struct({
+    delta: Schema.String,
+    id: ChunkId,
+    type: Schema.Literals(['reasoning-delta', 'text-delta']),
+  }),
+  Schema.Struct({
+    input: Schema.Unknown,
+    toolCallId: ToolCallId,
+    toolName: limited(200),
+    type: Schema.Literal('tool-input-available'),
+  }),
+  Schema.Struct({
+    output: Schema.Unknown,
+    toolCallId: ToolCallId,
+    type: Schema.Literal('tool-output-available'),
+  }),
+  Schema.Struct({
+    errorText: Schema.String,
+    toolCallId: ToolCallId,
+    type: Schema.Literal('tool-output-error'),
+  }),
+  Schema.Struct({
+    toolCallId: ToolCallId,
+    type: Schema.Literal('tool-output-denied'),
+  }),
+  Schema.Struct({
+    approvalId: ChunkId,
+    toolCallId: ToolCallId,
+    type: Schema.Literal('tool-approval-request'),
+  }),
+  Schema.Struct({
+    approvalId: ChunkId,
+    approved: Schema.Boolean,
+    type: Schema.Literal('tool-approval-response'),
+  }),
+])
+
+export const AgentTurnPush = Schema.Struct({
+  answer: Schema.NullOr(AgentAnswer),
+  chunks: Schema.Array(AgentChunk).check(Schema.isMaxLength(256)),
+  seq: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+})
 
 export const ChatRow = Schema.Struct({
   ...RowFields,

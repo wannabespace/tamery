@@ -13,6 +13,17 @@ export const aiProvidersQuery = queryOptions({
   queryKey: ['ai', 'providers'],
 })
 
+const ONLINE_POLL_MS = 30_000
+
+export const onlineAgentsQuery = queryOptions({
+  queryFn: () =>
+    runtime.runPromise(
+      Effect.andThen(ApiClient, (api) => api.ListOnlineAgents())
+    ),
+  queryKey: ['ai', 'online-agents'],
+  refetchInterval: ONLINE_POLL_MS,
+})
+
 export const chatModelsQuery = queryOptions({
   queryFn: () =>
     runtime.runPromise(

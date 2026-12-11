@@ -1,4 +1,11 @@
-import { Array as Arr, Equivalence, Function, Result, Struct } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  Equivalence,
+  Function,
+  Result,
+  Struct,
+} from 'effect'
 
 export const pick = <T extends object, K extends keyof T>(
   obj: T,
@@ -119,3 +126,13 @@ export const lowercaseKeys = (searchParams: URLSearchParams) =>
   new URLSearchParams(
     Array.from(searchParams, ([key, value]) => [key.toLowerCase(), value])
   )
+
+export const whenAborted = (signal: AbortSignal) =>
+  Effect.callback<undefined>((resume) => {
+    const stop = () => resume(Effect.succeed(undefined))
+    if (signal.aborted) {
+      return stop()
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    return Effect.sync(() => signal.removeEventListener('abort', stop))
+  })

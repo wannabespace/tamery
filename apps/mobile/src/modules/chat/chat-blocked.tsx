@@ -24,6 +24,12 @@ const BLOCKS = {
       'None of your AI providers is on. Turn Tamery credits back on in Settings → AI, or add your own provider.',
     title: 'No AI provider can answer',
   },
+  offline: {
+    buy: 'Open AI settings',
+    description:
+      'Your coding agent answers through the Tamery desktop app on the computer you added it on, and that computer is offline. Open Tamery there, or turn on another provider.',
+    title: 'Your computer is offline',
+  },
   spent: {
     buy: 'Add credits',
     description:

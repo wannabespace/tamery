@@ -5,8 +5,8 @@ import { Readable, Writable } from 'node:stream'
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionUpdate,
 } from '@agentclientprotocol/sdk'
+import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
 import { silently } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import { app } from 'electron'
@@ -18,15 +18,6 @@ import type { AcpAgent } from './acp-agents'
 import { spawnAgent } from './acp-agents'
 import { createAgentReport } from './acp-report'
 
-export type AcpEvent =
-  | { kind: 'update'; update: SessionUpdate }
-  | {
-      id: string
-      kind: 'permission'
-      toolCall: RequestPermissionRequest['toolCall']
-    }
-  | { approved: boolean; id: string; kind: 'decision'; toolCallId: string }
-
 export type Send = (event: AcpEvent) => void
 
 type Ask = (
@@ -36,15 +27,24 @@ type Ask = (
   signal: AbortSignal
 ) => Effect.Effect<RequestPermissionResponse>
 
+type Confirm = (
+  send: Send,
+  chatId: string,
+  toolCall: RequestPermissionRequest['toolCall'],
+  signal: AbortSignal
+) => Effect.Effect<boolean>
+
 const START_TIME = '2 minutes'
 const STDERR_TAIL = 2000
 
 export const openAcpSession = ({
   ask,
+  confirm,
   mcp,
   shellEnv,
 }: {
   ask: Ask
+  confirm: Confirm
   mcp: Mcp['Service']
   shellEnv: Effect.Effect<NodeJS.ProcessEnv>
 }) =>
@@ -73,6 +73,7 @@ export const openAcpSession = ({
       stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
     })
     let send: Send | null = null
+    let relayed = false
     const connection = yield* Effect.acquireRelease(
       Effect.sync(() =>
         acp
@@ -120,7 +121,11 @@ export const openAcpSession = ({
               headers: [
                 {
                   name: 'Authorization',
-                  value: `Bearer ${yield* lendToken}`,
+                  value: `Bearer ${yield* lendToken((toolCall, signal) =>
+                    send && relayed
+                      ? confirm(send, chatId, toolCall, signal)
+                      : Effect.succeed(null)
+                  )}`,
                 },
               ],
               name: 'tamery',
@@ -163,14 +168,16 @@ export const openAcpSession = ({
         ),
       report: createAgentReport(session.newSessionResponse.configOptions),
       session,
-      watch: (turnSend: Send) =>
+      watch: (turnSend: Send, isRelayed: boolean) =>
         Effect.acquireRelease(
           Effect.sync(() => {
             send = turnSend
+            relayed = isRelayed
           }),
           () =>
             Effect.sync(() => {
               send = null
+              relayed = false
             })
         ),
     }

@@ -8,12 +8,12 @@ import { getModelLimit } from './limited-models'
 
 export const useModelLimits = ({
   chatId,
-  localAgentIds,
+  agentIds,
   pinned,
   providers,
 }: {
   chatId: string
-  localAgentIds: string[] | null | undefined
+  agentIds: readonly string[] | null | undefined
   pinned: AiProvider | undefined
   providers: readonly AiProvider[]
 }) => {
@@ -29,7 +29,7 @@ export const useModelLimits = ({
   const limitedIds = waitingFor ? [...skipped, waitingFor] : skipped
   const writers = getChatWriters(
     pinned ? [pinned] : providers,
-    localAgentIds ?? null
+    agentIds ?? null
   )
   return (model: { provider: string }) =>
     getModelLimit(writers, model, limitedIds)

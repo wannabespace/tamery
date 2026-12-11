@@ -40,6 +40,10 @@ const setupPoll = Schedule.spaced(SETUP_POLL_MS).pipe(
 const isPreparing = (value: string) =>
   value.startsWith(SETUP) || value.startsWith(STOPPED)
 
+type Chunk = InferUIMessageChunk<AppUIMessage>
+
+type Answer = ReadableStream<Chunk>
+
 type ChatStreamInput = Omit<
   ChatStepInput,
   'abortSignal' | 'onEnd' | 'onError'
@@ -141,77 +145,82 @@ const make = Effect.gen(function* makeChatStream() {
       if (!(yield* claimChat(chatId, SETUP + id))) {
         return null
       }
+      const open = Effect.fn(function* open(
+        answer: (signal: AbortSignal) => Effect.Effect<Answer>
+      ) {
+        const abortController = new AbortController()
+        const { readable, writable } = new TransformStream<Chunk>()
+        // WARN(race): The stream registers before the pointer names it, so an attach that reads the id finds it.
+        const { stream } = yield* Effect.promise(() =>
+          resumable.startStream(readable, {
+            abortController,
+            onFinish: () => Effect.runPromise(activeStream.release(chatId, id)),
+            streamId: id,
+          })
+        )
+        if (
+          !(yield* activeStream.swap(chatId, SETUP + id, id, STREAM_SECONDS))
+        ) {
+          yield* Effect.promise(() => writable.close())
+          return null
+        }
+        const uiStream = yield* answer(abortController.signal).pipe(
+          Effect.onError((cause) =>
+            Effect.andThen(
+              Effect.promise(() => writable.abort(Cause.squash(cause))),
+              activeStream.release(chatId, id)
+            )
+          )
+        )
+        const pipe = async () => {
+          try {
+            await uiStream.pipeTo(writable)
+          } catch (error) {
+            if (!abortController.signal.aborted) {
+              throw error
+            }
+          }
+        }
+        runInBackground(pipe())
+        return stream
+      })
       return {
         id,
         release: Effect.andThen(
           activeStream.release(chatId, SETUP + id),
           activeStream.release(chatId, STOPPED + id)
         ),
-        start: Effect.fn(function* start(data: ChatStreamInput) {
-          const abortController = new AbortController()
-          const { readable, writable } = new TransformStream<
-            InferUIMessageChunk<AppUIMessage>
-          >()
-          // WARN(race): The stream registers before the pointer names it, so an attach that reads the id finds it.
-          const { stream } = yield* Effect.promise(() =>
-            resumable.startStream(readable, {
-              abortController,
-              onFinish: () =>
-                Effect.runPromise(activeStream.release(chatId, id)),
-              streamId: id,
-            })
-          )
-          if (
-            !(yield* activeStream.swap(chatId, SETUP + id, id, STREAM_SECONDS))
-          ) {
-            yield* Effect.promise(() => writable.close())
-            return null
-          }
+        relay: open,
+        start: (data: ChatStreamInput) => {
           let hasFailed = false
-          const uiStream = yield* Effect.promise(() =>
-            streamChatStep({
-              ...data,
-              abortSignal: abortController.signal,
-              onEnd: (message) => data.onFinish(message, hasFailed),
-              onError: (error, failed, interrupted) => {
-                hasFailed = true
-                runSync(logProviderError(`chat stream ${id}`, error))
-                if (interrupted) {
-                  return 'The answer stopped partway because its provider failed. Send the message again to retry.'
-                }
-                if (!getProviderStatus(error)) {
-                  return 'The model refused this message as it is, for example because the chat is too long. Compact the chat or start a new one.'
-                }
-                if (failed.some(({ kind }) => kind !== 'tamery')) {
-                  return `None of your providers could answer: ${failed.map((provider) => `${provider.name} ${failureReason(provider)}`).join(', ')}. Their status is in Settings → AI.`
-                }
-                return data.candidates.some(
-                  ({ provider }) => provider.kind !== 'tamery'
-                )
-                  ? 'None of your providers could answer. Their status is in Settings → AI.'
-                  : 'The model could not answer right now. Try again in a moment.'
-              },
-            })
-          ).pipe(
-            Effect.onError((cause) =>
-              Effect.andThen(
-                Effect.promise(() => writable.abort(Cause.squash(cause))),
-                activeStream.release(chatId, id)
-              )
+          return open((abortSignal) =>
+            Effect.promise(() =>
+              streamChatStep({
+                ...data,
+                abortSignal,
+                onEnd: (message) => data.onFinish(message, hasFailed),
+                onError: (error, failed, interrupted) => {
+                  hasFailed = true
+                  runSync(logProviderError(`chat stream ${id}`, error))
+                  if (interrupted) {
+                    return 'The answer stopped partway because its provider failed. Send the message again to retry.'
+                  }
+                  if (!getProviderStatus(error)) {
+                    return 'The model refused this message as it is, for example because the chat is too long. Compact the chat or start a new one.'
+                  }
+                  if (failed.some(({ kind }) => kind !== 'tamery')) {
+                    return `None of your providers could answer: ${failed.map((provider) => `${provider.name} ${failureReason(provider)}`).join(', ')}. Their status is in Settings → AI.`
+                  }
+                  return data.candidates.some(
+                    ({ provider }) => provider.kind !== 'tamery'
+                  )
+                    ? 'None of your providers could answer. Their status is in Settings → AI.'
+                    : 'The model could not answer right now. Try again in a moment.'
+                },
+              })
             )
           )
-          const pipe = async () => {
-            try {
-              await uiStream.pipeTo(writable)
-            } catch (error) {
-              if (!abortController.signal.aborted) {
-                throw error
-              }
-            }
-          }
-          runInBackground(pipe())
-          return stream
-        }),
+        },
         stopped: activeStream
           .get(chatId)
           .pipe(Effect.map((value) => value === STOPPED + id)),
