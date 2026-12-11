@@ -11,6 +11,7 @@ export class AgentUnanswered extends Schema.TaggedError<AgentUnanswered>()(
 export class AgentLimited extends Schema.TaggedError<AgentLimited>()(
   'AgentLimited',
   {
+    agentId: Schema.String,
     message: Schema.String,
     providerId: Schema.String,
     resetsAt: Schema.NullOr(Schema.Finite),

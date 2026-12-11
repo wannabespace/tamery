@@ -1,8 +1,9 @@
 import { onlineManager } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { useEffect } from 'react'
 
 import { getDue } from '~/core/chat/limit-waits'
-import { resumeChat } from '~/core/chat/resume'
+import { resumeChats } from '~/core/chat/resume'
 
 const CHECK_MS = 15_000
 
@@ -11,7 +12,7 @@ export const useResumeChats = () => {
   useEffect(() => {
     const check = () => {
       if (onlineManager.isOnline()) {
-        void Promise.all(getDue().map(resumeChat))
+        void Effect.runPromise(resumeChats(getDue()))
       }
     }
     check()

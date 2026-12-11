@@ -160,7 +160,9 @@ export const ChatConversation = ({
               : undefined
           }
           onRegenerate={
-            canReply && !session.isWorking ? () => session.retry() : undefined
+            canReply && !session.isWorking
+              ? () => session.retry(true)
+              : undefined
           }
           runSkipped={session.runSkipped}
         />

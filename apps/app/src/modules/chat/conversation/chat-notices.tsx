@@ -22,7 +22,7 @@ export const ChatNotices = ({
       <ChatLimited
         chatId={session.chatId}
         wait={session.limitWait}
-        onGoOn={() => session.retry(true)}
+        onGoOn={() => session.retry()}
       />
     )}
     {session.error && !session.limitWait && (

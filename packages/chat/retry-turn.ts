@@ -2,7 +2,9 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { omit } from '@tamery/shared/utils'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect } from 'effect'
 
+import type { ChatResume } from './instance'
 import { userMessage } from './user-message'
 
 const hasRunStep = (message: AppUIMessage) =>
@@ -12,36 +14,43 @@ const hasRunStep = (message: AppUIMessage) =>
       (part.state === 'output-available' || part.state === 'output-error')
   )
 
-export const retryTurn = ({
+export const retryTurn = Effect.fn(function* retryTurn({
+  again = false,
   chat,
-  failed,
   proceed,
+  resume,
   transcript,
 }: {
+  again?: boolean
   chat: Pick<Chat<AppUIMessage>, 'messages' | 'regenerate' | 'sendMessage'>
-  failed: boolean
   proceed: () => void
+  resume?: ChatResume
   transcript: AppUIMessage[]
-}): Promise<void> => {
+}) {
+  const options = resume && { body: { resume } }
   if (
     lastAssistantMessageIsCompleteWithToolCalls({ messages: chat.messages })
   ) {
     proceed()
-    return chat.sendMessage()
+    return yield* Effect.promise(() => chat.sendMessage(undefined, options))
   }
   const last = transcript.at(-1)
-  // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
-  if (failed && last?.role === 'assistant' && hasRunStep(last)) {
-    return chat.sendMessage(userMessage('Continue'))
+  // WARN(contract): Read from the stored answer, not this window's error, which a restart forgets: regenerating a turn whose steps ran (an `execute` included) runs them again.
+  if (!again && last?.role === 'assistant' && hasRunStep(last)) {
+    return yield* Effect.promise(() =>
+      chat.sendMessage(userMessage('Continue'), options)
+    )
   }
   if (chat.messages.length > 0) {
-    return chat.regenerate()
+    return yield* Effect.promise(() => chat.regenerate(options))
   }
   const asked = transcript.findLast(({ role }) => role === 'user')
-  return asked
-    ? chat.sendMessage({
-        ...asked,
-        metadata: omit(asked.metadata ?? {}, ['stopped']),
-      })
-    : Promise.resolve()
-}
+  if (asked) {
+    yield* Effect.promise(() =>
+      chat.sendMessage(
+        { ...asked, metadata: omit(asked.metadata ?? {}, ['stopped']) },
+        options
+      )
+    )
+  }
+})

@@ -1,6 +1,5 @@
 import type { GetOpenRouterLimit } from '@tamery/api-contract/ai/get-open-router-limit'
 import type { GetCredits } from '@tamery/api-contract/billing/get-credits'
-import { addMonths } from 'date-fns'
 import type { Rpc } from 'effect/rpc'
 
 import { formatDollars } from '~/modules/account/format-dollars'
@@ -54,7 +53,7 @@ export const readCredits = ({
 }: Rpc.Success<typeof GetCredits>): ProviderLimit[] => {
   const plan = {
     label: 'Included',
-    resetsAt: addMonths(included.since, 1).getTime(),
+    resetsAt: included.resetsAt.getTime(),
     text: `${formatDollars(included.spent)} of ${formatDollars(included.budget)}`,
     used: (included.spent / included.budget) * 100,
   }

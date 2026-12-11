@@ -351,14 +351,16 @@ export const createChatSession = <R>({
         capture('ai_chat_continued')
         void sendMessage(userMessage('Continue'))
       },
-      retry: (failed = !!error) => {
-        capture('ai_chat_retried', { continuation: isContinuing, failed })
-        void retryTurn({
-          chat: instance,
-          failed,
-          proceed: () => toolRuns.proceed(chatId),
-          transcript: displayMessages,
-        })
+      retry: (again = false) => {
+        capture('ai_chat_retried', { again, continuation: isContinuing })
+        void Effect.runPromise(
+          retryTurn({
+            again,
+            chat: instance,
+            proceed: () => toolRuns.proceed(chatId),
+            transcript: displayMessages,
+          })
+        )
       },
       seed: (seeded: AppUIMessage[]) => {
         instance.messages = seeded

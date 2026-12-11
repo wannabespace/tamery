@@ -72,6 +72,13 @@ export const getIncludedSince = (subscription: Subscription, now: Date) => {
   return new Date(since > now ? addMonths(anchor, months - 1, inUtc) : since)
 }
 
+export const getIncludedResetsAt = (subscription: Subscription, since: Date) =>
+  subscription?.period === 'monthly' &&
+  subscription.periodEnd &&
+  since < subscription.periodEnd
+    ? subscription.periodEnd
+    : new Date(addMonths(since, 1, inUtc))
+
 const getDebtCovered = (
   account: typeof creditAccounts.$inferSelect | null,
   since: Date
@@ -409,10 +416,8 @@ const make = Effect.gen(function* makeCredits() {
     credit,
     failAutoTopUp,
     get: Effect.fn(function* get(userId: string) {
-      const since = getIncludedSince(
-        yield* subscriptions.get(userId),
-        new Date()
-      )
+      const subscription = yield* subscriptions.get(userId)
+      const since = getIncludedSince(subscription, new Date())
       const account = yield* getAccount(userId)
       const [spent, topUps] = yield* Effect.all(
         [
@@ -441,6 +446,7 @@ const make = Effect.gen(function* makeCredits() {
         balance: account?.balance ?? 0,
         included: {
           budget: PRO_INCLUDED_AI_USD,
+          resetsAt: getIncludedResetsAt(subscription, since),
           since,
           spent: Math.min(spent, PRO_INCLUDED_AI_USD),
         },

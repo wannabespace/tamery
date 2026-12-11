@@ -76,6 +76,7 @@ test('limits keep their scope, Redis key and values', () => {
     ContactSupport: ['user', 'contact', 5, '1 hour'],
     DiagnoseConnection: ['user', 'ai-diagnose-connection', 30, '1 hour'],
     GenerateFilters: ['user', 'ai-filters', 100, '1 hour'],
+    GetOpenRouterLimit: ['user', 'ai-open-router-limit', 60, '1 hour'],
     HasPasskey: ['ip', 'has-passkey', 20, '1 hour'],
     JudgeStatement: ['user', 'ai-judge-statement', 120, '1 hour'],
   })

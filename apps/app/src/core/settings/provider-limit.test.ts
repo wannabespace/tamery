@@ -8,6 +8,7 @@ import {
 } from './provider-limit'
 
 const since = new Date(2026, 11, 3)
+const resetsAt = new Date(Date.UTC(2027, 0, 3))
 const getCredits = (spent: number, balance: number) =>
   readCredits({
     autoTopUp: {
@@ -17,11 +18,11 @@ const getCredits = (spent: number, balance: number) =>
       threshold: null,
     },
     balance,
-    included: { budget: 5, since, spent },
+    included: { budget: 5, resetsAt, since, spent },
     topUps: [],
   }).map((limit) => ({ ...limit, isReached: isLimitReached(limit) }))
 
-test('the plan’s included AI shows first, until only the balance is left', () => {
+test('the plan’s included AI shows first, until only the balance is left, resetting when the server says', () => {
   expect(getCredits(2, 18.4)[0]).toMatchObject({ label: 'Included', used: 40 })
   expect(getCredits(5, 18.4)[0]).toMatchObject({
     isReached: false,
@@ -30,7 +31,7 @@ test('the plan’s included AI shows first, until only the balance is left', () 
   expect(getCredits(5, 0)[0]).toMatchObject({
     isReached: true,
     label: 'Included',
-    resetsAt: new Date(2027, 0, 3).getTime(),
+    resetsAt: resetsAt.getTime(),
   })
 })
 

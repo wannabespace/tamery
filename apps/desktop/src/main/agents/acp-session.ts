@@ -110,8 +110,11 @@ export const openAcpSession = ({
       Effect.mapError(failed)
     )
     const server = mcp.status()
+    // WARN(security): A session asking only for limits (no chat) gets no database tools, should a command turn into a prompt.
     const mcpServers =
-      server.state === 'running' && agentCapabilities?.mcpCapabilities?.http
+      chatId !== null &&
+      server.state === 'running' &&
+      agentCapabilities?.mcpCapabilities?.http
         ? [
             {
               headers: [

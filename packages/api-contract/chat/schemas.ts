@@ -58,6 +58,14 @@ export const LocalTools = Schema.optional(
   ).check(Schema.isMaxLength(MAX_MCP_SERVERS))
 )
 
+// WARN(race): A turn resumed after a pause names what the chat held then, so the server refuses it once the chat went on elsewhere.
+export const ResumeOf = Schema.optional(
+  Schema.Struct({
+    answerIds: Schema.Array(limited(200)).check(Schema.isMaxLength(10)),
+    askedId: limited(200),
+  })
+)
+
 export const UnpaidError = [
   AiBudgetSpent,
   NoAiProvider,

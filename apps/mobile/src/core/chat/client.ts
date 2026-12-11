@@ -8,7 +8,7 @@ import type { AppServices } from '../runtime'
 import { runtime } from '../runtime'
 import { capture } from './capture'
 import { phoneDatabase } from './database'
-import { stopWaiting, waitIfLimited } from './limit-waits'
+import { getSkipped, stopWaiting, waitIfLimited } from './limit-waits'
 import { refreshAi } from './queries'
 import { getUnreachableReason } from './reachability'
 import { approvalMode, modelPick } from './stores'
@@ -36,13 +36,24 @@ export const {
     onFinish: (event) => {
       void refreshAi()
       if (!data.subagent) {
-        waitIfLimited(data, event)
+        waitIfLimited(
+          {
+            chatId: data.chatId,
+            connectionResourceId: data.connectionResourceId,
+            pick: modelPick(data.model),
+          },
+          event
+        )
       }
     },
     providerId: () => Effect.succeed(undefined),
-    send: ({ stream }) => {
-      stopWaiting(data.chatId)
-      return stream()
+    send: ({ resumeOf, stream }) => {
+      if (!resumeOf) {
+        stopWaiting(data.chatId)
+      }
+      return stream(
+        getSkipped(data.chatId).map((id) => ({ id, status: 'limited' }))
+      )
     },
   }),
   isOwnConnection: (connectionId, connectionResourceId) =>

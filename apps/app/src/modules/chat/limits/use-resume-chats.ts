@@ -1,3 +1,4 @@
+import { Effect } from 'effect'
 import { useEffect } from 'react'
 
 import { getDue } from './waits'
@@ -12,7 +13,9 @@ export const useResumeChats = () => {
     const check = () => {
       const due = getDue()
       if (due.length > 0 && navigator.onLine) {
-        void loadResume().then(({ resumeChats }) => resumeChats(due))
+        void loadResume().then(({ resumeChats }) =>
+          Effect.runPromise(resumeChats(due))
+        )
       }
     }
     check()

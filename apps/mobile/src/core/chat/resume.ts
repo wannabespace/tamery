@@ -5,7 +5,7 @@ import { capture } from './capture'
 import { getChatInstance, toolRuns } from './client'
 import { limitWaits } from './limit-waits'
 
-export const resumeChat = createLimitResume({
+export const resumeChats = createLimitResume({
   capture,
   getChat: getChatInstance,
   getCollections,

@@ -4,7 +4,7 @@ import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
-import { AiPermissions } from '../middleware'
+import { AiPermissions, RateLimit, UserRateLimit } from '../middleware'
 
 export const GetOpenRouterLimit = makeRpc('GetOpenRouterLimit', {
   error: Schema.Union([AiKeyRefused, AiProviderUnreachable, NotFound]),
@@ -15,4 +15,11 @@ export const GetOpenRouterLimit = makeRpc('GetOpenRouterLimit', {
     ),
     spentThisMonth: Schema.Number,
   }),
-}).middleware(AiPermissions)
+})
+  .middleware(UserRateLimit)
+  .middleware(AiPermissions)
+  .annotate(RateLimit, {
+    key: 'ai-open-router-limit',
+    limit: 60,
+    window: '1 hour',
+  })

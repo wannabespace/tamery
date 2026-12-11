@@ -25,7 +25,7 @@ mock.module('~/core/analytics/posthog', () => ({
 const {
   acceptWait,
   forgetLimits,
-  isProviderSkipped,
+  getSkipped,
   limitWaitsValue,
   skipProvider,
   stopWaiting,
@@ -35,13 +35,16 @@ const {
 
 const NOW = 1_000_000_000_000
 const MINUTE = 60_000
-const chat = { chatId: 'chat', connectionResourceId: 'resource' }
+const chat = {
+  chatId: 'chat',
+  connectionResourceId: 'resource',
+  pick: { model: 'auto' },
+}
 const messages: AppUIMessage[] = [{ id: 'asked', parts: [], role: 'user' }]
 const wait = (resetsAt: number | null) =>
-  waitForLimit('chat', {
-    askedId: 'asked',
-    connectionResourceId: 'resource',
+  waitForLimit(chat, {
     kind: 'agent',
+    messages,
     providerId: 'agent-row',
     resetsAt,
   })
@@ -70,14 +73,16 @@ test('agreeing to wait keeps the time the chat goes on', () => {
   expect(limitWaitsValue.get().another).toBeUndefined()
 })
 
-test('a limit with no reset, or one already past, is tried again later instead of at once', () => {
-  for (const resetsAt of [null, NOW - MINUTE]) {
-    wait(resetsAt)
-    expect(waiting()).toMatchObject({
-      resetsAt: null,
-      resumeAt: NOW + 30 * MINUTE,
-    })
-  }
+test('a limit with no reset is tried again later, and a reset this clock thinks past goes on soon', () => {
+  wait(null)
+  expect(waiting()).toMatchObject({
+    resetsAt: null,
+    resumeAt: NOW + 30 * MINUTE,
+  })
+
+  wait(NOW - MINUTE)
+  expect(waiting()).toMatchObject({ resetsAt: NOW - MINUTE })
+  expect(waiting()?.resumeAt).toBeLessThan(NOW + MINUTE)
 })
 
 test('a chat the user moved off a provider skips it only until its limit resets', () => {
@@ -89,31 +94,54 @@ test('a chat the user moved off a provider skips it only until its limit resets'
   stopWaiting('chat')
 
   expect(waiting()).toBeUndefined()
-  expect(isProviderSkipped('chat', 'agent-row')).toBeTrue()
-  expect(isProviderSkipped('another', 'agent-row')).toBeFalse()
+  expect(getSkipped('chat')).toEqual(['agent-row'])
+  expect(getSkipped('another')).toEqual([])
   setSystemTime(NOW + 61 * MINUTE)
-  expect(isProviderSkipped('chat', 'agent-row')).toBeFalse()
+  expect(getSkipped('chat')).toEqual([])
 })
 
-const answer = (status: string): AppUIMessage =>
+const resetsAt = NOW + 60 * MINUTE
+const answer = (
+  status: string,
+  failed: { kind?: string; resetsAt?: number }
+): AppUIMessage =>
   ({
     id: 'answer',
     metadata: {
-      failedProviders: [{ id: 'key', kind: 'openai', name: 'OpenAI', status }],
+      failedProviders: [
+        { id: 'key', kind: 'openai', name: 'OpenAI', status, ...failed },
+      ],
     },
     parts: [],
     role: 'assistant',
   }) as AppUIMessage
+const answered = [...messages, answer('limited', { resetsAt })]
 
-test('a turn waits on the server only when it failed and a provider hit its limit', () => {
-  waitIfLimited(chat, { isError: false, message: answer('limited'), messages })
-  waitIfLimited(chat, { isError: true, message: answer('invalid'), messages })
+test('a turn waits on the server only when it failed on a limit whose reset its provider told', () => {
+  for (const message of [
+    answer('limited', {}),
+    answer('limited', { kind: 'tamery', resetsAt }),
+    answer('invalid', { resetsAt }),
+  ]) {
+    waitIfLimited(chat, { isError: true, message, messages: answered })
+  }
+  waitIfLimited(chat, {
+    isError: false,
+    message: answer('limited', { resetsAt }),
+    messages: answered,
+  })
   expect(waiting()).toBeUndefined()
 
-  waitIfLimited(chat, { isError: true, message: answer('limited'), messages })
+  waitIfLimited(chat, {
+    isError: true,
+    message: answer('limited', { resetsAt }),
+    messages: answered,
+  })
   expect(waiting()).toMatchObject({
+    answerIds: ['answer'],
     askedId: 'asked',
+    pick: { model: 'auto' },
     providerId: 'key',
-    resetsAt: null,
+    resetsAt,
   })
 })

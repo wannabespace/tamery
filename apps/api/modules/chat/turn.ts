@@ -47,6 +47,17 @@ const continueWith = (
   }
 }
 
+// WARN(contract): A provider the window moved off at its limit comes as failed, and is tried only if nothing else can answer.
+const withoutSkipped = <P extends { id: string }>(
+  providers: readonly P[],
+  failed: FailedProvider[] = []
+) => {
+  const open = providers.filter(({ id }) =>
+    failed.every((provider) => provider.kind === 'agent' || provider.id !== id)
+  )
+  return open.length > 0 ? open : providers
+}
+
 // WARN(race): Under the 300 s setup claim: a setup that outlives it loses the chat to the next request.
 const COMPACTION_TIMEOUT_MS = 120_000
 
@@ -204,7 +215,7 @@ const make = Effect.gen(function* makeChatTurn() {
           messages: history,
           model: data.settings.model ?? AUTO_MODEL,
           onJevUsage: (rater) => data.payer.recordJev(scope, rater),
-          providers,
+          providers: withoutSkipped(providers, data.failedProviders),
         })
         if (!pick) {
           return yield* Effect.fail(new ModelUnavailable())

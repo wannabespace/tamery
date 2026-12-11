@@ -1,4 +1,3 @@
-import { Predicate } from 'effect'
 import { View } from 'react-native'
 
 import { GlassButton } from '~/ui/glass-button'
@@ -20,25 +19,19 @@ export const ChatNotice = ({
 }) => {
   if (limitWait) {
     return (
-      <ChatLimited
-        chatId={chatId}
-        onGoOn={() => retry(true)}
-        wait={limitWait}
-      />
+      <ChatLimited chatId={chatId} onGoOn={() => retry()} wait={limitWait} />
     )
   }
   return error ? (
     <View style={{ gap: space(2) }}>
       <Text size="sm" tone="destructive">
-        {error.message && !Predicate.isTagged(error, 'RpcClientError')
-          ? error.message
-          : 'Tamery couldn’t get an answer. Try again in a moment.'}
+        Tamery couldn’t get an answer. Try again in a moment.
       </Text>
       <GlassButton
         label="Try again"
         onPress={() => {
           clearError()
-          retry(true)
+          retry()
         }}
       />
     </View>

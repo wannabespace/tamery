@@ -5,10 +5,14 @@ import { z } from 'zod'
 
 import { posthog } from '~/core/analytics/posthog'
 
+import { chatModelOptions } from '../stores'
+
 const limitWait = z.object({
+  answerIds: z.array(z.string()).readonly(),
   askedId: z.string(),
   connectionResourceId: z.string(),
   isAccepted: z.boolean(),
+  pick: chatModelOptions.extend({ model: z.string() }),
   providerId: z.string(),
   resetsAt: z.number().nullable(),
   resumeAt: z.number(),
@@ -28,25 +32,18 @@ export const skippedProvidersValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-export const { acceptWait, getDue, stopWaiting, waitForLimit, waitIfLimited } =
-  createLimitWaits({
-    capture: (event, properties) => posthog.capture(event, properties),
-    waits: limitWaitsValue,
-  })
-
-export const skipProvider = (
-  chatId: string,
-  { providerId, resumeAt }: LimitWait
-) =>
-  skippedProvidersValue.set((chats) => ({
-    ...chats,
-    [chatId]: { ...chats[chatId], [providerId]: resumeAt },
-  }))
-
-export const isProviderSkipped = (chatId: string, providerId: string) =>
-  (skippedProvidersValue.get()[chatId]?.[providerId] ?? 0) > Date.now()
-
-export const forgetLimits = (chatId: string) => {
-  stopWaiting(chatId)
-  skippedProvidersValue.set(({ [chatId]: _, ...chats }) => chats)
-}
+export const {
+  acceptWait,
+  forgetLimits,
+  getDue,
+  getSkipped,
+  learnReset,
+  skipProvider,
+  stopWaiting,
+  waitForLimit,
+  waitIfLimited,
+} = createLimitWaits({
+  capture: (event, properties) => posthog.capture(event, properties),
+  skipped: skippedProvidersValue,
+  waits: limitWaitsValue,
+})

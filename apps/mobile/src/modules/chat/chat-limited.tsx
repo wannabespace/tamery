@@ -5,18 +5,23 @@ import { StyleSheet, View } from 'react-native'
 import { useSubscription } from 'seitu/react'
 
 import { capture } from '~/core/chat/capture'
-import { acceptWait, stopWaiting } from '~/core/chat/limit-waits'
+import { acceptWait, skipProvider, stopWaiting } from '~/core/chat/limit-waits'
 import { chatModel } from '~/core/chat/stores'
 import { GlassButton } from '~/ui/glass-button'
 import { Icon } from '~/ui/icon'
 import { Text } from '~/ui/text'
 import { radius, space, useTheme } from '~/ui/theme'
 
-const formatTime = (time: number) =>
-  new Date(time).toLocaleTimeString(undefined, {
+const formatTime = (time: number) => {
+  const at = new Date(time)
+  const clock = at.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
   })
+  return at.toDateString() === new Date().toDateString()
+    ? `at ${clock}`
+    : `on ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${clock}`
+}
 
 export const ChatLimited = ({
   chatId,
@@ -32,6 +37,7 @@ export const ChatLimited = ({
   const before = useRef(model)
   const switched = useEffectEvent(() => {
     capture('ai_chat_limit_switched')
+    skipProvider(chatId, wait)
     onGoOn()
   })
   useEffect(() => {
@@ -61,7 +67,7 @@ export const ChatLimited = ({
         </Text>
       </View>
       <Text size="sm" tone="mutedForeground">
-        {`The chat tries again at ${formatTime(wait.resumeAt)} while Tamery is open.`}
+        {`The chat tries again ${formatTime(wait.resumeAt)} while Tamery is open.`}
       </Text>
       {wait.isAccepted ? null : (
         <GlassButton
@@ -75,7 +81,10 @@ export const ChatLimited = ({
       )}
       <GlassButton
         label="Change model"
-        onPress={() => router.push('/chat/model')}
+        onPress={() => {
+          capture('ai_chat_model_picker_opened', { where: 'limit' })
+          router.push('/chat/model')
+        }}
       />
       <GlassButton
         label="Don’t wait"

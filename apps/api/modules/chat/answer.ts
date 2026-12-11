@@ -12,6 +12,9 @@ export const invalidMessages = () =>
 export const busy = () =>
   new Conflict({ message: 'This chat is already generating an answer.' })
 
+export const goneOn = () =>
+  new Conflict({ message: 'This chat went on since it paused.' })
+
 /** WARN(sync): Unpinned, it answers what `PaidAi` does, so a question restarted on reopen fails like one just sent. */
 export const getUnpaidError = (
   access: Pick<AiAccess['Service'], 'aiProviders' | 'subscription'>,

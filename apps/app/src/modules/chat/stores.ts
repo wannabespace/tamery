@@ -44,7 +44,7 @@ export const recentChatModelsValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-const chatModelOptions = z.object({
+export const chatModelOptions = z.object({
   effort: z.custom<ChatEffort>(Schema.is(chatEffort)).optional(),
   fast: z.boolean().optional(),
 })

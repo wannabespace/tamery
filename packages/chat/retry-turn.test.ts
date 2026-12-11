@@ -1,7 +1,9 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { Effect } from 'effect'
 
+import type { ChatResume } from './instance'
 import { retryTurn } from './retry-turn'
 
 const asked: AppUIMessage = {
@@ -24,32 +26,43 @@ const answer = (parts: AppUIMessage['parts']): AppUIMessage => ({
 })
 
 const calls: unknown[] = []
+const sent: unknown[] = []
 const retry = (
   live: AppUIMessage[],
-  { failed = true, transcript = live } = {}
+  {
+    again = false,
+    resume,
+    transcript = live,
+  }: { again?: boolean; resume?: ChatResume; transcript?: AppUIMessage[] } = {}
 ) =>
-  retryTurn({
-    chat: {
-      messages: live,
-      regenerate: () => {
-        calls.push('regenerate')
-        return Promise.resolve()
+  Effect.runPromise(
+    retryTurn({
+      again,
+      chat: {
+        messages: live,
+        regenerate: (options) => {
+          calls.push('regenerate')
+          sent.push(options)
+          return Promise.resolve()
+        },
+        sendMessage: (message, options) => {
+          calls.push(message ?? 'go on')
+          sent.push(options)
+          return Promise.resolve()
+        },
       },
-      sendMessage: (message) => {
-        calls.push(message ?? 'go on')
-        return Promise.resolve()
-      },
-    },
-    failed,
-    proceed: () => calls.push('proceed'),
-    transcript,
-  })
+      proceed: () => calls.push('proceed'),
+      resume,
+      transcript,
+    })
+  )
 
 beforeEach(() => {
   calls.length = 0
+  sent.length = 0
 })
 
-test('a turn that failed after a change ran goes on instead of running it again', async () => {
+test('a turn whose change ran goes on instead of running it again, even after a restart forgot its error', async () => {
   const turn = [
     asked,
     answer([
@@ -80,7 +93,7 @@ test('a turn that ran nothing, or one asked again on purpose, starts over', asyn
       asked,
       answer([{ type: 'step-start' }, ran, { type: 'step-start' }, text]),
     ],
-    { failed: false }
+    { again: true }
   )
 
   expect(calls).toEqual(['regenerate', 'regenerate'])
@@ -90,4 +103,15 @@ test('a question reopened without an answer is sent under its id, with no stop l
   await retry([], { transcript: [asked] })
 
   expect(calls).toEqual([{ ...asked, metadata: {} }])
+})
+
+test('a turn resumed after a pause names it, on the model it paused on', async () => {
+  const resume = {
+    pick: { model: 'claude-opus' },
+    resumeOf: { answerIds: ['answer'], askedId: 'asked' },
+  }
+  await retry([asked, answer([])], { resume })
+  await retry([], { resume, transcript: [asked] })
+
+  expect(sent).toEqual([{ body: { resume } }, { body: { resume } }])
 })

@@ -17,6 +17,13 @@ import type { ChatToolRuns } from './tool-runs'
 
 type StreamChatPayload = Parameters<Api['StreamChat']>[0]
 
+export type ResumeOf = NonNullable<StreamChatPayload['resumeOf']>
+
+export interface ChatResume {
+  pick: ChatSend['pick']
+  resumeOf: ResumeOf
+}
+
 export interface ChatInstanceData {
   chatId: string
   connectionResourceId: string
@@ -34,6 +41,7 @@ export interface ChatSend {
   messageId: string | undefined
   messages: AppUIMessage[]
   pick: { effort?: StreamChatPayload['effort']; fast?: boolean; model: string }
+  resumeOf: ResumeOf | undefined
   stream: (
     failedProviders?: FailedProvider[]
   ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient>
@@ -128,7 +136,15 @@ export const createChatInstance = <R>({
         void reader.cancel()
         return done ? null : chunks
       },
-      sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+      sendMessages: ({ abortSignal, body, messageId, messages, trigger }) => {
+        const { resume } = (body ?? {}) as { resume?: ChatResume }
+        const last = messages.at(-1)
+        // WARN(engine): The SDK sends a turn's automatic continuations with the same body; only the resumed request names the pause.
+        const resumeOf =
+          last &&
+          (last.role === 'user' || resume?.resumeOf.answerIds.includes(last.id))
+            ? resume?.resumeOf
+            : undefined
         // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
         if (
           trigger === 'regenerate-message' ||
@@ -136,7 +152,7 @@ export const createChatInstance = <R>({
         ) {
           toolRuns.proceed(data.chatId)
         }
-        const pick = host.modelPick(data.model)
+        const pick = resume?.pick ?? host.modelPick(data.model)
         const stream = Effect.fn(function* stream(
           failedProviders: FailedProvider[] = []
         ) {
@@ -154,6 +170,7 @@ export const createChatInstance = <R>({
               localTools,
               messages: messages.slice(-1),
               providerId,
+              resumeOf,
               subagent: data.subagent,
               ...pick,
             }),
@@ -168,6 +185,7 @@ export const createChatInstance = <R>({
                 messageId,
                 messages,
                 pick,
+                resumeOf,
                 stream,
                 trigger,
               })

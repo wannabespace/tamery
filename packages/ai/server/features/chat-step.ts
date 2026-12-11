@@ -40,7 +40,7 @@ import {
 } from '../../models/list'
 import { ENDPOINT_CONTEXT } from '../../models/settings'
 import { section } from '../../prompt'
-import { getProviderStatus } from '../../provider-error'
+import { getProviderStatus, getResetsAt } from '../../provider-error'
 import type { ChatDataParts } from '../../tools'
 import { chatTools } from '../../tools'
 import type { ChatProvider } from '../models/own-key'
@@ -488,13 +488,19 @@ export const streamChatStep = async (data: ChatStepInput) => {
   })
   const markFailed = ({ provider }: ChatCandidate, error: unknown) => {
     const status = getProviderStatus(error)
+    const resetsAt =
+      status === 'limited' ? getResetsAt(error, Date.now()) : null
+    const isKnown = failedProviders.get(provider.id)?.status === status
     failedProviders.set(provider.id, {
       id: provider.id,
       kind: provider.kind,
       name: provider.name,
+      ...(resetsAt !== null && { resetsAt }),
       status,
     })
-    data.onProviderFailed(provider, error, status)
+    if (!isKnown) {
+      data.onProviderFailed(provider, error, status)
+    }
   }
   const tools = getTools(data)
   const result = streamText({
@@ -512,7 +518,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
         estimateTokens
       )
     ),
-    maxRetries: 0,
+    maxRetries: fallbacks.length > 0 ? 0 : 2,
     model: createRetryableModel({
       model: first.model,
       onError: ({ current }) =>
@@ -582,14 +588,14 @@ export const streamChatStep = async (data: ChatStepInput) => {
       Effect.runPromise(data.onEnd(responseMessage)),
     onError: (error) => {
       // WARN(engine): A wrong tool call lands here too, and a failure twice: the second time as a bare Error of its own text.
-      if (
-        interrupted &&
-        !isCut &&
-        !InvalidToolInputError.isInstance(error) &&
-        !NoSuchToolError.isInstance(error)
-      ) {
+      if (interrupted && !isCut) {
         isCut = true
-        markFailed(answering, error)
+        if (
+          !InvalidToolInputError.isInstance(error) &&
+          !NoSuchToolError.isInstance(error)
+        ) {
+          markFailed(answering, error)
+        }
       }
       return data.onError(error, [...failedProviders.values()], interrupted)
     },

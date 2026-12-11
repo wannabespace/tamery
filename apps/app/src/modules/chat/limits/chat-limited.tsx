@@ -8,13 +8,14 @@ import {
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { format, isToday } from 'date-fns'
+import { isToday } from 'date-fns'
 import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
 import { getProviderName } from '~/core/settings/ai-provider-description'
 import { useAiProviders } from '~/core/user/ai-providers'
+import { formatResetTime } from '~/utils/reset-time'
 
 import { chatActions } from '../list/chat-actions'
 import { chatProviderPinsValue, modelPickerOpenStore } from '../stores'
@@ -22,9 +23,7 @@ import { useModelSwitch } from './use-model-switch'
 import { acceptWait, skipProvider, stopWaiting } from './waits'
 
 const formatTime = (time: number) =>
-  isToday(time)
-    ? `at ${format(time, 'HH:mm')}`
-    : `on ${format(time, 'MMM d, HH:mm')}`
+  `${isToday(time) ? 'at' : 'on'} ${formatResetTime(time)}`
 
 const getPlan = (
   { isAccepted, resetsAt, resumeAt }: LimitWait,

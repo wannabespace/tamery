@@ -8,10 +8,12 @@ import { Effect } from 'effect'
 import type { ChatProvider } from '../models/own-key'
 import type { ChatStepInput } from './chat-step'
 
+let responseHeaders: Record<string, string> = {}
 const limited = () =>
   new APICallError({
     message: 'limit',
     requestBodyValues: {},
+    responseHeaders,
     statusCode: 429,
     url: 'https://provider.test',
   })
@@ -87,6 +89,7 @@ const answer = async () => {
 beforeEach(() => {
   calls = 0
   parts = null
+  responseHeaders = {}
 })
 
 test.each([
@@ -134,9 +137,18 @@ test("a tool call the model got wrong mid-answer is not its provider's failure",
   expect(failed).toEqual([])
 })
 
-test('a limit on the only provider shows at once, never after retries', async () => {
-  const { failed } = await answer()
+test('a rate limit on the only provider is retried before it fails, and tells the reset its provider sent', async () => {
+  responseHeaders = { 'retry-after': '0' }
+  const { chunks, failed } = await answer()
 
-  expect(calls).toBe(1)
+  expect(calls).toBe(3)
   expect(failed).toEqual([['claude-row', 'limited']])
+  expect(chunks).toContainEqual({
+    messageMetadata: {
+      failedProviders: [
+        expect.objectContaining({ resetsAt: expect.any(Number) }),
+      ],
+    },
+    type: 'message-metadata',
+  })
 })

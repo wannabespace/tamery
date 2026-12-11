@@ -2,7 +2,6 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatInstanceData, ChatInstanceHost } from '@tamery/chat/instance'
-import { getAskedId } from '@tamery/chat/limit-waits'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
@@ -22,11 +21,16 @@ import { getLocalMcpTools } from '~/core/user/mcp-servers'
 
 import { getAgentHistory, isAgentQuestion } from '../agent/agent-history'
 import type { FailedAgent } from '../agent/agent-transport'
-import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
+import {
+  getResetsAt,
+  saveAgentAnswer,
+  sendToAgent,
+} from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { AgentLimited, withFailedAgents } from '../agent/errors'
 import {
-  isProviderSkipped,
+  getSkipped,
+  learnReset,
   stopWaiting,
   waitForLimit,
   waitIfLimited,
@@ -141,7 +145,8 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       serves(provider) &&
       (server === -1 || providers.indexOf(provider) < server)
   )
-  const free = leading.filter(({ id }) => !isProviderSkipped(chatId, id))
+  const skipped = getSkipped(chatId)
+  const free = leading.filter(({ id }) => !skipped.includes(id))
   const hasServer = providers.some(
     (provider) =>
       provider.kind !== 'agent' && provider.enabled && serves(provider)
@@ -162,7 +167,7 @@ export const onChatFinish = (
   return () => listeners.delete(listener)
 }
 
-const asked = new Map<string, string | null>()
+const agentLimits = new Map<string, AgentLimited>()
 
 export const chatInstanceHost = (
   data: ChatInstanceData
@@ -173,21 +178,37 @@ export const chatInstanceHost = (
     if (isChatBlockError(error)) {
       void refreshAi()
     }
-    const askedId = asked.get(data.chatId)
-    if (error instanceof AgentLimited && askedId && !data.subagent) {
-      waitForLimit(data.chatId, {
-        askedId,
-        connectionResourceId: data.connectionResourceId,
-        kind: 'agent',
-        providerId: error.providerId,
-        resetsAt: error.resetsAt,
-      })
+    if (error instanceof AgentLimited && !data.subagent) {
+      agentLimits.set(data.chatId, error)
     }
   },
   onFinish: (event) => {
     void refreshAi()
+    const agentLimit = agentLimits.get(data.chatId)
+    agentLimits.delete(data.chatId)
     if (!data.subagent) {
-      waitIfLimited(data, event)
+      const paused = {
+        chatId: data.chatId,
+        connectionResourceId: data.connectionResourceId,
+        pick: modelPick(data.model),
+      }
+      if (agentLimit) {
+        waitForLimit(paused, {
+          kind: 'agent',
+          messages: event.messages,
+          providerId: agentLimit.providerId,
+          resetsAt: agentLimit.resetsAt,
+        })
+        if (agentLimit.resetsAt === null) {
+          void Effect.runPromise(
+            Effect.map(getResetsAt(agentLimit.agentId), (resetsAt) =>
+              learnReset(data.chatId, agentLimit.providerId, resetsAt)
+            )
+          )
+        }
+      } else {
+        waitIfLimited(paused, event)
+      }
     }
     if (!data.subagent && !event.isAbort) {
       unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
@@ -223,13 +244,22 @@ export const chatInstanceHost = (
   },
   providerId: () =>
     pinnedProviderId(data.subagent?.parentChatId ?? data.chatId),
-  send: ({ abortSignal, messageId, messages, pick, stream, trigger }) => {
+  send: ({
+    abortSignal,
+    messageId,
+    messages,
+    pick,
+    resumeOf,
+    stream,
+    trigger,
+  }) => {
     const message = messages.at(-1)
     if (!message || data.subagent) {
       return stream()
     }
-    stopWaiting(data.chatId)
-    asked.set(data.chatId, getAskedId(messages))
+    if (!resumeOf) {
+      stopWaiting(data.chatId)
+    }
     return Effect.gen(function* send() {
       const agents = yield* leadingAgents(pick.model, data.chatId, message)
       const tryFrom = (
@@ -260,16 +290,25 @@ export const chatInstanceHost = (
               ),
               message,
               provider,
+              resumeOf,
             })
-          : Effect.map(stream(failedProviders), (answer) =>
-              failedProviders.length === 0
-                ? answer
-                : Stream.toReadableStream(
-                    Stream.fromReadableStream({
-                      evaluate: () => answer,
-                      onError: withFailedAgents(failedProviders),
-                    })
-                  )
+          : Effect.map(
+              stream([
+                ...failedProviders,
+                ...getSkipped(data.chatId).map((id) => ({
+                  id,
+                  status: 'limited' as const,
+                })),
+              ]),
+              (answer) =>
+                failedProviders.length === 0
+                  ? answer
+                  : Stream.toReadableStream(
+                      Stream.fromReadableStream({
+                        evaluate: () => answer,
+                        onError: withFailedAgents(failedProviders),
+                      })
+                    )
             )
       }
       return yield* tryFrom(0, [])

@@ -14,7 +14,7 @@ import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { requirePermission } from '~/rpc/permissions'
 
-import { invalidMessages, busy } from '../answer'
+import { invalidMessages, busy, goneOn } from '../answer'
 import { namedAgents } from '../failed-agents'
 import { ChatPersist } from '../persist'
 import { chatsChannel } from '../publishers'
@@ -113,8 +113,17 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
         if (!turn) {
           return yield* busy()
         }
-        const publish = yield* db
-          .transaction(() =>
+        const publish = yield* Effect.gen(function* storeTurn() {
+          if (
+            input.resumeOf &&
+            !(yield* persist.isPausedAt({
+              chatId: input.chatId,
+              resumeOf: input.resumeOf,
+            }))
+          ) {
+            return yield* goneOn()
+          }
+          return yield* db.transaction(() =>
             Effect.all([
               persist.truncateFrom({ ...owner, messageId: asked.id }),
               persist.persistMessage({ ...owner, message: asked }),
@@ -123,7 +132,7 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
                 : []),
             ])
           )
-          .pipe(Effect.ensuring(turn.release))
+        }).pipe(Effect.ensuring(turn.release))
         yield* Effect.all(publish, { discard: true })
         if (!chat.title && answer) {
           yield* background.fork(

@@ -62,13 +62,13 @@ Chat titles, suggestions, compaction, web search, dictation and **Auto** approva
 
 ## When a limit is reached
 
-When a coding agent reaches its plan limit, or every provider that could answer failed and one of them hit a limit, the chat pauses and says when it goes on:
+When a coding agent reaches its plan limit, or every provider that could answer failed and one of them hit a limit and said when it resets, the chat pauses and says when it goes on. A limit with no reset, or a key out of credits, shows as an error instead.
 
 - **Wait until reset** keeps the chat waiting.
 - **Change model** goes on now with the model you pick. A model that only the provider at its limit runs is off until the reset; one that another provider runs too says which one answers.
 - **Don't wait** leaves the chat as it is. **Retry** asks again.
 
-If you pick nothing, the chat waits too: it goes on by itself when the limit resets, or tries every 30 minutes when the provider doesn't say when that is. Tamery has to be open; otherwise the chat goes on the next time you open it. An answer that stopped partway continues without repeating the steps it already ran. On the phone, it waits the same way while the app is open.
+If you pick nothing, the chat waits too: it goes on by itself, on the model it paused on, when the limit resets, or tries every 30 minutes when a coding agent doesn't say when that is. Tamery has to be open; otherwise the chat goes on the next time you open it. A chat you went on with on another device meanwhile stays as it is. An answer that stopped partway continues without repeating the steps it already ran. On the phone, it waits the same way while the app is open.
 
 ## No provider can answer
 

@@ -59,7 +59,7 @@ const IDLE_TIME = '30 minutes'
 const CANCEL_TIME = '10 seconds'
 const CHECK_TIME = '3 minutes'
 const LIMITS_TIME = '1 minute'
-// WARN(sync): The updates `acp-chunks.ts` renders; any other must not release the held text.
+// WARN(sync): The updates `acp-chunks.ts` renders; the window holds back the last text among them, so any other must not reach it.
 const SHOWN_UPDATES = new Set<SessionUpdate['sessionUpdate']>([
   'agent_message_chunk',
   'agent_thought_chunk',
@@ -264,13 +264,9 @@ const make = Effect.gen(function* makeAcp() {
                   Effect.andThen(drain)
                 )
         )
-        // WARN(contract): An agent words its failure as a last text chunk and then fails, so text goes out one update late, or it would pass for an answer.
-        let held: SessionUpdate | null = null
-        const sendHeld = () => {
-          if (held) {
-            send({ kind: 'update', update: held })
-            held = null
-          }
+        const shown = {
+          last: null as SessionUpdate | null,
+          sawMessageId: false,
         }
         for (;;) {
           const message = yield* Effect.tryPromise({
@@ -298,11 +294,10 @@ const make = Effect.gen(function* makeAcp() {
             return message
           }
           if (message.kind === 'stop') {
-            const failure = getCodexFailure(agent, prompt.text, held)
+            const failure = getCodexFailure(agent, prompt.text, shown)
             if (failure) {
               return { kind: 'failed' as const, message: failure }
             }
-            sendHeld()
             return {
               kind: 'answered' as const,
               report: report.finish(message.response),
@@ -316,12 +311,11 @@ const make = Effect.gen(function* makeAcp() {
           if (!SHOWN_UPDATES.has(message.update.sessionUpdate)) {
             continue
           }
-          sendHeld()
-          if (message.update.sessionUpdate === 'agent_message_chunk') {
-            held = message.update
-          } else {
-            send({ kind: 'update', update: message.update })
-          }
+          shown.last = message.update
+          shown.sawMessageId ||=
+            message.update.sessionUpdate === 'agent_message_chunk' &&
+            !!message.update.messageId
+          send({ kind: 'update', update: message.update })
         }
       }).pipe(
         Effect.scoped,
@@ -354,8 +348,9 @@ const make = Effect.gen(function* makeAcp() {
             catch: (cause) =>
               new AcpFailed({ message: toError(cause).message }),
             try: () => {
+              const text = session.readText()
               void silently(() => session.prompt(source.command))
-              return session.readText()
+              return text
             },
           })
         ),

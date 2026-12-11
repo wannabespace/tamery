@@ -32,6 +32,7 @@ export interface AppMessageMetadata {
 }
 
 export interface FailedProvider extends AnsweringProvider {
+  resetsAt?: number
   status: AiProviderStatus | null
 }
 

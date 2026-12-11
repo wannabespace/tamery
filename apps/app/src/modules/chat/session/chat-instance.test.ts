@@ -113,6 +113,7 @@ const sentToAgent: {
   provider: { id: string }
 }[] = []
 mock.module('../agent/agent-transport', () => ({
+  getResetsAt: () => Effect.succeed(null),
   saveAgentAnswer: () => Effect.void,
   sendToAgent: (turn: (typeof sentToAgent)[number]) => {
     sentToAgent.push(turn)
@@ -130,10 +131,11 @@ mock.module('~/core/collections', () => ({
 const skipped = new Set<string>()
 const waits: Record<string, unknown>[] = []
 mock.module('../limits/waits', () => ({
-  isProviderSkipped: (_chatId: string, id: string) => skipped.has(id),
+  getSkipped: () => [...skipped],
+  learnReset: () => {},
   stopWaiting: () => {},
-  waitForLimit: (chatId: string, wait: object) =>
-    waits.push({ chatId, ...wait }),
+  waitForLimit: (paused: object, wait: object) =>
+    waits.push({ ...paused, ...wait }),
   waitIfLimited: () => {},
 }))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
@@ -159,7 +161,8 @@ mock.module('~/core/runtime/runtime', () => ({
 }))
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { onChatFinish } = await import('./chat-instance')
+const { chatInstanceHost, onChatFinish } = await import('./chat-instance')
+const { AgentLimited } = await import('../agent/errors')
 const { getChatInstance } = await import('./chat-client')
 
 const asked: AppUIMessage = {
@@ -527,7 +530,9 @@ test('a chat moved off an agent at its limit goes to the next provider, or back 
   skipped.add('agent-row')
   await sendTo('moved-off')
   expect(sentToAgent).toHaveLength(0)
-  expect(streamed).toHaveLength(1)
+  expect(streamed).toMatchObject([
+    { failedProviders: [{ id: 'agent-row', status: 'limited' }] },
+  ])
 
   providers = [agentRow]
   await sendTo('nothing-else')
@@ -581,4 +586,37 @@ test('a pinned agent that cannot take the turn says why here instead of asking t
     ),
   })
   expect(streamed).toHaveLength(before)
+})
+
+test('an agent at its limit pauses the chat once the turn ends, on the model it ran, naming what the chat held', () => {
+  const host = chatInstanceHost({
+    chatId: 'limited',
+    connectionResourceId: 'resource',
+  })
+  host.onError?.(
+    new AgentLimited({
+      agentId: 'claude',
+      message: 'Claude Code hit its limit.',
+      providerId: 'agent-row',
+      resetsAt: 5000,
+    })
+  )
+  host.onFinish?.({
+    isAbort: false,
+    isDisconnect: false,
+    isError: true,
+    message: asked,
+    messages: [asked],
+  } as never)
+
+  expect(waits).toMatchObject([
+    {
+      chatId: 'limited',
+      kind: 'agent',
+      messages: [asked],
+      pick: { model: AUTO_MODEL },
+      providerId: 'agent-row',
+      resetsAt: 5000,
+    },
+  ])
 })

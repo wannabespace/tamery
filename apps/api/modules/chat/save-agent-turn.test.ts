@@ -23,6 +23,7 @@ import { ChatTurn } from './turn'
 
 const writes: unknown[] = []
 let claimed = true
+let isPaused = true
 const recordStatus = mock(() => Effect.void)
 const payFor = mock(() => Effect.succeed({ providers: [] }))
 const fork = mock(() => Effect.void)
@@ -42,6 +43,7 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(BackgroundWork, { fork } as never),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(ChatPersist, {
+          isPausedAt: () => Effect.sync(() => isPaused),
           persistMessage: ({ message }: { message: unknown }) =>
             Effect.sync(() => {
               writes.push(message)
@@ -87,7 +89,11 @@ const codex = {
   name: 'Codex',
 }
 
-const save = (messages: unknown[], aiTitle?: boolean) =>
+const save = (
+  messages: unknown[],
+  aiTitle?: boolean,
+  resumeOf?: { answerIds: string[]; askedId: string }
+) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('SaveAgentTurn'), (handler) =>
       handler(
@@ -97,6 +103,7 @@ const save = (messages: unknown[], aiTitle?: boolean) =>
           connectionResourceId: '0190a000-0000-7000-8000-000000000002',
           messages,
           providerId: agent.id,
+          resumeOf,
         } as never,
         call
       )
@@ -125,6 +132,7 @@ const asked = {
 
 beforeEach(() => {
   writes.length = 0
+  isPaused = true
   title = 'Title'
   for (const fn of [recordStatus, payFor, fork]) {
     fn.mockClear()
@@ -298,4 +306,17 @@ test('an agent chat pays for an AI title only when the client asks, so a pinned 
 test('a titled agent chat is not named again', async () => {
   await save(answered, true)
   expect(fork).not.toHaveBeenCalled()
+})
+
+test('an agent turn resumed after the chat went on on another device is refused, and nothing newer is cut', async () => {
+  const resumeOf = { answerIds: [], askedId: asked.id }
+  isPaused = false
+  await expect(save([asked], undefined, resumeOf)).rejects.toMatchObject({
+    _tag: 'Conflict',
+  })
+  expect(writes).toEqual([])
+
+  isPaused = true
+  await save([asked], undefined, resumeOf)
+  expect(writes).toContain('truncate')
 })

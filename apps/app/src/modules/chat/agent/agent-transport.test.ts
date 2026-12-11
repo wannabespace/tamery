@@ -6,6 +6,7 @@ import {
   AGENT_BUSY_ERROR,
   AGENT_SIGNED_OUT_ERROR,
 } from '@tamery/shared/ai/provider'
+import { Conflict } from '@tamery/shared/errors/http'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const limitsModule = await import('@tamery/ai/limits')
@@ -16,6 +17,7 @@ mock.module('@tamery/ai/limits', () => ({
 const saved: unknown[] = []
 const recorded: unknown[] = []
 let saveFails = false
+let saveRefusal: unknown = null
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatProviderPinsValue: { get: () => pins },
@@ -38,6 +40,9 @@ mock.module('~/core/runtime/runtime', () => ({
       SaveAgentTurn: (input: unknown) =>
         Effect.suspend(() => {
           saved.push(input)
+          if (saveRefusal) {
+            return Effect.fail(saveRefusal)
+          }
           return saveFails ? Effect.fail(new Error('offline')) : Effect.void
         }),
     } as never)
@@ -83,7 +88,8 @@ Object.assign(globalThis, {
 })
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { saveAgentAnswer, sendToAgent } = await import('./agent-transport')
+const { getResetsAt, saveAgentAnswer, sendToAgent } =
+  await import('./agent-transport')
 
 const provider = { agentId: 'claude', id: 'agent-row', name: 'Claude Code' }
 const turn = { chatId: 'chat', connectionResourceId: 'resource' }
@@ -122,6 +128,7 @@ const send = (fresh = false) =>
       history: null,
       message: asked,
       provider,
+      resumeOf: undefined,
     })
   )
 const say = (text: string) =>
@@ -137,6 +144,7 @@ const say = (text: string) =>
   })
 
 beforeEach(() => {
+  saveRefusal = null
   saved.length = 0
   prompts.length = 0
   toasts.length = 0
@@ -170,6 +178,15 @@ test('a question Tamery cannot save never reaches the agent and goes to the next
   expect(await Array.fromAsync(await send())).toEqual([...fallbackChunks])
   expect(prompts).toHaveLength(0)
   expect(fallBack).toHaveBeenCalledTimes(1)
+})
+
+test('a question resumed after its chat went on on another device is refused before the agent, with no provider after it', async () => {
+  saveRefusal = new Conflict({ message: 'This chat went on since it paused.' })
+
+  await expect(Array.fromAsync(await send())).rejects.toBe(saveRefusal)
+  expect(prompts).toHaveLength(0)
+  expect(fallBack).not.toHaveBeenCalled()
+  expect(recorded).toHaveLength(0)
 })
 
 test('an agent that fails before its first word hands the turn to the next provider', async () => {
@@ -240,7 +257,7 @@ test('a plan limit waits for the user instead of spending on the next provider, 
   ])
 })
 
-test('a limit that does not say when it resets takes the last reset of the limits reached', async () => {
+test('a limit that does not say when it resets pauses at once, and its reset is the last of the limits reached', async () => {
   answer = () => Promise.resolve({ kind: 'limited', resetsAt: null })
   limits = [
     { label: '5-hour limit', resetsAt: 1000, used: 100 },
@@ -249,8 +266,10 @@ test('a limit that does not say when it resets takes the last reset of the limit
   ]
 
   await expect(Array.fromAsync(await send())).rejects.toMatchObject({
-    resetsAt: 2000,
+    agentId: 'claude',
+    resetsAt: null,
   })
+  expect(await Effect.runPromise(getResetsAt('claude'))).toBe(2000)
 })
 
 test('an agent that words its failure as an answer hands the turn on, or shows the error after real words', async () => {
@@ -262,9 +281,39 @@ test('an agent that words its failure as an answer hands the turn on, or shows t
     say('Renaming')
     return Promise.resolve(failed)
   }
+  expect(await failedWith()).toMatchObject({ status: 'unavailable' })
+
+  answer = () => {
+    say('Renaming')
+    say(' the column')
+    return Promise.resolve(failed)
+  }
   await expect(Array.fromAsync(await send())).rejects.toThrow(
     'stream disconnected'
   )
+})
+
+test('a first word held back still counts as heard, so a slow answer after it is not cut', async () => {
+  answer = async () => {
+    say('Renaming')
+    await Bun.sleep(40)
+    say(' the column')
+    return done()
+  }
+
+  const output = await Array.fromAsync(await send())
+
+  expect(fallBack).not.toHaveBeenCalled()
+  expect(output).toMatchObject([
+    { type: 'start' },
+    { type: 'start-step' },
+    { type: 'text-start' },
+    { delta: 'Renaming', type: 'text-delta' },
+    { delta: ' the column', type: 'text-delta' },
+    { type: 'text-end' },
+    { type: 'finish-step' },
+    { type: 'finish' },
+  ])
 })
 
 test('a chat another window is answering is no failure of the agent', async () => {
@@ -355,6 +404,7 @@ test('Stop before the first word is not a failure and hands nothing on', async (
 test('an agent that fails mid-answer shows the error instead of mixing in another provider', async () => {
   answer = () => {
     say('Renaming')
+    say(' the column')
     return Promise.reject(new Error('Agent crashed'))
   }
 

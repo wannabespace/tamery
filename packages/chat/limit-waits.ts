@@ -1,15 +1,20 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages } from '@tamery/ai/message'
+import { Clock, Effect, FiberMap, Predicate, Scope } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 
+import type { ChatSend } from './instance'
 import { retryTurn } from './retry-turn'
 import { getStoredMessages } from './stored-messages'
 import type { ChatCollections } from './transcript-query'
 
 export interface LimitWait {
+  answerIds: readonly string[]
   askedId: string
   connectionResourceId: string
   isAccepted: boolean
+  pick: ChatSend['pick']
   providerId: string
   resetsAt: number | null
   resumeAt: number
@@ -17,39 +22,81 @@ export interface LimitWait {
 
 type Waits = Record<string, LimitWait>
 
+type Skipped = Record<string, Record<string, number>>
+
+interface Store<T> {
+  get: () => T
+  set: (update: (value: T) => T) => unknown
+}
+
 interface LimitHost {
   capture: (event: string, properties?: Record<string, unknown>) => void
-  waits: {
-    get: () => Waits
-    set: (update: (waits: Waits) => Waits) => unknown
-  }
+  waits: Store<Waits>
+}
+
+interface PausedChat {
+  chatId: string
+  connectionResourceId: string
+  pick: ChatSend['pick']
 }
 
 const RETRY_MS = 30 * 60_000
 const RESET_SLACK_MS = 30_000
 
-export const getAskedId = (messages: AppUIMessage[]) =>
-  messages.findLast(({ role }) => role === 'user')?.id ?? null
+export const getResumeOf = (messages: AppUIMessage[]) => {
+  const index = messages.findLastIndex(({ role }) => role === 'user')
+  const asked = messages[index]
+  return asked
+    ? {
+        answerIds: messages.slice(index + 1).map(({ id }) => id),
+        askedId: asked.id,
+      }
+    : null
+}
 
-export const createLimitWaits = ({ capture, waits }: LimitHost) => {
+export const createLimitWaits = ({
+  capture,
+  skipped,
+  waits,
+}: LimitHost & { skipped: Store<Skipped> }) => {
+  const stopWaiting = (chatId: string) => {
+    waits.set(({ [chatId]: _, ...others }) => others)
+  }
+
   const waitForLimit = (
-    chatId: string,
+    { chatId, connectionResourceId, pick }: PausedChat,
     {
       kind,
-      resetsAt: reset,
-      ...wait
-    }: Omit<LimitWait, 'isAccepted' | 'resumeAt'> & { kind: string }
+      messages,
+      providerId,
+      resetsAt,
+    }: {
+      kind: string
+      messages: AppUIMessage[]
+      providerId: string
+      resetsAt: number | null
+    }
   ) => {
+    const resumeOf = getResumeOf(messages)
+    if (!resumeOf) {
+      return
+    }
     const now = Date.now()
-    const resetsAt = reset !== null && reset > now ? reset : null
-    capture('ai_chat_limit_waited', { kind, reset_known: !!resetsAt })
+    capture('ai_chat_limit_waited', { kind, reset_known: resetsAt !== null })
     waits.set((all) => ({
       ...all,
       [chatId]: {
-        ...wait,
+        ...resumeOf,
+        connectionResourceId,
         isAccepted: false,
+        pick,
+        providerId,
         resetsAt,
-        resumeAt: resetsAt ? resetsAt + RESET_SLACK_MS : now + RETRY_MS,
+        // WARN(engine): A reset already past on this clock is still the provider's; only one never told waits the fixed retry.
+        resumeAt:
+          resetsAt === null
+            ? now + RETRY_MS
+            : Math.max(resetsAt, now) + RESET_SLACK_MS,
       },
     }))
   }
@@ -64,64 +111,131 @@ export const createLimitWaits = ({ capture, waits }: LimitHost) => {
       Object.entries(waits.get()).flatMap(([chatId, { resumeAt }]) =>
         resumeAt <= Date.now() ? [chatId] : []
       ),
-    stopWaiting: (chatId: string) => {
-      waits.set(({ [chatId]: _, ...others }) => others)
+    // WARN(race): A reset looked up after the pause fills in only that pause, never one the user dismissed or a newer limit.
+    learnReset: (
+      chatId: string,
+      providerId: string,
+      resetsAt: number | null
+    ) => {
+      waits.set((all) => {
+        const wait = all[chatId]
+        return resetsAt !== null &&
+          wait?.providerId === providerId &&
+          wait.resetsAt === null
+          ? {
+              ...all,
+              [chatId]: {
+                ...wait,
+                resetsAt,
+                resumeAt: Math.max(resetsAt, Date.now()) + RESET_SLACK_MS,
+              },
+            }
+          : all
+      })
     },
+    forgetLimits: (chatId: string) => {
+      stopWaiting(chatId)
+      skipped.set(({ [chatId]: _, ...chats }) => chats)
+    },
+    getSkipped: (chatId: string) =>
+      Object.entries(skipped.get()[chatId] ?? {}).flatMap(([id, until]) =>
+        until > Date.now() ? [id] : []
+      ),
+    // WARN(contract): A provider the user moved off at its limit is skipped by this chat until it resets, the server told too, so the picker's promise holds.
+    skipProvider: (chatId: string, { providerId, resumeAt }: LimitWait) => {
+      skipped.set((chats) => ({
+        ...Object.fromEntries(
+          Object.entries(chats).filter(([, providers]) =>
+            Object.values(providers).some((until) => until > Date.now())
+          )
+        ),
+        [chatId]: { ...chats[chatId], [providerId]: resumeAt },
+      }))
+    },
+    stopWaiting,
     waitForLimit,
+    // WARN(contract): Only a limit this turn hit with a reset its provider told pauses: a 429 or empty balance with none would wait forever, and Tamery's means its own account.
     waitIfLimited: (
-      chat: { chatId: string; connectionResourceId: string },
+      chat: PausedChat,
       {
         isError,
         message,
         messages,
       }: { isError: boolean; message: AppUIMessage; messages: AppUIMessage[] }
     ) => {
-      const askedId = getAskedId(messages)
       const limited = message.metadata?.failedProviders?.find(
-        ({ kind, status }) => kind !== 'agent' && status === 'limited'
+        ({ kind, resetsAt, status }) =>
+          kind !== 'agent' &&
+          kind !== 'tamery' &&
+          status === 'limited' &&
+          resetsAt !== undefined
       )
-      if (isError && askedId && limited) {
-        waitForLimit(chat.chatId, {
-          askedId,
-          connectionResourceId: chat.connectionResourceId,
+      if (isError && limited?.resetsAt) {
+        waitForLimit(chat, {
           kind: limited.kind,
+          messages,
           providerId: limited.id,
-          resetsAt: null,
+          resetsAt: limited.resetsAt,
         })
       }
     },
   }
 }
 
-export const createLimitResume =
-  ({
-    capture,
-    getChat,
-    getCollections,
-    proceed,
-    waits,
-  }: LimitHost & {
-    getChat: (data: {
-      chatId: string
-      connectionResourceId: string
-    }) => Chat<AppUIMessage>
-    getCollections: () => ChatCollections
-    proceed: (chatId: string) => void
-  }) =>
-  async (chatId: string) => {
-    const wait = waits.get()[chatId]
-    if (!wait || wait.resumeAt > Date.now()) {
+export const createLimitResume = ({
+  capture,
+  getChat,
+  getCollections,
+  proceed,
+  waits,
+}: LimitHost & {
+  getChat: (data: {
+    chatId: string
+    connectionResourceId: string
+  }) => Chat<AppUIMessage>
+  getCollections: () => ChatCollections
+  proceed: (chatId: string) => void
+}) => {
+  const running = Effect.runSync(
+    FiberMap.make<string>().pipe(Scope.provide(Scope.makeUnsafe()))
+  )
+  const forget = (chatId: string, wait: LimitWait) =>
+    waits.set(({ [chatId]: current, ...others }) =>
+      current === undefined || current.resumeAt === wait.resumeAt
+        ? others
+        : { ...others, [chatId]: current }
+    )
+
+  // WARN(race): The wait read before the sync is claimed only if it is still the one stored: "Don't wait" or a newer limit may have replaced it meanwhile.
+  const resume = Effect.fn(function* resume(chatId: string) {
+    const due = waits.get()[chatId]
+    if (!due || due.resumeAt > (yield* Clock.currentTimeMillis)) {
       return
     }
     const collections = getCollections()
-    await Promise.all([
-      collections.chatsCollection.stateWhenReady(),
-      collections.chatsMessagesCollection.stateWhenReady(),
-      collections.chatsMessagesPartsCollection.stateWhenReady(),
-    ])
-    waits.set(({ [chatId]: _, ...others }) => others)
-    if (!collections.chatsCollection.has(chatId)) {
+    yield* Effect.all(
+      [
+        Effect.promise(() => collections.chatsCollection.stateWhenReady()),
+        Effect.promise(() =>
+          collections.chatsMessagesCollection.stateWhenReady()
+        ),
+        Effect.promise(() =>
+          collections.chatsMessagesPartsCollection.stateWhenReady()
+        ),
+      ],
+      { concurrency: 'unbounded' }
+    )
+    if (waits.get()[chatId]?.resumeAt !== due.resumeAt) {
       return
+    }
+    // WARN(race): Pushed a retry ahead, not removed: a send the network loses stays paused, and another window skips it until then.
+    const wait = {
+      ...due,
+      resumeAt: (yield* Clock.currentTimeMillis) + RETRY_MS,
+    }
+    waits.set((all) => ({ ...all, [chatId]: wait }))
+    if (!collections.chatsCollection.has(chatId)) {
+      return forget(chatId, wait)
     }
     const chat = getChat({
       chatId,
@@ -131,15 +245,34 @@ export const createLimitResume =
       getStoredMessages(collections, chatId),
       chat.messages
     )
-    // WARN(race): Another device may have gone on meanwhile; only the question that hit the limit is sent on.
-    if (getAskedId(transcript) !== wait.askedId) {
-      return
+    if (getResumeOf(transcript)?.askedId !== wait.askedId) {
+      return forget(chatId, wait)
     }
     capture('ai_chat_limit_resumed')
-    await retryTurn({
+    yield* retryTurn({
       chat,
-      failed: true,
       proceed: () => proceed(chatId),
+      resume: {
+        pick: wait.pick,
+        resumeOf: { answerIds: wait.answerIds, askedId: wait.askedId },
+      },
       transcript,
     })
-  }
+    if (chat.error instanceof RpcClientError.RpcClientError) {
+      return
+    }
+    // WARN(race): The server refuses a chat that went on elsewhere since the pause, so nothing newer is cut.
+    if (Predicate.isTagged(chat.error, 'Conflict')) {
+      chat.clearError()
+    }
+    forget(chatId, wait)
+  })
+
+  return (chatIds: string[]) =>
+    Effect.forEach(
+      chatIds,
+      (chatId) =>
+        FiberMap.run(running, chatId, resume(chatId), { onlyIfMissing: true }),
+      { discard: true }
+    )
+}

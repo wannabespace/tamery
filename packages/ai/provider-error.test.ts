@@ -3,7 +3,11 @@ import { expect, it } from 'bun:test'
 import { APICallError, RetryError, StreamProviderError } from 'ai'
 import { Effect, Logger } from 'effect'
 
-import { getProviderStatus, logProviderError } from './provider-error'
+import {
+  getProviderStatus,
+  getResetsAt,
+  logProviderError,
+} from './provider-error'
 
 const logged = (operation: string, error: unknown) => {
   const messages: unknown[] = []
@@ -121,6 +125,38 @@ it('reads a limit the SDK reports mid-stream under a worded code', () => {
   ).toBe('limited')
 })
 
-it('reads a refused permission as invalid', () => {
+it('reads a refused permission as invalid, even one worded with a limit', () => {
   expect(getProviderStatus(refusal(403, 'Forbidden'))).toBe('invalid')
+  expect(
+    getProviderStatus(refusal(403, 'Region not allowed: rate limited'))
+  ).toBe('invalid')
+})
+
+const NOW = 1_800_000_000_000
+const limitedWith = (responseHeaders: Record<string, string>) =>
+  new APICallError({
+    message: 'Too many requests',
+    requestBodyValues: {},
+    responseHeaders,
+    statusCode: 429,
+    url: 'https://provider.test',
+  })
+
+it('reads a reset only from what the provider sent: seconds, a date or an epoch', () => {
+  expect(getResetsAt(limitedWith({ 'retry-after': '30' }), NOW)).toBe(
+    NOW + 30_000
+  )
+  expect(
+    getResetsAt(
+      limitedWith({
+        'anthropic-ratelimit-tokens-reset': '2027-01-15T08:00:00Z',
+      }),
+      NOW
+    )
+  ).toBe(Date.parse('2027-01-15T08:00:00Z'))
+  expect(
+    getResetsAt(limitedWith({ 'x-ratelimit-reset': String(NOW + 5000) }), NOW)
+  ).toBe(NOW + 5000)
+  expect(getResetsAt(limitedWith({}), NOW)).toBeNull()
+  expect(getResetsAt(refusal(402, 'Insufficient credits'), NOW)).toBeNull()
 })
