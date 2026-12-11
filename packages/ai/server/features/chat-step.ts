@@ -364,7 +364,7 @@ const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const FOLDER_INSTRUCTION =
-  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Once you read a file, web search is off for the rest of the chat."
+  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. Run a command there with run_command, such as tests, a migration, a package script or git, when the question or task needs one and no other tool does it: say in one sentence what it does first. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, in a command too, so never read or ask for them. Once you read a file or run a command, web search is off for the rest of the chat."
 
 const stepInstructions = (
   data: ChatStepInput,
@@ -388,6 +388,7 @@ const stepInstructions = (
 const FILE_READS = new Set([
   'tool-list_files',
   'tool-read_file',
+  'tool-run_command',
   'tool-search_files',
 ])
 

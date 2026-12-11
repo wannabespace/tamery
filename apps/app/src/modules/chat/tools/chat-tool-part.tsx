@@ -25,6 +25,7 @@ import { ExplainPlan, StatementPart } from '../results/statement-part'
 import { SubagentPart } from '../subagents/subagent-part'
 import { AskUserPart } from './ask-user-part'
 import type { ToolPartActions } from './chat-tool-types'
+import { CommandPart } from './command-part'
 import { FileEditPart } from './file-edit-part'
 import { getLookupDetail } from './lookup-detail'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
@@ -321,6 +322,9 @@ export const ToolPart = ({
   }
   if (part.type === 'tool-delete_file' || part.type === 'tool-edit_file') {
     return <FileEditPart actions={actions} part={part} />
+  }
+  if (part.type === 'tool-run_command') {
+    return <CommandPart actions={actions} part={part} />
   }
   if (part.type === 'tool-ask_user') {
     return <AskUserPart actions={actions} part={part} />

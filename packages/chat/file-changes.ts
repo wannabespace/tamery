@@ -10,9 +10,15 @@ import type { ToolCallClaims } from './claims'
 import { isTurnStopped } from './pending-calls'
 import type { ChatToolRuns } from './tool-runs'
 
-export const DECLINED_EDIT = 'The user declined this change to a file.'
+const DECLINED_EDIT = 'The user declined this change to a file.'
 
-type FileToolName = 'delete_file' | 'edit_file'
+export const DECLINED_CHANGES = {
+  delete_file: DECLINED_EDIT,
+  edit_file: DECLINED_EDIT,
+  run_command: 'The user declined to run this command.',
+}
+
+type FileToolName = keyof typeof DECLINED_CHANGES
 
 export type FileChange = {
   [Name in FileToolName]: {
@@ -108,7 +114,7 @@ export const createFileChanges = <R>({
       tool: change.toolName,
     })
     if (!approved) {
-      answer(chat, change, { errorText: DECLINED_EDIT })
+      answer(chat, change, { errorText: DECLINED_CHANGES[change.toolName] })
       return
     }
     mark(change.toolCallId, 'run')

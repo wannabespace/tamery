@@ -46,12 +46,15 @@ export const getFolder = (connectionResourceId: string) =>
     folders.get(connectionId)
   ).pipe(Effect.orElseSucceed(() => null))
 
-const getChange = ({ input, toolName }: FileChange) => ({
-  newText: toolName === 'edit_file' ? input.newText : null,
-  oldText: toolName === 'edit_file' ? input.oldText : null,
-  path: input.path,
-  toolName,
-})
+const getChange = ({ input, toolName }: FileChange) =>
+  toolName === 'run_command'
+    ? { command: input.command, toolName }
+    : {
+        newText: toolName === 'edit_file' ? input.newText : null,
+        oldText: toolName === 'edit_file' ? input.oldText : null,
+        path: input.path,
+        toolName,
+      }
 
 export const fileChangesHost: FileChangesHost<never> = {
   judge: (change, { chatId, connectionResourceId }) =>
@@ -67,6 +70,9 @@ export const fileChangesHost: FileChangesHost<never> = {
   run: (change, { chatId, connectionResourceId }) =>
     inFolder<unknown>(connectionResourceId, (folders, connectionId) => {
       const input = { chatId, connectionId, toolCallId: change.toolCallId }
+      if (change.toolName === 'run_command') {
+        return folders.runCommand({ ...change.input, ...input })
+      }
       return change.toolName === 'delete_file'
         ? folders.delete({ ...change.input, ...input })
         : folders.edit({ ...change.input, ...input })

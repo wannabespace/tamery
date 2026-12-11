@@ -7,7 +7,7 @@ import { Effect } from 'effect'
 
 import type { ToolCallClaims } from './claims'
 import type { FileChange } from './file-changes'
-import { createFileChanges, DECLINED_EDIT } from './file-changes'
+import { createFileChanges, DECLINED_CHANGES } from './file-changes'
 import type { ChatToolRuns } from './tool-runs'
 
 let mode: 'ask' | 'auto' = 'ask'
@@ -83,7 +83,7 @@ test('a declined change runs nothing, and a later Run on it neither', async () =
   expect(run).not.toHaveBeenCalled()
   expect(answers).toEqual([
     {
-      errorText: DECLINED_EDIT,
+      errorText: DECLINED_CHANGES.edit_file,
       state: 'output-error',
       tool: 'edit_file',
       toolCallId: 'declined',

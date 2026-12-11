@@ -56,7 +56,7 @@ mock.module('electron', () => ({
   shell: { trashItem: (file: string) => rm(file) },
 }))
 
-const { folders } = await import('./folders')
+const { confirmCommand, folders } = await import('./folders')
 
 const chat = { chatId: 'chat', connectionId: 'connection' }
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
@@ -191,3 +191,46 @@ test('a window without a verdict cannot skip the confirmation', async () => {
   expect(await failure(edit())).toContain('declined')
   expect(await readFile(path.join(root, 'a.txt'), 'utf-8')).toBe('one\n')
 })
+
+const command = (text = 'npm test') =>
+  confirmCommand({
+    command: text,
+    connectionId: 'connection',
+    toolCallId: 'call',
+  })
+
+test("a command runs only after main's own confirmation, which shows it whole", async () => {
+  expect(await failure(command())).toContain('declined to run')
+  answers = [1]
+  expect(await run(command())).toBe(root)
+  expect(boxes).toHaveLength(2)
+  expect(boxes[0]?.detail).toContain('npm test')
+})
+
+test('an Auto verdict on a command skips the confirmation once, for that exact command', async () => {
+  verdict = { autoRun: true, judge: 'fallback' }
+  const judge = () =>
+    run(
+      folders.judge({
+        ...chat,
+        change: { command: 'npm test', toolName: 'run_command' },
+        token: 'token',
+        toolCallId: 'call',
+      })
+    )
+  await judge()
+  expect(await failure(command('rm -rf .'))).toContain('declined to run')
+  expect(boxes).toHaveLength(1)
+  await judge()
+  expect(await run(command())).toBe(root)
+  expect(await failure(command())).toContain('declined to run')
+  expect(boxes).toHaveLength(2)
+})
+
+test.each(['ls \u202E# fr- mr', 'ls\u0007', 'x'.repeat(2001)])(
+  'a command the confirmation could not show as it runs is refused: %#',
+  async (text) => {
+    expect(await failure(command(text))).toContain('plain characters')
+    expect(boxes).toEqual([])
+  }
+)

@@ -19,12 +19,12 @@ import { approvalModeValue } from '../stores'
 
 const APPROVAL_MODES = {
   ask: {
-    description: 'Every change waits for your Run',
+    description: 'Every change and command waits for your Run',
     icon: SecurityCheckIcon,
     label: 'Ask',
   },
   auto: {
-    description: 'Safe changes run on their own, risky ones wait for you',
+    description: 'Safe ones run on their own, risky ones wait for you',
     icon: FlashIcon,
     label: 'Auto',
   },
@@ -60,7 +60,7 @@ export const ApprovalModePicker = () => {
             posthog.capture('ai_chat_approval_mode_changed', { mode: next })
           }}
         >
-          <DropdownMenuLabel>Changes to your data</DropdownMenuLabel>
+          <DropdownMenuLabel>Changes and commands</DropdownMenuLabel>
           {Object.entries(APPROVAL_MODES).map(([value, option]) => (
             <DropdownMenuRadioItem key={value} value={value} closeOnClick>
               <HugeiconsIcon icon={option.icon} strokeWidth={2} />

@@ -1,25 +1,18 @@
 import { Delete02Icon, FileEditIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { FileChange } from '@tamery/chat/file-changes'
-import { DECLINED_EDIT } from '@tamery/chat/file-changes'
+import { DECLINED_CHANGES } from '@tamery/chat/file-changes'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
-import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { useTabContext } from '~/core/connection/route'
-
-import { folderQuery } from '../folder/folder'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { fileChanges } from '../session/chat-client'
-import { approvalModeValue } from '../stores'
-import { CallDecision, useWaitingCall } from './call-decision'
+import { useWaitingCall } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
-import { ToolCard, ToolCardHeader } from './tool-card'
 import { getStatus, isRunning } from './tool-status'
+import { WaitingChange } from './waiting-change'
 
 type EditPart = Extract<
   ChatToolPart,
@@ -64,58 +57,8 @@ const getCall = (part: EditPart) =>
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: part.type.slice('tool-'.length),
-      } as FileChange)
+      } as Exclude<FileChange, { toolName: 'run_command' }>)
     : null
-
-const getStatusText = (hasFolder: boolean, isChecking: boolean) => {
-  if (!hasFolder) {
-    return 'Only in the desktop app with its folder'
-  }
-  return isChecking ? 'Checking for Auto…' : 'Waiting for you'
-}
-
-const WaitingFile = ({
-  actions,
-  call,
-  hasFolder,
-  icon,
-}: {
-  actions: Required<
-    Pick<NonNullable<ToolPartActions['decide']>, 'file' | 'fileAuto'>
-  >
-  call: FileChange
-  hasFolder: boolean
-  icon: typeof FileEditIcon
-}) => {
-  const isAuto = useSubscription(approvalModeValue) === 'auto'
-  const isChecking = useSubscription(fileChanges.fileChangesStore, {
-    selector: (changes) => changes[call.toolCallId] === 'checking',
-  })
-  const { fileAuto } = actions
-
-  useEffect(() => {
-    if (isAuto && hasFolder) {
-      void fileAuto(call)
-    }
-  }, [call, fileAuto, hasFolder, isAuto])
-
-  return (
-    <ToolCard>
-      <ToolCardHeader
-        icon={<HugeiconsIcon icon={icon} strokeWidth={2} />}
-        title={<span data-mask>{call.input.path}</span>}
-        status={getStatusText(hasFolder, isChecking)}
-        actions={
-          <CallDecision
-            canRun={hasFolder && !isChecking}
-            onDecide={(approved) => actions.file({ approved, change: call })}
-          />
-        }
-      />
-      {call.toolName === 'edit_file' && <Diff input={call.input} />}
-    </ToolCard>
-  )
-}
 
 export const FileEditPart = ({
   actions,
@@ -124,10 +67,6 @@ export const FileEditPart = ({
   actions: ToolPartActions
   part: EditPart
 }) => {
-  const { connectionResource } = useTabContext()
-  const { data: folder } = useQuery(
-    folderQuery(connectionResource.connectionId)
-  )
   const { isDecidedElsewhere } = useWaitingCall(part.toolCallId)
   const isSaving = useSubscription(fileChanges.fileChangesStore, {
     selector: (changes) => changes[part.toolCallId] === 'run',
@@ -137,15 +76,20 @@ export const FileEditPart = ({
 
   if (call && !isSaving && !isDecidedElsewhere && actions.decide) {
     return (
-      <WaitingFile
+      <WaitingChange
         actions={actions.decide}
         call={call}
-        hasFolder={!!folder}
         icon={icon}
-      />
+        title={<span data-mask>{call.input.path}</span>}
+      >
+        {call.toolName === 'edit_file' && <Diff input={call.input} />}
+      </WaitingChange>
     )
   }
 
+  const isDeclined =
+    part.state === 'output-error' &&
+    part.errorText === DECLINED_CHANGES.edit_file
   const running = isSaving || isRunning(part, actions.isLive)
   return (
     <ChatDisclosure
@@ -158,7 +102,7 @@ export const FileEditPart = ({
       }
       live={running}
       status={
-        part.state === 'output-error' && part.errorText === DECLINED_EDIT ? (
+        isDeclined ? (
           <span className="text-muted-foreground">Declined</span>
         ) : (
           !running && getStatus(part, actions.isLive)
@@ -168,7 +112,7 @@ export const FileEditPart = ({
       {part.type === 'tool-edit_file' && part.input && (
         <Diff input={part.input} />
       )}
-      {part.state === 'output-error' && part.errorText !== DECLINED_EDIT && (
+      {part.state === 'output-error' && !isDeclined && (
         <p data-mask className="text-destructive text-xs whitespace-pre-wrap">
           {part.errorText}
         </p>

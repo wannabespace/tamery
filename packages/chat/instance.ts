@@ -113,7 +113,8 @@ export const createChatInstance = <R>({
       if (
         !toolCall.dynamic &&
         (toolCall.toolName === 'delete_file' ||
-          toolCall.toolName === 'edit_file')
+          toolCall.toolName === 'edit_file' ||
+          toolCall.toolName === 'run_command')
       ) {
         void host.runtime.runPromise(
           autoApproveFile({

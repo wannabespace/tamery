@@ -116,6 +116,7 @@ export const waitsForUser = (toolName: string) =>
   toolName === 'delete_file' ||
   toolName === 'edit_file' ||
   toolName === 'execute' ||
+  toolName === 'run_command' ||
   toolName.startsWith(MCP_TOOL_PREFIX)
 
 export const awaitsUser = (part: AppMessagePart) =>

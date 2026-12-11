@@ -1,13 +1,20 @@
-import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/ai/mcp'
+import {
+  UNTRUSTED_COMMAND_NOTE,
+  UNTRUSTED_FILE_NOTE,
+} from '@tamery/shared/ai/mcp'
 import { tool } from 'ai'
 import { Schema } from 'effect'
 
 import { toAiSchema } from './ai-schema'
 
-const asFileData = ({ output }: { output: unknown }) => ({
-  type: 'text' as const,
-  value: `${UNTRUSTED_FILE_NOTE}\n${JSON.stringify(output)}`,
-})
+const asData =
+  (note: string) =>
+  ({ output }: { output: unknown }) => ({
+    type: 'text' as const,
+    value: `${note}\n${JSON.stringify(output)}`,
+  })
+
+const asFileData = asData(UNTRUSTED_FILE_NOTE)
 
 const path = Schema.String.annotate({
   description:
@@ -72,6 +79,19 @@ export const fileTools = {
     ),
     toModelOutput: asFileData,
   }),
+  run_command: tool({
+    description:
+      "Run one shell command on the user's computer, in their folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. It is up to 2,000 characters, gets no input and is stopped after 5 minutes (exitCode null) with everything it started, so never start a server, a watcher or anything that asks a question. Only the last 30,000 characters it prints come back.",
+    inputSchema: toAiSchema(Schema.Struct({ command: Schema.String })),
+    outputSchema: toAiSchema(
+      Schema.Struct({
+        exitCode: Schema.NullOr(Schema.Finite),
+        output: Schema.String,
+        truncated: Schema.Boolean,
+      })
+    ),
+    toModelOutput: asData(UNTRUSTED_COMMAND_NOTE),
+  }),
   search_files: tool({
     description:
       'Find the lines that contain a text, in any letter case, across a folder: a table or column name, a function. At most 200, marked truncated when there are more.',
@@ -101,6 +121,7 @@ export const FILE_TOOLS = [
   'edit_file',
   'list_files',
   'read_file',
+  'run_command',
   'search_files',
 ] as const satisfies (keyof typeof fileTools)[]
 
@@ -108,4 +129,6 @@ export const isFileTool = (toolName: string) =>
   Object.hasOwn(fileTools, toolName)
 
 export const isFileChange = (toolName: string) =>
-  toolName === 'delete_file' || toolName === 'edit_file'
+  toolName === 'delete_file' ||
+  toolName === 'edit_file' ||
+  toolName === 'run_command'

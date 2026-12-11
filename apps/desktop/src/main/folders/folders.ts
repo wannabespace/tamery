@@ -122,26 +122,46 @@ const allowFor =
     }).pipe(Semaphore.withPermit(asking))
 
 const getChangeKey = (change: FileChange) =>
-  JSON.stringify([change.toolName, change.path, change.oldText, change.newText])
+  JSON.stringify(
+    change.toolName === 'run_command'
+      ? [change.toolName, change.command]
+      : [change.toolName, change.path, change.oldText, change.newText]
+  )
+
+const QUESTIONS = {
+  delete_file: {
+    button: 'Move to Trash',
+    declined: 'The user declined this change to a file.',
+    message: 'Move this file to the Trash for the AI chat?',
+  },
+  edit_file: {
+    button: 'Save',
+    declined: 'The user declined this change to a file.',
+    message: "Save the AI chat's change to this file?",
+  },
+  run_command: {
+    button: 'Run',
+    declined: 'The user declined to run this command.',
+    message: 'Run this command for the AI chat?',
+  },
+}
 
 const confirmFor =
   (toolCallId: string, change: FileChange, event?: IpcMainInvokeEvent) =>
-  (file: string) =>
+  (detail: string) =>
     Effect.gen(function* confirm() {
       if (autoRuns.get(toolCallId) === getChangeKey(change)) {
         autoRuns.delete(toolCallId)
         return
       }
-      const isDelete = change.toolName === 'delete_file'
+      const { button, declined, message } = QUESTIONS[change.toolName]
       const { response } = yield* showBox(
         {
-          buttons: ['Cancel', isDelete ? 'Move to Trash' : 'Save'],
+          buttons: ['Cancel', button],
           cancelId: 0,
           defaultId: 0,
-          detail: file,
-          message: isDelete
-            ? 'Move this file to the Trash for the AI chat?'
-            : "Save the AI chat's change to this file?",
+          detail,
+          message,
           type: 'question',
         },
         event
@@ -151,7 +171,7 @@ const confirmFor =
         properties: { confirmed: response === 1, tool: change.toolName },
       })
       if (response !== 1) {
-        return yield* failed('The user declined this change to a file.')
+        return yield* failed(declined)
       }
     })
 
@@ -181,6 +201,9 @@ interface InChat {
   connectionId: string
 }
 
+/** WARN(security): A bidi override or other hidden character could show the user another command than the one that runs, and a long one could hide its end. */
+const SHOWABLE = /^[\P{C}\n\t]{1,2000}$/u
+
 interface InChange extends InChat {
   path: string
   toolCallId: string
@@ -206,7 +229,7 @@ const inFolder =
 
 const change = (
   input: InChange & { newText?: string; oldText?: string | null },
-  toolName: FileChange['toolName']
+  toolName: 'delete_file' | 'edit_file'
 ): FileChange => ({
   newText: input.newText ?? null,
   oldText: input.oldText ?? null,
@@ -222,6 +245,32 @@ const accessFor = (
   allow: allowFor(input.chatId, event),
   confirm: confirmFor(input.toolCallId, fileChange, event),
   trash,
+})
+
+/** WARN(security): Gives the folder to run a command in only once main confirmed that exact command or fetched its verdict. */
+export const confirmCommand = Effect.fn(function* confirmCommand(
+  {
+    command,
+    connectionId,
+    toolCallId,
+  }: { command: string; connectionId: string; toolCallId: string },
+  event?: IpcMainInvokeEvent
+) {
+  const root = yield* Effect.flatMap(openFolder(connectionId), files.open)
+  if (!SHOWABLE.test(command)) {
+    return yield* failed(
+      'A command is up to 2,000 plain characters. Put a longer one in a script file.'
+    )
+  }
+  const confirm = confirmFor(
+    toolCallId,
+    { command, toolName: 'run_command' },
+    event
+  )
+  yield* confirm(
+    `${command}\n\nIt runs in ${root} as you, with your files and credentials.`
+  )
+  return root
 })
 
 export const folders = {

@@ -4,6 +4,7 @@ import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { ChatStream, judgeStatement } from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { ChatRpcs } from '@tamery/api-contract/chat'
+import type { Api } from '@tamery/api-contract/client'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
@@ -28,14 +29,19 @@ type JudgedCall = Extract<
   Part,
   {
     state: 'input-available'
-    type: 'tool-delete_file' | 'tool-edit_file' | 'tool-execute'
+    type:
+      | 'tool-delete_file'
+      | 'tool-edit_file'
+      | 'tool-execute'
+      | 'tool-run_command'
   }
 >
 
 const isJudged = (part: Part, toolCallId: string): part is JudgedCall =>
   (part.type === 'tool-execute' ||
     part.type === 'tool-edit_file' ||
-    part.type === 'tool-delete_file') &&
+    part.type === 'tool-delete_file' ||
+    part.type === 'tool-run_command') &&
   part.toolCallId === toolCallId &&
   part.state === 'input-available'
 
@@ -52,16 +58,18 @@ const pendingCall = (messages: AppUIMessage[], toolCallId: string) => {
   return call ? { call, messages: messages.slice(0, index + 1) } : null
 }
 
-interface FileChange {
-  newText: string | null
-  oldText: string | null
-  path: string
-  toolName: 'delete_file' | 'edit_file'
-}
+type FileChange = Parameters<Api['JudgeStatement']>[0]['change']
 
-const isChange = (call: JudgedCall, change: FileChange | undefined) => {
+const isChange = (call: JudgedCall, change: FileChange) => {
   if (!change || call.type === 'tool-execute') {
     return !change
+  }
+  if (change.toolName === 'run_command' || call.type === 'tool-run_command') {
+    return (
+      change.toolName === 'run_command' &&
+      call.type === 'tool-run_command' &&
+      call.input.command === change.command
+    )
   }
   const { newText = null, oldText = null } =
     call.type === 'tool-edit_file' ? call.input : {}
@@ -73,9 +81,12 @@ const isChange = (call: JudgedCall, change: FileChange | undefined) => {
   )
 }
 
-const describeFileChange = (
+const describeChange = (
   call: Exclude<JudgedCall, { type: 'tool-execute' }>
 ) => {
+  if (call.type === 'tool-run_command') {
+    return call.input.command
+  }
   if (call.type === 'tool-delete_file') {
     return `Delete the file ${call.input.path}`
   }
@@ -85,6 +96,13 @@ const describeFileChange = (
 }
 
 const judgedAs = (call: JudgedCall, type: ConnectionType) => {
+  if (call.type === 'tool-run_command') {
+    return {
+      additive: false,
+      dialect: 'shell command',
+      subject: 'command' as const,
+    }
+  }
   if (call.type !== 'tool-execute') {
     return { additive: false, dialect: 'file change', subject: 'file' as const }
   }
@@ -136,7 +154,7 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         const statement =
           call.type === 'tool-execute'
             ? call.input.statement
-            : describeFileChange(call)
+            : describeChange(call)
         // WARN(security): Auto runs the whole change, so one longer than the judge reads must wait for Run; a statement using a safe storage entry always does.
         if (
           (call.type === 'tool-execute' &&
