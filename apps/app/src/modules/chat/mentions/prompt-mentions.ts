@@ -16,7 +16,16 @@ import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list
 import { chatTab } from '../tab'
 import { useLocalSkills } from './local-skills'
 import { mentionedIn } from './mention-label'
-import { chatTriggerAt, resourceTriggerAt, triggerAt } from './mention-trigger'
+import {
+  chatTriggerAt,
+  collapseTrigger,
+  getExpanded,
+  isCollapseKey,
+  replaceText,
+  resourceTriggerAt,
+  tokenEnd,
+  triggerAt,
+} from './mention-trigger'
 import type { ChatCommand } from './slash-commands'
 import { COMMANDS } from './slash-commands'
 
@@ -51,6 +60,7 @@ export type PromptSuggestion = { id: string } & (
   | { command: ChatCommand; kind: 'command'; label: string }
   | { kind: 'chat'; mention: MentionOf<'chat'> }
   | {
+      connectionLabel: string | null
       expandable: boolean
       isResource: boolean
       kind: 'connection'
@@ -63,6 +73,7 @@ export type PromptSuggestion = { id: string } & (
 interface ResourceRow {
   connectionId: string
   id: string
+  label: string | null
   name: string
   resource: string | null
   type: ChatDataParts['connection']['type']
@@ -123,6 +134,7 @@ const resourceSuggestion = (
   item: ResourceRow,
   siblings: number
 ): Extract<PromptSuggestion, { kind: 'connection' }> => ({
+  connectionLabel: null,
   expandable: false,
   id: `connection:${item.id}`,
   isResource: false,
@@ -188,6 +200,7 @@ export const usePromptMentions = ({
         .select(({ resources: resource, connections }) => ({
           connectionId: connections.id,
           id: resource.id,
+          label: connections.label,
           name: connections.name,
           resource: resource.name,
           type: connections.type,
@@ -201,6 +214,7 @@ export const usePromptMentions = ({
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState('')
   const [mentions, setMentions] = useState<PromptMention[]>([])
+  const [expandedId, setExpandedId] = useState<string | null>(null)
   const lastOpened = useSubscription(lastOpenedResourcesStorageValue)
   const listId = useId()
 
@@ -238,53 +252,72 @@ export const usePromptMentions = ({
       (item) => item.connectionId
     )
   )
-  const expandable = byConnection.filter((group) => group.length > 1)
-  const trigger =
+  const isExpandable = ([
+    { connectionId },
+  ]: Arr.NonEmptyReadonlyArray<ResourceRow>) =>
+    resources.filter((item) => item.connectionId === connectionId).length > 1
+  const connectionMentions = byConnection.flatMap((group) =>
+    group.map((item) => resourceSuggestion(item, group.length).mention)
+  )
+  const resourceTrigger =
     dismissed === value
       ? null
-      : (resourceTriggerAt(
+      : resourceTriggerAt(
           value,
           caret,
-          expandable.map(([{ name }]) => name)
-        ) ??
-        chatTriggerAt(
+          byConnection.map((group) => ({
+            name: group[0].name,
+            resources: group.map(({ resource }) => resource),
+          })),
+          [...connectionMentions, ...mentions].map(({ label }) => label)
+        )
+  if (expandedId && !resourceTrigger) {
+    setExpandedId(null)
+  }
+  const expanded = getExpanded(
+    byConnection.filter(isExpandable),
+    resourceTrigger,
+    expandedId
+  )
+  const plainTrigger =
+    dismissed === value
+      ? null
+      : (chatTriggerAt(
           value,
           caret,
           chatMentions.map(({ chat }) => chat.title),
           mentions.map(({ label }) => label)
-        ) ??
-        triggerAt(value, caret))
+        ) ?? triggerAt(value, caret))
+  const trigger = expanded?.trigger ?? plainTrigger
   const query = trigger?.query ?? ''
   const known = (): PromptMention[] => [
-    ...byConnection.flatMap((group) =>
-      group.map((item) => resourceSuggestion(item, group.length).mention)
-    ),
+    ...connectionMentions,
     ...(catalog?.schemas ?? []).flatMap((schema) =>
       schema.tables.map((table) => tableMention(schema.name, table.name))
     ),
     ...chatMentions,
     ...skills.map(skillMention),
   ]
-  const expanded = trigger?.connection
-    ? expandable.filter(([{ name }]) => name === trigger.connection).flat()
-    : null
 
   const listed = (): PromptSuggestion[] => {
-    if (!trigger) {
-      return []
-    }
     if (expanded) {
       return byMatch(
         query,
-        expanded
-          .filter((item) => matchesSearch(query, item.resource))
-          .map((item) => ({
-            ...resourceSuggestion(item, expanded.length),
-            isResource: true,
-          }))
-      )
+        expanded.groups.flatMap((group) =>
+          group
+            .filter((item) => matchesSearch(query, item.resource))
+            .map((item) => ({
+              ...resourceSuggestion(item, group.length),
+              connectionLabel: expanded.groups.length > 1 ? item.label : null,
+              isResource: true,
+            }))
+        )
+      ).slice(0, MAX_SUGGESTIONS)
     }
-    if (trigger.char === '/') {
+    if (!plainTrigger) {
+      return []
+    }
+    if (plainTrigger.char === '/') {
       return byMatch(query, [
         ...COMMANDS.filter(
           ([command, label]) => commands && matchesSearch(query, command, label)
@@ -318,7 +351,7 @@ export const usePromptMentions = ({
           ? [
               {
                 ...resourceSuggestion(latest, group.length),
-                expandable: group.length > 1,
+                expandable: isExpandable(group),
               },
             ]
           : []
@@ -353,34 +386,41 @@ export const usePromptMentions = ({
   }
   const suggestions = listed()
 
-  const isOpen = !!trigger && suggestions.length > 0
+  const isOpen = !!expanded || (!!trigger && suggestions.length > 0)
   const active =
     suggestions.find(({ id }) => id === highlighted) ?? suggestions[0]
 
-  const replaceTrigger = (text: string) => {
-    if (!trigger) {
-      return
-    }
-    const nextCaret = trigger.start + text.length
-    setValue(`${value.slice(0, trigger.start)}${text}${value.slice(caret)}`)
-    setCaret(nextCaret)
+  const setText = (next: { caret: number; text: string }) => {
+    setValue(next.text)
+    setCaret(next.caret)
     requestAnimationFrame(() =>
-      textareaRef.current?.setSelectionRange(nextCaret, nextCaret)
+      textareaRef.current?.setSelectionRange(next.caret, next.caret)
     )
   }
 
   const pick = (suggestion: PromptSuggestion) => {
+    if (!trigger) {
+      return
+    }
     if (suggestion.kind === 'command') {
       onCommand?.(suggestion.command)
       return
     }
     const { label } = suggestion.mention
+    setExpandedId(null)
     posthog.capture('ai_chat_mention', { kind: suggestion.kind })
     setMentions((current) => [
       ...current.filter((mention) => mention.label !== label),
       suggestion.mention,
     ])
-    replaceTrigger(`${label} `)
+    setText(
+      replaceText(
+        value,
+        trigger.start,
+        expanded ? tokenEnd(value, caret) : caret,
+        `${label} `
+      )
+    )
   }
 
   const move = (delta: number) => {
@@ -393,24 +433,26 @@ export const usePromptMentions = ({
   }
 
   const expand = (suggestion: PromptSuggestion) => {
-    if (suggestion.kind === 'connection') {
-      replaceTrigger(`@${suggestion.mention.connection.name}/`)
+    if (suggestion.kind === 'connection' && trigger) {
+      const { connectionId, name } = suggestion.mention.connection
+      setExpandedId(connectionId)
+      setText(replaceText(value, trigger.start, caret, `@${name}/`))
       setHighlighted(suggestion.id)
     }
   }
 
   const collapse = () => {
-    replaceTrigger('@')
-    const row = expanded?.[0]
-    if (row) {
-      setHighlighted(`connection:${row.id}`)
+    if (expanded) {
+      setExpandedId(null)
+      setText(collapseTrigger(value, caret, expanded.trigger))
+      setHighlighted(`connection:${expanded.groups[0][0].id}`)
     }
   }
 
   return {
     collapse,
     expand,
-    expanded: trigger?.connection ?? null,
+    expanded: expanded?.trigger.connection ?? null,
     highlighted: active?.id ?? '',
     isOpen,
     listId,
@@ -428,11 +470,13 @@ export const usePromptMentions = ({
         expand(active)
       } else if (
         expanded &&
-        (event.key === 'Escape' || (event.key === 'ArrowLeft' && !query))
+        isCollapseKey(event.key, value, caret, expanded.trigger)
       ) {
         collapse()
-      } else if ((event.key === 'Enter' || event.key === 'Tab') && active) {
-        pick(active)
+      } else if (event.key === 'Enter' || event.key === 'Tab') {
+        if (active) {
+          pick(active)
+        }
       } else if (event.key === 'Escape') {
         setDismissed(value)
       } else {
