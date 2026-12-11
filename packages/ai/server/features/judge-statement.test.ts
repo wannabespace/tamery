@@ -38,6 +38,7 @@ test('a judge out of its limit fails at once, so the next provider judges', asyn
         proposal: '',
         request: 'Add an index',
         statement: 'create index on users (email)',
+        subject: 'statement',
         telemetry: {},
       })
     )

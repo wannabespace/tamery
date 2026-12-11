@@ -2,6 +2,7 @@ import {
   AiBrain01Icon,
   AiChat02Icon,
   DatabaseIcon,
+  FileSearchIcon,
   GlobalSearchIcon,
   HierarchyIcon,
   PlayIcon,
@@ -24,6 +25,7 @@ import { ExplainPlan, StatementPart } from '../results/statement-part'
 import { SubagentPart } from '../subagents/subagent-part'
 import { AskUserPart } from './ask-user-part'
 import type { ToolPartActions } from './chat-tool-types'
+import { FileEditPart } from './file-edit-part'
 import { getLookupDetail } from './lookup-detail'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
 import { getOwnField } from './utils'
@@ -67,6 +69,11 @@ const LABELS: Partial<
     done: 'Listed connections',
     live: 'Listing connections',
   },
+  'tool-list_files': {
+    detail: 'contains',
+    done: 'Listed files',
+    live: 'Listing files',
+  },
   'tool-list_tables': {
     detail: 'schema',
     done: 'Listed tables in',
@@ -87,11 +94,23 @@ const LABELS: Partial<
     done: 'Read an earlier chat',
     live: 'Reading an earlier chat',
   },
+  'tool-read_file': {
+    detail: 'path',
+    done: 'Read',
+    live: 'Reading',
+    object: 'a file',
+  },
   'tool-search_chats': {
     detail: 'query',
     done: 'Searched chats for',
     live: 'Searching chats for',
     object: 'a conversation',
+  },
+  'tool-search_files': {
+    detail: 'text',
+    done: 'Searched files for',
+    live: 'Searching files for',
+    object: 'a text',
   },
   'tool-search_saved_queries': {
     detail: 'query',
@@ -184,6 +203,12 @@ const getSummary = (part: ChatToolPart) => {
         'matches'
       )
     }
+    case 'tool-list_files': {
+      return plural(listAt(part.output, 'files').length, 'file')
+    }
+    case 'tool-search_files': {
+      return counted(listAt(part.output, 'matches').length, 'match', 'matches')
+    }
     case 'tool-search_saved_queries': {
       return counted(listAt(part.output, 'queries').length, 'query', 'queries')
     }
@@ -210,6 +235,11 @@ const getIcon = (part: ChatToolPart) => {
     case 'tool-search_saved_queries':
     case 'tool-search_schema': {
       return Search01Icon
+    }
+    case 'tool-list_files':
+    case 'tool-read_file':
+    case 'tool-search_files': {
+      return FileSearchIcon
     }
     case 'tool-read_chat': {
       return AiChat02Icon
@@ -288,6 +318,9 @@ export const ToolPart = ({
         status={getStatus(part, actions.isLive)}
       />
     )
+  }
+  if (part.type === 'tool-delete_file' || part.type === 'tool-edit_file') {
+    return <FileEditPart actions={actions} part={part} />
   }
   if (part.type === 'tool-ask_user') {
     return <AskUserPart actions={actions} part={part} />

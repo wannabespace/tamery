@@ -2,18 +2,14 @@ import { PlugSocketIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { McpToolResult } from '@tamery/shared/ai/mcp-servers'
 import { getMcpCallTitle } from '@tamery/shared/ai/mcp-servers'
-import { Button } from '@tamery/ui/components/button'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
-import { useMutation } from '@tanstack/react-query'
 import type { DynamicToolUIPart } from 'ai'
-import { useSubscription } from 'seitu/react'
 
 import { useMcpTool } from '~/core/user/mcp-servers'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
-import { decidedElsewhereStore } from '../session/chat-client'
+import { CallDecision, useWaitingCall } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
-import { runningMcpCallsStore } from './mcp-tool-runs'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
 /** WARN(security): The output came from another app's server; read its fields defensively. */
@@ -56,23 +52,8 @@ export const McpToolPart = ({
   part: DynamicToolUIPart
 }) => {
   const found = useMcpTool(part.toolName)
-  const isRunning = useSubscription(runningMcpCallsStore, {
-    selector: (calls) => !!calls[part.toolCallId],
-  })
-  const isDecidedElsewhere = useSubscription(decidedElsewhereStore, {
-    selector: (calls) => !!calls[part.toolCallId],
-  })
-  const decide = useMutation({
-    mutationFn: (approved: boolean) =>
-      actions.decide?.mcp({
-        approved,
-        call: {
-          input: part.input,
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
-        },
-      }) ?? Promise.resolve(),
-  })
+  const { isDecidedElsewhere, isRunning } = useWaitingCall(part.toolCallId)
+  const decide = actions.decide?.mcp
   const title = getMcpCallTitle(part, found)
   const input = JSON.stringify(part.input ?? {}, null, 2)
   const icon = <HugeiconsIcon icon={PlugSocketIcon} strokeWidth={2} />
@@ -81,7 +62,7 @@ export const McpToolPart = ({
     part.state === 'input-available' &&
     !isRunning &&
     !isDecidedElsewhere &&
-    actions.decide
+    decide
   ) {
     return (
       <ToolCard>
@@ -94,26 +75,19 @@ export const McpToolPart = ({
               : 'Only in the desktop app where it was added'
           }
           actions={
-            <>
-              <Button
-                autoFocus
-                size="xs"
-                variant="ghost-muted"
-                disabled={decide.isPending}
-                onClick={() => decide.mutate(false)}
-              >
-                Decline
-              </Button>
-              {found && (
-                <Button
-                  size="xs"
-                  disabled={decide.isPending}
-                  onClick={() => decide.mutate(true)}
-                >
-                  Run
-                </Button>
-              )}
-            </>
+            <CallDecision
+              canRun={!!found}
+              onDecide={(approved) =>
+                decide({
+                  approved,
+                  call: {
+                    input: part.input,
+                    toolCallId: part.toolCallId,
+                    toolName: part.toolName,
+                  },
+                })
+              }
+            />
           }
         />
         <CodeBlock

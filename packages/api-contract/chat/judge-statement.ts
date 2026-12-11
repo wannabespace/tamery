@@ -15,6 +15,15 @@ import { ToolCallId, UnpaidError } from './schemas'
 export const JudgeStatement = makeRpc('JudgeStatement', {
   error: Schema.Union([ConnectionResourceNotFound, ...UnpaidError]),
   payload: {
+    /** WARN(security): Desktop main sends the file change it will make, so a verdict holds only for the stored call it matches. */
+    change: Schema.optional(
+      Schema.Struct({
+        newText: Schema.NullOr(Schema.String),
+        oldText: Schema.NullOr(Schema.String),
+        path: Schema.String,
+        toolName: Schema.Literals(['delete_file', 'edit_file']),
+      })
+    ),
     chatId: Uuid7,
     providerId: Schema.optional(Uuid7),
     toolCallId: ToolCallId,

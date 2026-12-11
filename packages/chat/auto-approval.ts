@@ -133,8 +133,8 @@ export const createAutoApproval = <R>({
       outcome,
       probability: verdict?.judge === 'jev' ? verdict.probability : null,
     })
-    // WARN(race): Judged unclaimed (`write` and `skip` claim): a statement the judge cannot rate waits for Run that any window or a reload can give.
-    if (signal.aborted || !verdict) {
+    // WARN(race): Judged unclaimed (`write` and `skip` claim): a statement the judge cannot rate, or rated after a switch to Ask, waits for any window's Run.
+    if (signal.aborted || !verdict || host.approvalMode() !== 'auto') {
       forget(toolCallId)
       if (!signal.aborted) {
         host.awaitsRun?.()

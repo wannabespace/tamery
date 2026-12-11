@@ -20,7 +20,8 @@ type AnyToolCall = Parameters<
 >[0]['toolCall']
 type ToolCall = Exclude<
   AnyToolCall,
-  { dynamic: true } | { toolName: 'ask_user' | 'execute' }
+  | { dynamic: true }
+  | { toolName: 'ask_user' | 'delete_file' | 'edit_file' | 'execute' }
 >
 type HostedToolName = Exclude<ToolCall['toolName'], 'query' | 'web_search'>
 
@@ -237,7 +238,12 @@ export const createChatToolRuns = <R>({
       toolCall: AnyToolCall,
       connectionResourceId: string
     ) {
-      if (toolCall.dynamic || toolCall.toolName === 'ask_user') {
+      if (
+        toolCall.dynamic ||
+        toolCall.toolName === 'ask_user' ||
+        toolCall.toolName === 'delete_file' ||
+        toolCall.toolName === 'edit_file'
+      ) {
         return
       }
       if (toolCall.toolName === 'execute') {
@@ -265,7 +271,7 @@ export const createChatToolRuns = <R>({
         }
         return
       }
-      if (yield* claims.claimRead(chat.id, toolCall)) {
+      if (yield* claims.claimRead(chat.id, connectionResourceId, toolCall)) {
         yield* Effect.forkDetach(read(chat, toolCall, connectionResourceId), {
           startImmediately: true,
         })
@@ -304,6 +310,7 @@ export const createChatToolRuns = <R>({
     }) {
       const call = yield* (retry ? claims.retry : claims.resume)({
         chat,
+        connectionResourceId,
         part,
         transcript,
       })

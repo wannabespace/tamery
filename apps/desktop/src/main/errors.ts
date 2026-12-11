@@ -39,6 +39,11 @@ export class McpServerFailed extends Schema.TaggedError<McpServerFailed>()(
   reported
 ) {}
 
+export class FolderFailed extends Schema.TaggedError<FolderFailed>()(
+  'FolderFailed',
+  reported
+) {}
+
 /** WARN(sync): `isAgentSignedOut` matches it by message. */
 export class AgentSignedOut extends Schema.TaggedError<AgentSignedOut>()(
   'AgentSignedOut',

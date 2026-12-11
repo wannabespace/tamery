@@ -15,6 +15,7 @@ import { AgentActivity } from '../agents/agent-activity'
 import type { CopyDatabaseRequest } from '../copy-database'
 import { pickDatabaseFile } from '../dialogs/database-file'
 import { pickSshKeyFile } from '../dialogs/ssh-key-file'
+import { folders } from '../folders/folders'
 import { DeviceEncryption } from '../keys/device-encryption'
 import { Mcp } from '../mcp/mcp'
 import { mcpServers } from '../mcp/mcp-servers'
@@ -111,6 +112,7 @@ const makeElectron = Effect.gen(function* makeElectron() {
       pick: pickDatabaseFile,
     },
     deviceEncryption: yield* DeviceEncryption,
+    folders,
     localDatabases: {
       find: Effect.andThen(
         loadLocalDatabases,

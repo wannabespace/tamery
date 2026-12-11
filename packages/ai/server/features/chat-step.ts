@@ -3,7 +3,7 @@ import type { McpChatTool } from '@tamery/shared/ai/mcp-servers'
 import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/ai/mcp-servers'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { noop } from '@tamery/shared/utils'
+import { noop, omit } from '@tamery/shared/utils'
 import type {
   DataUIPart,
   InferUIMessageChunk,
@@ -29,6 +29,7 @@ import { Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import { spawnAgentInput } from '../../chat-link-tools'
+import { FILE_TOOLS } from '../../file-tools'
 import { CHAT_LIMITS } from '../../limits'
 import { formatMemory } from '../../memory'
 import type { AppUIMessage, FailedProvider } from '../../message'
@@ -104,21 +105,21 @@ const chatInstructions = (connection: ChatConnection) =>
 const SUBAGENT_INSTRUCTION =
   'You are a subagent: another agent gave you one task and sees only your final message. Do the task with your tools, then end with a complete, concise report of what you found or changed, with the exact numbers and names. Ask the user nothing; if the task cannot be done, say why in the report.'
 
-const {
-  ask_user: _ask,
-  message_chat: _message,
-  spawn_agent: _spawn,
-  ...subagentTools
-} = chatTools
+const subagentTools = omit(chatTools, [
+  ...FILE_TOOLS,
+  'ask_user',
+  'message_chat',
+  'spawn_agent',
+])
 // WARN(security): A relayed message's text must not reach other chats' data, send anything off Tamery unclicked or reach a subagent; the window fails other connections' reads.
-const {
-  message_chat: _relay,
-  read_chat: _read,
-  search_chats: _search,
-  spawn_agent: _spawnRelayed,
-  web_search: _web,
-  ...relayedTools
-} = chatTools
+const relayedTools = omit(chatTools, [
+  ...FILE_TOOLS,
+  'message_chat',
+  'read_chat',
+  'search_chats',
+  'spawn_agent',
+  'web_search',
+])
 
 const leadTools = {
   ...chatTools,
@@ -330,6 +331,7 @@ export interface ChatStepInput {
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
   failedProviders: FailedProvider[]
+  hasFolder?: boolean
   isSubagent?: boolean
   summary?: string
   connection: ChatConnection
@@ -361,6 +363,9 @@ export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
 const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
+const FOLDER_INSTRUCTION =
+  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Once you read a file, web search is off for the rest of the chat."
+
 const stepInstructions = (
   data: ChatStepInput,
   capped: keyof typeof CAPPED_INSTRUCTION | null
@@ -368,6 +373,7 @@ const stepInstructions = (
   [
     chatInstructions(data.connection),
     data.mcpTools?.length && MCP_INSTRUCTION,
+    data.hasFolder && isLeadTurn(data) && FOLDER_INSTRUCTION,
     data.isSubagent && SUBAGENT_INSTRUCTION,
     data.summary &&
       section(
@@ -379,12 +385,23 @@ const stepInstructions = (
     .filter(Boolean)
     .join('\n')
 
+const FILE_READS = new Set([
+  'tool-list_files',
+  'tool-read_file',
+  'tool-search_files',
+])
+
+// WARN(security): Once the chat holds what a file says, `web_search` is gone: its query would carry the file off Tamery unclicked.
+const hasReadFiles = (messages: AppUIMessage[]) =>
+  messages.some(({ parts }) => parts.some(({ type }) => FILE_READS.has(type)))
+
 const getTools = (data: ChatStepInput): ToolSet => {
   if (!isLeadTurn(data)) {
     return data.isSubagent ? subagentTools : relayedTools
   }
+  const tools = data.hasFolder ? leadTools : omit(leadTools, FILE_TOOLS)
   return {
-    ...leadTools,
+    ...(hasReadFiles(data.messages) ? omit(tools, ['web_search']) : tools),
     ...Object.fromEntries(
       (data.mcpTools ?? []).map(({ description, inputSchema, name, title }) => [
         name,

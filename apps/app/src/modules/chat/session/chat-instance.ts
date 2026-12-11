@@ -28,6 +28,7 @@ import {
 } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { AgentLimited, withFailedAgents } from '../agent/errors'
+import { getFolder } from '../folder/folder'
 import {
   getSkipped,
   learnReset,
@@ -175,7 +176,12 @@ const agentLimits = new Map<string, AgentLimited>()
 export const chatInstanceHost = (
   data: ChatInstanceData
 ): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
-  localTools: getLocalMcpTools,
+  local: async () => ({
+    hasFolder: !!(await runtime.runPromise(
+      getFolder(data.connectionResourceId)
+    )),
+    localTools: await getLocalMcpTools(),
+  }),
   modelPick,
   onError: (error) => {
     if (isChatBlockError(error)) {

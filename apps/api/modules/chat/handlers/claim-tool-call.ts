@@ -1,3 +1,4 @@
+import { isFileTool } from '@tamery/ai/file-tools'
 import { waitsForUser } from '@tamery/ai/message'
 import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
@@ -19,7 +20,10 @@ export const claimToolCallHandler = ChatRpcs.toLayerHandler(
       Effect.gen(function* claimToolCall() {
         const { user } = yield* CurrentSession
         yield* requirePermission('ai.chat.use')
-        if (!(yield* chatSession.owned(input.chatId, user.id))) {
+        if (
+          (isFileTool(input.toolName) && !input.files) ||
+          !(yield* chatSession.owned(input.chatId, user.id))
+        ) {
           return false
         }
         const stopped =
