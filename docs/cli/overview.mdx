@@ -72,13 +72,12 @@ Its secrets are encrypted with a key in the system keychain. Signing out stops i
 Teammates in a shared [workspace](/features/workspaces) can run a connection through your machine, for a database only your network reaches. Its secrets stay on your computer: they never see the password or connection string.
 
 1. Make sure the connection runs on your machine, or on **This computer** in the desktop app, and that your machine can run it.
-2. Click the computer icon in the connection's toolbar and check **Teammates run it here too**. You need to be an editor of the workspace.
-3. A teammate who opens the connection clicks **Ask to use it** and tells you the code it shows.
-4. Allow them on your machine only if it shows the same code: in the desktop app's dialog, or at the `tamery machine` prompt (or [`tamery machine approve`](/cli/commands#tamery-machine-approve)).
+2. Click the computer icon in the connection's toolbar and check **Teammates run it here too**. You need to be an editor of the workspace, and this app connected to that machine: the list of shared connections is kept on the machine itself.
+3. A teammate who opens the connection clicks **Connect**. Your machine doesn't ask you: it lets in any current member of the workspace Tamery vouches for, but only for the connections you shared there.
 
 For teammates, **Runs on** shows your computer and they can't change it. Through your machine they only run queries on the connections you share, and viewers only read: one read-only statement at a time, in a read-only transaction. While your machine is off, their queries fail and say your computer is offline; they never fall back to another route.
 
-Access stops when you uncheck **Teammates run it here too**, remove them from the workspace, stop being an editor, or remove them on the machine: with [`tamery machine teammates`](/cli/commands#tamery-machine-teammates), or [`tamery machine unpair-all`](/cli/commands#tamery-machine-unpair-all) for everyone.
+Access stops when you uncheck **Teammates run it here too**, remove them from the workspace, stop being an editor, or remove them on the machine with [`tamery machine teammates`](/cli/commands#tamery-machine-teammates). A teammate you remove there stays out until you let them back with the same command.
 
 ## Without a browser or terminal
 

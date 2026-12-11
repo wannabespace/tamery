@@ -18,7 +18,7 @@ import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { MACHINE_LINK_HOST, machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
-import { Context, Effect, Result } from 'effect'
+import { Context, Effect, Option, Result } from 'effect'
 
 import { Analytics } from '../analytics'
 import { Api } from '../api'
@@ -33,13 +33,10 @@ import { BrowserId } from './middleware'
 import { pairings } from './pairings'
 import { readsOnly } from './reads-only'
 import { MachineRpcs } from './rpcs'
+import { sharedConnections } from './shared-connections'
 
 export interface Approver {
-  ask: (request: {
-    code: string
-    label: string
-    teammate: string | null
-  }) => Effect.Effect<boolean>
+  ask: (request: { code: string; label: string }) => Effect.Effect<boolean>
   isFull: () => boolean
 }
 
@@ -89,19 +86,23 @@ export const machineHandlers = MachineRpcs.toLayer(
     })
 
     // WARN(security): Asked of Tamery on every call, so leaving the workspace, a role change or unsharing stops a teammate at once.
+    const askTeammateAccess = (teammateId: string, connectionId: string) =>
+      api.rpc
+        .GetTeammateAccess({
+          connectionId,
+          machineId: machine.id,
+          userId: teammateId,
+        })
+        .pipe(Effect.orElseSucceed(() => null))
+
     const getTeammateAccess = Effect.fn(function* getTeammateAccess(
       teammateId: string,
       input: ConnectionInput
     ) {
       const access =
-        'connectionId' in input
-          ? yield* api.rpc
-              .GetTeammateAccess({
-                connectionId: input.connectionId,
-                machineId: machine.id,
-                userId: teammateId,
-              })
-              .pipe(Effect.orElseSucceed(() => null))
+        'connectionId' in input &&
+        sharedConnections.list().includes(input.connectionId)
+          ? yield* askTeammateAccess(teammateId, input.connectionId)
           : null
       if (!access) {
         return yield* new NotFound({
@@ -216,7 +217,7 @@ export const machineHandlers = MachineRpcs.toLayer(
             return yield* new OtherAccount()
           }
           // WARN(race): Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
-          if (machine.approver.isFull()) {
+          if (input.userId === machine.userId && machine.approver.isFull()) {
             return yield* new PairingDeclined()
           }
           const origin = machine.origin(headers.get('host'))
@@ -230,7 +231,6 @@ export const machineHandlers = MachineRpcs.toLayer(
             return yield* new NotAttested()
           }
           const user = attested.success
-          // WARN(security): Teammates pair only over the link, where Tamery lets through only members a connection here is shared with.
           if (!user || (user.id !== machine.userId && !isLinked)) {
             return yield* new OtherAccount()
           }
@@ -238,6 +238,25 @@ export const machineHandlers = MachineRpcs.toLayer(
             user.id === machine.userId
               ? null
               : { id: user.id, label: `${user.name} (${user.email})` }
+          // WARN(security): Tamery may vouch a teammate in, but only for a connection the owner shared on this machine.
+          if (
+            teammate &&
+            (pairings.isRemoved(teammate.id) ||
+              Option.isNone(
+                yield* Effect.findFirst(
+                  sharedConnections.list(),
+                  (connectionId: string) =>
+                    Effect.map(
+                      askTeammateAccess(teammate.id, connectionId),
+                      (access) => access !== null
+                    )
+                )
+              ))
+          ) {
+            return yield* new NotFound({
+              message: 'Nothing on this computer is shared with you.',
+            })
+          }
           const attestedHere = yield* Effect.result(
             api.rpc.AttestMachine({ nonce: input.nonce, origin })
           )
@@ -245,27 +264,32 @@ export const machineHandlers = MachineRpcs.toLayer(
             return yield* new NotAttested()
           }
           const label = input.label || UNNAMED_BROWSER
+          if (teammate) {
+            yield* analytics.capture('machine_teammate_paired', {})
+            log.success(`Let in your teammate ${paint.bold(teammate.label)}.`)
+            return { ...pairings.add(label, teammate), info: yield* getInfo }
+          }
           const allowed = yield* machine.approver.ask({
             code: isLinked
               ? machineLink.code(input.browserNonce, machine.linkKey)
               : challenge.getUserCode(input.browserNonce),
             label,
-            teammate: teammate?.label ?? null,
           })
-          yield* analytics.capture('machine_pair_answered', {
-            allowed,
-            teammate: !!teammate,
-          })
-          const who = paint.bold(teammate?.label ?? label)
+          yield* analytics.capture('machine_pair_answered', { allowed })
           if (!allowed) {
-            log.info(`Did not allow ${who}.`)
+            log.info(`Did not allow ${paint.bold(label)}.`)
             return yield* new PairingDeclined()
           }
-          log.success(`Allowed ${who}.`)
-          return { ...pairings.add(label, teammate), info: yield* getInfo }
+          log.success(`Allowed ${paint.bold(label)}.`)
+          return { ...pairings.add(label, null), info: yield* getInfo }
         }),
       SaveSecrets: (input) =>
         connections.save(input, allowAll).pipe(Effect.asVoid),
+      ShareConnection: ({ connectionId, shared }) =>
+        Effect.gen(function* shareConnection() {
+          sharedConnections.set(connectionId, shared)
+          yield* analytics.capture('machine_connection_shared', { shared })
+        }),
       TrustHostKey: (input) => Effect.sync(() => hostKeys.trust(input)),
       UnpairBrowser: () =>
         Effect.andThen(BrowserId, (browserId) =>

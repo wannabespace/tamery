@@ -1,5 +1,11 @@
 import { Buffer } from 'node:buffer'
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { machineKey } from '@tamery/shared/machine'
@@ -19,7 +25,19 @@ const decodeBrowserFile = Schema.decodeUnknownSync(
   )
 )
 
+const decodeRemovedFile = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ label: Schema.String, userId: Schema.String })
+  )
+)
+
 const BEARER_PREFIX = 'Bearer '
+
+const getRemovedFile = (userId: string) =>
+  path.join(
+    configFiles.removedTeammates,
+    `${createHash('sha256').update(userId).digest('hex')}.json`
+  )
 
 const getFile = (browserId: string) =>
   path.join(configFiles.browsers, `${browserId}.json`)
@@ -62,5 +80,21 @@ export const pairings = {
   labels: () =>
     readBrowsers().flatMap(({ label, teammate }) => (teammate ? [] : [label])),
   remove: (browserId: string) => configFiles.remove(getFile(browserId)),
+  /** WARN(security): Kept apart from the pairings, as Tamery would otherwise vouch a removed teammate straight back in. */
+  removeTeammate: ({ id, label }: typeof Teammate.Type) => {
+    configFiles.write(getRemovedFile(id), JSON.stringify({ label, userId: id }))
+    for (const browser of readBrowsers()) {
+      if (browser.teammate?.id === id) {
+        configFiles.remove(getFile(browser.id))
+      }
+    }
+  },
+  allowTeammate: (userId: string) => configFiles.remove(getRemovedFile(userId)),
+  isRemoved: (userId: string) => fs.existsSync(getRemovedFile(userId)),
+  removedTeammates: () =>
+    configFiles
+      .readAll(configFiles.removedTeammates, decodeRemovedFile)
+      .map(({ label, userId }) => ({ id: userId, label })),
   reset: () => configFiles.remove(configFiles.browsers),
+  resetTeammates: () => configFiles.remove(configFiles.removedTeammates),
 }

@@ -19,8 +19,8 @@ export const TeammateSharingItem = ({
       <span className="flex flex-col">
         <span>Teammates run it here too</span>
         <span className="text-muted-foreground text-xs">
-          Through <span data-mask>{sharing.machineName}</span>, once you allow
-          each one there.
+          Through <span data-mask>{sharing.machineName}</span>. Workspace
+          members connect without asking you.
         </span>
       </span>
     </DropdownMenuCheckboxItem>

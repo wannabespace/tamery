@@ -233,6 +233,7 @@ contextBridge.exposeInMainWorld('electron', {
       'forget',
       'renew',
       'setPublicUrl',
+      'share',
       'status',
       'turnOff',
       'turnOn',

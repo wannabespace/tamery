@@ -1,8 +1,11 @@
+import type { MachineId } from '@tamery/shared/machine'
+import { machineIdSchema } from '@tamery/shared/machine'
 import {
   EDITOR_ROLES,
   isDefaultWorkspaceMetadata,
 } from '@tamery/shared/workspace'
 import { eq, useLiveQuery } from '@tanstack/react-db'
+import { toast } from 'sonner'
 
 import { posthog } from '~/core/analytics/posthog'
 import {
@@ -10,6 +13,7 @@ import {
   mutateOffline,
   useCollections,
 } from '~/core/collections'
+import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import {
   isMachine,
@@ -18,14 +22,26 @@ import {
   useMachines,
   useThisMachineId,
 } from '~/core/runtime/machine/pairing'
+import { runtime } from '~/core/runtime/runtime'
 
-const setTeammateMachine = (connectionId: string, machineId: string | null) => {
+const setTeammateMachine = async ({
+  connectionId,
+  machineId,
+  shared,
+}: {
+  connectionId: string
+  machineId: MachineId
+  shared: boolean
+}) => {
+  await runtime.runPromise(
+    machine.shareConnection({ connectionId, machineId, shared })
+  )
   mutateOffline(() => {
     getCollections().connectionsCollection.update(connectionId, (draft) => {
-      draft.workspaceMachineId = machineId
+      draft.workspaceMachineId = shared ? machineId : null
     })
   })
-  posthog.capture('connection_teammates_set', { shared: machineId !== null })
+  posthog.capture('connection_teammates_set', { shared })
 }
 
 const getOwnMachineId = (runsOn: RunsOn, thisMachineId: string | null) => {
@@ -81,10 +97,15 @@ export const useTeammateSharing = (connectionId: string | null) => {
   return {
     isShared: shared === machineId,
     machineName,
-    toggle: () =>
-      setTeammateMachine(
-        connection.id,
-        shared === machineId ? null : machineId
-      ),
+    toggle: () => {
+      toast.promise(
+        setTeammateMachine({
+          connectionId: connection.id,
+          machineId: machineIdSchema.parse(machineId),
+          shared: shared !== machineId,
+        }),
+        { error: (error: Error) => error.message }
+      )
+    },
   }
 }

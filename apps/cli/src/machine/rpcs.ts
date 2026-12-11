@@ -52,7 +52,7 @@ export const GreetMachine = makeRpc('GreetMachine', {
 
 /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
 export const PairBrowser = makeRpc('PairBrowser', {
-  error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
+  error: Schema.Union([NotAttested, NotFound, OtherAccount, PairingDeclined]),
   payload: {
     browserNonce: Nonce,
     label: Schema.String.check(Schema.isMaxLength(MAX_LABEL_LENGTH)).pipe(
@@ -84,6 +84,10 @@ export const TrustHostKey = makeRpc('TrustHostKey', {
 }).middleware(Paired)
 
 export const UnpairBrowser = makeRpc('UnpairBrowser', {}).middleware(Paired)
+
+export const ShareConnection = makeRpc('ShareConnection', {
+  payload: { connectionId: Uuid7, shared: Schema.Boolean },
+}).middleware(Paired)
 
 export const FindLocalDatabases = makeRpc('FindLocalDatabases', {
   success: Schema.Array(
@@ -143,6 +147,7 @@ export const MachineRpcs = RpcGroup.make(
   SaveSecrets,
   TrustHostKey,
   UnpairBrowser,
+  ShareConnection,
   FindLocalDatabases,
   KeepFoundPassword,
   ListLocalSkills

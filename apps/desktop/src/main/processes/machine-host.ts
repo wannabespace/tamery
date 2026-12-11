@@ -5,8 +5,10 @@ import path from 'node:path'
 import process from 'node:process'
 
 import { configFiles } from '@tamery/cli/src/config-files'
+import { sharedConnectionsIn } from '@tamery/cli/src/machine/shared-connections'
 import type { VaultAccount } from '@tamery/cli/src/vault'
 import { PORTS } from '@tamery/shared/net/ports'
+import { Uuid7 } from '@tamery/shared/schemas'
 import {
   Context,
   Deferred,
@@ -19,6 +21,7 @@ import {
   Option,
   Redacted,
   Result,
+  Schema,
   Semaphore,
   Stream,
 } from 'effect'
@@ -61,6 +64,8 @@ export type MachineState =
   | { status: 'on'; registerError: string | null; url: string }
 
 /** WARN(contract): Its own folder, never the CLI's, so a `tamery logout` there never signs this app's machine out. */
+const isConnectionId = Schema.is(Uuid7)
+
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
 
 const getVaultKey = Effect.gen(function* getVaultKey() {
@@ -82,15 +87,7 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   return key
 })
 
-const askApproval = ({
-  code,
-  label,
-  teammate,
-}: {
-  code: string
-  label: string
-  teammate: string | null
-}) =>
+const askApproval = ({ code, label }: { code: string; label: string }) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -105,12 +102,8 @@ const askApproval = ({
         buttons: ['Don’t Allow', 'Allow'],
         cancelId: 0,
         defaultId: 0,
-        detail: teammate
-          ? `Allow ${teammate} to run queries through this computer on the connections you let teammates use? Only if their Tamery shows ${code}.`
-          : `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
-        message: teammate
-          ? 'Allow a teammate to use this computer?'
-          : 'Allow a browser to use this computer?',
+        detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
+        message: 'Allow a browser to use this computer?',
         signal,
         type: 'question',
       } satisfies MessageBoxOptions)
@@ -351,6 +344,22 @@ const make = Effect.gen(function* makeMachineHost() {
             })
           )
         )
+      }),
+    /** WARN(security): Only this app's own user, from main, adds to what teammates may run here. */
+    share: ({
+      connectionId,
+      shared,
+    }: {
+      connectionId: string
+      shared: boolean
+    }) =>
+      Effect.sync(() => {
+        if (!isConnectionId(connectionId)) {
+          throw new Error('Not a connection id.')
+        }
+        sharedConnectionsIn(
+          path.join(getConfigDir(), path.basename(configFiles.shared))
+        ).set(connectionId, shared)
       }),
     renew: (account: VaultAccount) =>
       turn.withPermit(

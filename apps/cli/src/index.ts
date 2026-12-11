@@ -114,7 +114,7 @@ const machineCommand = defineCommand({
     teammates: defineCommand({
       meta: {
         description:
-          'See and remove the teammates who run queries through this computer',
+          'Remove, or let back, the teammates who run queries through this computer',
         name: 'tamery machine teammates',
       },
       run: reportingErrors(() => teammates),

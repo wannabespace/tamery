@@ -353,6 +353,31 @@ export const machine = {
     posthog.capture('machine_secrets_saved')
     return true
   }),
+  /** WARN(security): The machine's own list bounds what teammates run there, so it changes before the synced route does. */
+  shareConnection: Effect.fn(function* shareConnection({
+    connectionId,
+    machineId,
+    shared,
+  }: {
+    connectionId: string
+    machineId: MachineId
+    shared: boolean
+  }) {
+    if (window.electron && machineId === getThisMachineId()) {
+      const { share } = window.electron.machine
+      return yield* Effect.tryPromise({
+        catch: toError,
+        try: () => share({ connectionId, shared }),
+      })
+    }
+    const pairing = machinePairings.get()[machineId]
+    if (!pairing) {
+      return yield* new PairingFailed({
+        message: 'Connect this app to that machine first.',
+      })
+    }
+    yield* getPairedClient(pairing).ShareConnection({ connectionId, shared })
+  }),
   /** WARN(security): Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,
   unpairAll: () =>

@@ -53,7 +53,9 @@ export const configFiles = {
           })
       : [],
   remove: (file: string) => fs.rmSync(file, { force: true, recursive: true }),
+  removedTeammates: path.join(CONFIG_DIR, 'machine-removed-teammates'),
   requests: path.join(CONFIG_DIR, 'machine-requests'),
+  shared: path.join(CONFIG_DIR, 'machine-shared'),
   vault: path.join(CONFIG_DIR, 'machine-secrets.json'),
   write: (file: string, data: string) => {
     fs.renameSync(writeTemporary(file, data), file)

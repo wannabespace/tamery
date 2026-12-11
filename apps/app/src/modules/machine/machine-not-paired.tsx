@@ -33,22 +33,17 @@ export const MachineNotPaired = ({ route }: { route: MachineRoute }) => {
 
   let description = route.isTeammate ? (
     <>
-      <span data-mask>{owner}</span> lets teammates run this connection on their
-      computer. Ask to use it, and they allow this app there once.
+      <span data-mask>{owner}</span> runs this connection for the workspace on
+      their computer, and its password stays there. Connect to run queries
+      through it.
     </>
   ) : (
     <>Connect this app to {name} to run this connection’s queries there.</>
   )
   if (connect.error) {
     description = <FetchingReason reason={connect.error.message} />
-  } else if (connect.code) {
-    description = route.isTeammate ? (
-      <>
-        Tell <span data-mask>{owner}</span> this code:{' '}
-        <InlineCode>{connect.code}</InlineCode>. They allow this app only if
-        their computer shows it.
-      </>
-    ) : (
+  } else if (connect.code && !route.isTeammate) {
+    description = (
       <>
         Allow this app on {name} only if it shows{' '}
         <InlineCode>{connect.code}</InlineCode>.
@@ -98,9 +93,7 @@ export const MachineNotPaired = ({ route }: { route: MachineRoute }) => {
             }
             onClick={() => connect.connect()}
           >
-            <LoadingContent loading={connect.isPending}>
-              {route.isTeammate ? 'Ask to use it' : 'Connect'}
-            </LoadingContent>
+            <LoadingContent loading={connect.isPending}>Connect</LoadingContent>
           </Button>
         </div>
       </IconEmpty>

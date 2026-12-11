@@ -1162,38 +1162,37 @@ const onFull = (query: string) => ({
   query,
 })
 
+const share = (connectionId: string, shared: boolean) =>
+  createClient(paired.secret).ShareConnection({ connectionId, shared })
+
 describe('teammates', () => {
   const TEAMMATE_ID = 'teammate-1'
   const pairTeammate = async () => {
-    const [pairing, request] = await Promise.all([
-      pairOverLink(TEAMMATE_ID),
-      answer(true),
-    ])
-    return { pairing, request }
+    await share(ids.full, true)
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    return pairOverLink(TEAMMATE_ID)
   }
 
-  afterEach(() => teammateAccess.clear())
+  afterEach(async () => {
+    teammateAccess.clear()
+    await Promise.all([share(ids.full, false), share(ids.unsaved, false)])
+  })
 
-  test('a teammate pairs only over the link, and the machine asks about them by name', async () => {
+  test('a teammate Tamery vouches for pairs over the link without a question, only for what the owner shared here', async () => {
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    await expectError(pairOverLink(TEAMMATE_ID), 'NotFound')
     attesters.set(`${machineUrl} ${machineKey.nonce()}`, TEAMMATE_ID)
     await expectError(requestAccess({ userId: TEAMMATE_ID }), 'OtherAccount')
-    const { request } = await pairTeammate()
-    expect(request?.question).toContain(
-      `teammate ${TEAMMATE_ID} (${TEAMMATE_ID}@example.com)`
-    )
+    await pairTeammate()
+    expect(approvals.waiting()).toHaveLength(0)
     expect(pairings.teammates()).toContainEqual(
       expect.objectContaining({ id: TEAMMATE_ID })
     )
   })
 
   test('a teammate runs queries only on connections shared with them, and reads only with a read role', async () => {
-    const { pairing } = await pairTeammate()
-    const client = createLinkedClient(pairing.secret)
-    await expectError(
-      client.ExecuteQuery(onFull('select 1 as one')),
-      'NotFound'
-    )
-    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    const { secret } = await pairTeammate()
+    const client = createLinkedClient(secret)
     const { result } = await client.ExecuteQuery(onFull('select 1 as one'))
     expect(JSON.stringify(result)).toContain('one')
     teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'read')
@@ -1201,6 +1200,7 @@ describe('teammates', () => {
       client.ExecuteQuery(onFull('create table written (a)')),
       'BadRequest'
     )
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.noPassword}`, 'write')
     await expectError(
       client.ExecuteQuery({
         ...onFull('select 1'),
@@ -1208,16 +1208,22 @@ describe('teammates', () => {
       }),
       'NotFound'
     )
+    await share(ids.full, false)
+    await expectError(client.ExecuteQuery(onFull('select 1')), 'NotFound')
+    await share(ids.full, true)
     teammateAccess.clear()
     await expectError(client.ExecuteQuery(onFull('select 1')), 'NotFound')
   })
 
   test('a teammate reaches no other call, nor the machine outside the link', async () => {
-    const { pairing } = await pairTeammate()
-    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
-    const client = createLinkedClient(pairing.secret)
+    const { secret } = await pairTeammate()
+    const client = createLinkedClient(secret)
     await expectError(client.FindLocalDatabases(), 'Unauthorized')
     await expectError(client.ListLocalSkills(), 'Unauthorized')
+    await expectError(
+      client.ShareConnection({ connectionId: ids.unsaved, shared: true }),
+      'Unauthorized'
+    )
     await expectError(
       client.SaveSecrets({
         connectionId: ids.full,
@@ -1226,19 +1232,20 @@ describe('teammates', () => {
       'Unauthorized'
     )
     await expectError(
-      createClient(pairing.secret).ExecuteQuery(onFull('select 1')),
+      createClient(secret).ExecuteQuery(onFull('select 1')),
       'Unauthorized'
     )
     await expect(
-      createLegacyClient(pairing.secret).localSkills.list()
+      createLegacyClient(secret).localSkills.list()
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   test('a teammate never answers what only the owner can', async () => {
-    const { pairing } = await pairTeammate()
+    const { secret } = await pairTeammate()
+    await share(ids.unsaved, true)
     teammateAccess.set(`${TEAMMATE_ID} ${ids.unsaved}`, 'write')
     await expectError(
-      createLinkedClient(pairing.secret).ExecuteQuery({
+      createLinkedClient(secret).ExecuteQuery({
         ...onFull('select 1'),
         connectionId: ids.unsaved,
       }),
@@ -1246,14 +1253,16 @@ describe('teammates', () => {
     )
   })
 
-  test('a teammate removed on the machine is refused from then on', async () => {
-    const { pairing } = await pairTeammate()
-    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
-    pairings.remove(pairing.browserId)
+  test('a teammate removed on the machine stays out, though Tamery still vouches for them, until let back', async () => {
+    const pairing = await pairTeammate()
+    pairings.removeTeammate({ id: TEAMMATE_ID, label: 'Teammate' })
     await expectError(
       createLinkedClient(pairing.secret).ExecuteQuery(onFull('select 1')),
       'Unauthorized'
     )
+    await expectError(pairOverLink(TEAMMATE_ID), 'NotFound')
+    pairings.allowTeammate(TEAMMATE_ID)
+    await pairOverLink(TEAMMATE_ID)
   })
 })
 

@@ -40,18 +40,14 @@ export const approvals = {
   ask: Effect.fn(function* ask({
     code,
     label,
-    teammate,
   }: {
     code: string
     label: string
-    teammate: string | null
   }) {
     if (isFull()) {
       return false
     }
-    const question = teammate
-      ? `Allow your teammate ${paint.bold(teammate)} to run queries through this computer on the connections you let teammates use? Only if their Tamery shows ${paint.bold(code)}.`
-      : `Allow ${paint.bold(label)} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${paint.bold(code)}.`
+    const question = `Allow ${paint.bold(label)} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${paint.bold(code)}.`
     const id = randomUUID()
     const files = getFiles(id)
     configFiles.write(files.request, JSON.stringify({ question }))

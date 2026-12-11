@@ -24,9 +24,9 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Machine
 
-- A connection runs where its user chose (**Runs on**, per user), for teammates on its owner's machine (`workspaceMachineId`). **Turn off** is checked in main, so no renderer call starts it.
-- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Pairing needs approval at the machine.
-- **Teammates** pair only over the link, matching the code they read out, get only `TEAMMATE_RPCS` and, as viewers, only read.
+- A connection runs where its user chose (**Runs on**, per user); a teammate's on `workspaceMachineId`. **Turn off** is checked in main, so no renderer call starts it.
+- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Owner pairings need approval.
+- **Teammates** pair via the link unasked if Tamery vouches them for a connection in the machine's owner-set `sharedConnections` (accepted; it never adds one); get only `TEAMMATE_RPCS`; viewers only read.
 - Machine and CLI commands are separate processes: state is one file per entry, re-read on every call.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
