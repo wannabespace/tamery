@@ -48,6 +48,7 @@ export const settingsSections = [
     icon: UserCircleIcon,
     label: 'Account',
     keywords: [
+      'Profile',
       'Sessions',
       'Sign out other devices',
       'Devices',
