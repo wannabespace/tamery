@@ -2,6 +2,7 @@ import { eq, useLiveQuery } from '@tanstack/react-db'
 
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
+import { useRunsOnMachines } from '~/core/machine/runs-on'
 
 export const useSavedQueries = (workspaceId: string | null) => {
   const {
@@ -10,6 +11,7 @@ export const useSavedQueries = (workspaceId: string | null) => {
     connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
+  const getRunsOn = useRunsOnMachines()
   const { data } = useLiveQuery({
     query: (q) =>
       workspaceId
@@ -36,7 +38,11 @@ export const useSavedQueries = (workspaceId: string | null) => {
 
   return (data ?? []).map(({ string = null, ...row }) => ({
     ...row,
-    availability: getAvailability(row.connection, string),
+    availability: getAvailability(
+      row.connection,
+      string,
+      getRunsOn(row.connection.id)
+    ),
   }))
 }
 
@@ -47,6 +53,7 @@ export const useSavedQuery = (id: string) => {
     connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
+  const getRunsOn = useRunsOnMachines()
   const { data } = useLiveQuery({
     query: (q) =>
       q
@@ -71,5 +78,12 @@ export const useSavedQuery = (id: string) => {
     return null
   }
   const { string = null, ...row } = data
-  return { ...row, availability: getAvailability(row.connection, string) }
+  return {
+    ...row,
+    availability: getAvailability(
+      row.connection,
+      string,
+      getRunsOn(row.connection.id)
+    ),
+  }
 }

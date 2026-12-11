@@ -19,6 +19,7 @@ import { getCollections } from '../collections'
 import type { Connection } from '../connection/sync'
 import type { EngineFailure, EngineTarget } from '../engine'
 import { Engine } from '../engine'
+import { getRunsOnMachine } from '../machine/runs-on'
 import { activeWorkspaceId } from '../storage/preferences'
 import { getUnreachableMessage } from './reachability'
 
@@ -79,6 +80,18 @@ const resolveTarget = Effect.fn(function* resolveTarget({
     return yield* new ToolCallRefused({
       message: `"${connection.name}" has no open resource "${resourceName}". ${openResources(connectionId)} The user can open another in Tamery.`,
     })
+  }
+  const machine = getRunsOnMachine(connectionId)?.pairing
+  if (machine) {
+    return {
+      connection,
+      target: {
+        connectionId,
+        machine,
+        resourceName,
+        type: connection.type,
+      } satisfies EngineTarget,
+    }
   }
   const connectionString = yield* connectionStringsCollection.utils
     .decrypt(connectionId)

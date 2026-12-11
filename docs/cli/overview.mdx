@@ -58,6 +58,18 @@ Picking a machine this browser isn't connected to connects it, with the same cod
 - The trash button removes a machine from your account and disconnects every tab and device. A machine that still runs shows up again. Connections set to run on it wait until you pick another **Runs on**.
 - [`tamery machine unpair-all`](/cli/commands#tamery-machine-unpair-all) disconnects every browser. [`tamery logout`](/cli/commands#tamery-logout) removes the machine from your account.
 
+## On iPhone
+
+The iPhone app runs a connection on a machine when its **Runs on**, chosen in the web or desktop app, names that machine. **This computer** set in the desktop app stays on that computer and does not reach the phone.
+
+1. Open **Settings → Machines** on the iPhone and tap the machine.
+2. Allow it on the machine only if the code it shows matches the one under the machine's name on the iPhone.
+3. Tap **It Showed This Code** when the iPhone asks.
+
+Each machine shows **Connected**, **Offline** or **Not connected**, and so does a connection's **Runs on** row. If the machine is offline, the connection's queries fail; they never run on the phone or in the cloud instead. A connection that runs on a machine the iPhone isn't connected to shows **Connect machine**.
+
+The iPhone reaches a machine only through Tamery's [end-to-end encrypted link](/connections/security#how-your-devices-reach-a-machine), never at its address, so the machine needs a recent Tamery. The iPhone keeps each pairing in its keychain. Tap a connected machine to disconnect it; signing out disconnects every machine. When a machine asks for details or a choice, such as a missing password or a new SSH host key, answer it once from the web or desktop app.
+
 ## The desktop app as a machine
 
 The desktop app is a machine too, without the CLI. Once you sign in, it appears as `<hostname> (desktop app)` at `http://127.0.0.1:26382`, and in **Settings → Machines** as **This computer**. It serves while Tamery runs, even with every window closed; on Windows and Linux, only while the [MCP server](/mcp/overview) is on. **Turn off** stops it until you click **Turn on**.

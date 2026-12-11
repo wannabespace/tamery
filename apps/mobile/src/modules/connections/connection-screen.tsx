@@ -14,6 +14,7 @@ import { StatusPill } from '~/ui/status-pill'
 import { Text } from '~/ui/text'
 import { space } from '~/ui/theme'
 
+import { MachineStatusPill } from '../machines/machine-status-pill'
 import { ConnectionNotFound } from './connection-not-found'
 import { DetailsForm } from './details-form'
 import { getEngineLabel } from './engine-label'
@@ -21,7 +22,7 @@ import { useConnection } from './use-connection'
 
 export const ConnectionScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { availability, connection, string } = useConnection(id)
+  const { availability, connection, runsOn, string } = useConnection(id)
 
   if (!connection || !availability) {
     return <ConnectionNotFound />
@@ -53,6 +54,13 @@ export const ConnectionScreen = () => {
           title="Address"
           value={string?.displayUrl ?? '—'}
         />
+        {runsOn ? (
+          <ListRow
+            accessory={<MachineStatusPill pairing={runsOn.pairing} />}
+            title="Runs on"
+            value={runsOn.name}
+          />
+        ) : null}
         <ListRow
           separated={false}
           title="Synced as"

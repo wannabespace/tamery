@@ -8,6 +8,7 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
 import type { NotOnPhone } from '../engine/errors'
+import type { RunsOnMachine } from '../machine/runs-on'
 import type { Connection } from './sync'
 
 const FILE_DIALECTS: ReadonlySet<Dialect> = new Set([
@@ -20,6 +21,7 @@ export type Availability =
   | { status: 'resolving' }
   | { status: 'needs-password' }
   | { status: 'needs-string' }
+  | { status: 'needs-machine' }
   | { reason: NotOnPhone['reason']; status: 'unsupported' }
 
 type AvailabilityConnection = Pick<
@@ -62,8 +64,13 @@ export const getAvailability = (
     | 'isPasswordPopulated'
     | 'missingSecrets'
     | 'usesSsh'
-  > | null
+  > | null,
+  runsOn: RunsOnMachine | null = null
 ): Availability => {
+  // WARN(security): A connection that runs on a machine goes there by id: the machine opens it with its own string, never this iPhone's.
+  if (runsOn) {
+    return runsOn.pairing ? { status: 'ready' } : { status: 'needs-machine' }
+  }
   // WARN(security): Without a string, a file engine no provider hosts is taken for a file; a string decides by its host.
   const reason = getRefusal(
     connection,
@@ -101,6 +108,12 @@ export const AVAILABILITY_LABELS: Record<
   'needs-password': {
     detail: 'Enter the password to open this connection on this iPhone.',
     label: 'Needs password',
+    tone: 'warning',
+  },
+  'needs-machine': {
+    detail:
+      'This connection runs on one of your computers. Connect this iPhone to that machine in Settings → Machines.',
+    label: 'Connect machine',
     tone: 'warning',
   },
   'needs-string': {

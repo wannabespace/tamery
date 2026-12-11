@@ -116,3 +116,41 @@ test('a string missing secrets must be entered in full', () => {
     getAvailability(connection(), string({ missingSecrets: ['access_token'] }))
   ).toEqual({ status: 'needs-string' })
 })
+
+const runsOn = (paired: boolean) => ({
+  machineId: 'm1',
+  name: 'Work laptop',
+  pairing: paired
+    ? {
+        browserId: 'b1',
+        key: 'k',
+        machineId: 'm1',
+        name: 'Work laptop',
+        secret: 's',
+      }
+    : null,
+})
+
+test('a connection that runs on a paired machine is ready without any string on this iPhone', () => {
+  expect(
+    getAvailability(
+      connection({
+        syncType: SyncType.CloudWithoutConnectionString,
+        type: ConnectionType.MongoDB,
+      }),
+      null,
+      runsOn(true)
+    )
+  ).toEqual({ status: 'ready' })
+  expect(
+    getAvailability(connection(), string({ usesSsh: true }), runsOn(true))
+  ).toEqual({
+    status: 'ready',
+  })
+})
+
+test('a connection that runs on a machine this iPhone has not connected asks to connect it', () => {
+  expect(getAvailability(connection(), string(), runsOn(false))).toEqual({
+    status: 'needs-machine',
+  })
+})

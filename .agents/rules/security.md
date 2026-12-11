@@ -29,7 +29,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - Machine and CLI commands are separate processes: state is one file per entry, re-read on every call; a `machine-requests/` answer is created once, so the first stands.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
-- Link traps: `WARN(security)` in `machine-link.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`.
+- Link traps: `WARN(security)` in `machine-link.ts`, `machine-pairing.ts`, CLI `handlers.ts`, API `link.ts`.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
@@ -37,7 +37,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
-- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link (Link traps): `info.id` checked, user confirms its code.
+- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link: `info.id` checked, user confirms its code.
 - **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the same user and origin. Before that only label, user id and nonces reach the machine.
 - **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. A machine below `MACHINE_PROTOCOL` is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
@@ -53,7 +53,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Device key
 
-- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
+- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token, pairings), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
 - **A device keeps its starting key** until sign-out; `fullSignOut` resets it only after collections are cleared.
 - Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
 - A refused keychain read fails `KeychainLocked`, never `DeviceKeyUnusable` (that signs out and orphans every string). A decrypted string stays `Redacted` until a promise boundary or parser needs it.

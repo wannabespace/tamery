@@ -7,11 +7,13 @@ import {
 } from '../connection/availability'
 import type { Connection } from '../connection/sync'
 import { REFUSALS } from '../engine/errors'
+import { getRunsOnMachine } from '../machine/runs-on'
 
 export const getUnreachableMessage = (connection: Connection) => {
   const availability = getAvailability(
     connection,
-    getCollections().connectionStringsCollection.get(connection.id) ?? null
+    getCollections().connectionStringsCollection.get(connection.id) ?? null,
+    getRunsOnMachine(connection.id)
   )
   switch (availability.status) {
     case 'ready':

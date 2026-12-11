@@ -54,6 +54,7 @@ const { signIn } = await import('./sign-in')
 const { SignInBrowser } = await import('./sign-in-browser')
 const { signOut } = await import('./sign-out')
 const { ApiClient } = await import('../api/api')
+const { MachineClients } = await import('../machine/client')
 const { bearerToken } = await import('./token')
 
 const stubFetch = (response: () => Response | Promise<Response>) => {
@@ -91,7 +92,8 @@ const signingOut = (token: string | null | 'locked') =>
   signOut('Signed out elsewhere').pipe(
     Effect.provide(keychainWith(token)),
     Effect.provide(Layer.succeed(DeviceEncryption, {} as never)),
-    Effect.provide(Layer.succeed(Engine, { reset: Effect.void } as never))
+    Effect.provide(Layer.succeed(Engine, { reset: Effect.void } as never)),
+    Effect.provide(Layer.succeed(MachineClients, {} as never))
   )
 
 beforeEach(() => {

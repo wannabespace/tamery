@@ -10,8 +10,10 @@ const strings = new Map<string, unknown>()
 void mock.module('../collections', () => ({
   cleanCollections: () => null,
   getCollections: () => ({
+    connectionMachinesCollection: { toArray: [] },
     connectionStringsCollection: { get: (id: string) => strings.get(id) },
     connectionsCollection: { get: (id: string) => connections.get(id) },
+    machinesCollection: { toArray: [] },
   }),
   resetCollections: () => null,
 }))

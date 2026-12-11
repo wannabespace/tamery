@@ -13,6 +13,7 @@ import { Screen } from '~/ui/screen'
 import { Text } from '~/ui/text'
 import { space, useTheme } from '~/ui/theme'
 
+import { MachinesSection } from '../machines/machines-section'
 import { useSession } from '../session/use-session'
 import { useWorkspaces } from '../workspace/use-workspaces'
 
@@ -76,6 +77,7 @@ export const SettingsScreen = () => {
           />
         ))}
       </ListSection>
+      <MachinesSection />
       <ListSection
         footer="Counts and settings only: never connection names, queries or values."
         title="Privacy"
