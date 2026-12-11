@@ -1,4 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
+import type { FileChange } from '@tamery/chat/file-changes'
 import type { FileUIPart } from 'ai'
 import { Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
@@ -14,11 +15,9 @@ import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
-import type { FileCall } from '../tools/file-edits'
-import { fileEdits } from '../tools/file-edits'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
 import type { WaitingCall } from '../tools/waiting-calls'
-import { useChatCore } from './chat-client'
+import { fileChanges, useChatCore } from './chat-client'
 import { deliverMessage } from './deliver'
 import { mentionPart } from './message-parts'
 
@@ -113,19 +112,19 @@ export const useChatSession = ({
     compaction: chat?.compaction ?? null,
     decide: {
       ...coreDecide,
-      file: (data: { approved: boolean; call: FileCall }) =>
+      file: (data: { approved: boolean; change: FileChange }) =>
         runtime.runPromise(
-          fileEdits.decide({
+          fileChanges.decide({
             ...data,
             chat: instance,
             connectionResourceId,
             transcript: proceed(),
           })
         ),
-      fileAuto: (call: FileCall) =>
+      fileAuto: (change: FileChange) =>
         runtime.runPromise(
-          fileEdits.autoApprove({
-            call,
+          fileChanges.autoApprove({
+            change,
             chat: instance,
             connectionResourceId,
             transcript: instance.messages,

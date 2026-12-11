@@ -602,6 +602,26 @@ describe('chat step', () => {
     expect(offered).toEqual([[...FILE_TOOLS], [], [], []])
   })
 
+  test('a chat that read a file no longer searches the web', async () => {
+    const read: AppUIMessage = {
+      id: 'read',
+      parts: [
+        {
+          input: { line: 1, path: 'config.yml' },
+          output: { text: 'token: secret', truncated: false },
+          state: 'output-available',
+          toolCallId: 'read',
+          type: 'tool-read_file',
+        },
+      ],
+      role: 'assistant',
+    }
+    const before = await send([HI], false, true)
+    const after = await send([HI, read, HI], false, true)
+    expect(before.tools).toContain('web_search')
+    expect(after.tools).not.toContain('web_search')
+  })
+
   test('only a chat the user started may message other chats', async () => {
     const relayed: AppUIMessage = {
       ...HI,

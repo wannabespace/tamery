@@ -162,7 +162,9 @@ export const chatInstanceHost = (
   data: ChatInstanceData
 ): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
   local: async () => ({
-    hasFolder: !!(await getFolder(data.connectionResourceId)),
+    hasFolder: !!(await runtime.runPromise(
+      getFolder(data.connectionResourceId)
+    )),
     localTools: await getLocalMcpTools(),
   }),
   modelPick,

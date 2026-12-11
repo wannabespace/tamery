@@ -6,6 +6,8 @@ import type { ChatApprovalHost } from './auto-approval'
 import { createAutoApproval } from './auto-approval'
 import type { UnreachableReason } from './claims'
 import { createToolCallClaims } from './claims'
+import type { FileChangesHost } from './file-changes'
+import { createFileChanges } from './file-changes'
 import type { ChatInstanceData, ChatInstanceHost } from './instance'
 import { createChatInstance } from './instance'
 import { createChatSession } from './session'
@@ -18,6 +20,7 @@ export type ChatHost<R> = ChatToolHost<R> &
     cachedChats?: number
     instance: (data: ChatInstanceData) => Omit<ChatInstanceHost<R>, 'runtime'>
     runtime: ChatInstanceHost<R>['runtime']
+    files: FileChangesHost<R> | null
     unreachableReason: UnreachableReason
   }
 
@@ -39,6 +42,13 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
   const toolRuns = createChatToolRuns({ claims: toolCallClaims, host })
   const { autoApprovalsStore, autoApprove, getJudgedVerdict } =
     createAutoApproval({ claims: toolCallClaims, host, toolRuns })
+  const fileChanges = createFileChanges({
+    approvalMode: host.approvalMode,
+    capture: host.capture,
+    claims: toolCallClaims,
+    files: host.files,
+    toolRuns,
+  })
 
   const instances = new Map<string, Chat<AppUIMessage>>()
 
@@ -65,6 +75,7 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
     }
     const created = createChatInstance({
       autoApprove,
+      autoApproveFile: fileChanges.autoApprove,
       data,
       host: { ...host.instance(data), runtime: host.runtime },
       toolRuns,
@@ -87,6 +98,7 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
   return {
     autoApprovalsStore,
     decidedElsewhereStore,
+    fileChanges,
     getChatInstance,
     getJudgedVerdict,
     heldToolCallsStore,

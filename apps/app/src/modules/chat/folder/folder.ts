@@ -1,8 +1,10 @@
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
+import type { FileChange, FileChangesHost } from '@tamery/chat/file-changes'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
+import { bearerToken } from '~/core/auth/auth'
 import { getCollections } from '~/core/collections'
 
 type Folders = NonNullable<typeof window.electron>['folders']
@@ -25,11 +27,6 @@ const open = (connectionResourceId: string) => {
   return folders && connectionId ? { connectionId, folders } : null
 }
 
-export const getFolder = async (connectionResourceId: string) => {
-  const opened = open(connectionResourceId)
-  return opened ? await opened.folders.get(opened.connectionId) : null
-}
-
 export const inFolder = <A>(
   connectionResourceId: string,
   work: (folders: Folders, connectionId: string) => Promise<A>
@@ -43,3 +40,35 @@ export const inFolder = <A>(
         : Promise.reject(new Error(FOLDER_ELSEWHERE))
     },
   })
+
+export const getFolder = (connectionResourceId: string) =>
+  inFolder(connectionResourceId, (folders, connectionId) =>
+    folders.get(connectionId)
+  ).pipe(Effect.orElseSucceed(() => null))
+
+const getChange = ({ input, toolName }: FileChange) => ({
+  newText: toolName === 'edit_file' ? input.newText : null,
+  oldText: toolName === 'edit_file' ? input.oldText : null,
+  path: input.path,
+  toolName,
+})
+
+export const fileChangesHost: FileChangesHost<never> = {
+  judge: (change, { chatId, connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders, connectionId) =>
+      folders.judge({
+        change: getChange(change),
+        chatId,
+        connectionId,
+        token: bearerToken.get() ?? null,
+        toolCallId: change.toolCallId,
+      })
+    ),
+  run: (change, { chatId, connectionResourceId }) =>
+    inFolder<unknown>(connectionResourceId, (folders, connectionId) => {
+      const input = { chatId, connectionId, toolCallId: change.toolCallId }
+      return change.toolName === 'delete_file'
+        ? folders.delete({ ...change.input, ...input })
+        : folders.edit({ ...change.input, ...input })
+    }),
+}

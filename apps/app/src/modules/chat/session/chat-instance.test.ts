@@ -50,7 +50,8 @@ mock.module('~/core/user/mcp-servers', () => ({
   getLocalMcpTools: () => Promise.resolve([]),
 }))
 mock.module('../folder/folder', () => ({
-  getFolder: () => Promise.resolve(null),
+  fileChangesHost: null,
+  getFolder: () => Effect.succeed(null),
 }))
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },

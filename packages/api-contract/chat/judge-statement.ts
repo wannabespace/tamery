@@ -14,7 +14,19 @@ import { ToolCallId } from './schemas'
 
 export const JudgeStatement = makeRpc('JudgeStatement', {
   error: ConnectionResourceNotFound,
-  payload: { chatId: Uuid7, toolCallId: ToolCallId },
+  payload: {
+    /** WARN(security): Desktop main sends the file change it will make, so a verdict holds only for the stored call it matches. */
+    change: Schema.optional(
+      Schema.Struct({
+        newText: Schema.NullOr(Schema.String),
+        oldText: Schema.NullOr(Schema.String),
+        path: Schema.String,
+        toolName: Schema.Literals(['delete_file', 'edit_file']),
+      })
+    ),
+    chatId: Uuid7,
+    toolCallId: ToolCallId,
+  },
   success: Schema.NullOr(
     Schema.Union([
       Schema.Struct({

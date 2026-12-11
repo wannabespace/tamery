@@ -25,6 +25,7 @@ export const {
   cachedChats: 8,
   capture,
   checkWrite: phoneDatabase.checkWrite,
+  files: null,
   instance: () => ({
     local: () => Promise.resolve({}),
     modelPick,

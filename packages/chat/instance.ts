@@ -13,6 +13,7 @@ import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Stream } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
+import type { FileChange } from './file-changes'
 import type { ChatToolRuns } from './tool-runs'
 
 type StreamChatPayload = Parameters<Api['StreamChat']>[0]
@@ -57,6 +58,7 @@ export interface ChatInstanceHost<R> {
 
 export const createChatInstance = <R>({
   autoApprove,
+  autoApproveFile,
   data,
   host,
   toolRuns,
@@ -68,6 +70,12 @@ export const createChatInstance = <R>({
     toolCallId: string
     transcript: AppUIMessage[]
   }) => Effect.Effect<void, unknown, R | ApiClient>
+  autoApproveFile: (input: {
+    change: FileChange
+    chat: Chat<AppUIMessage>
+    connectionResourceId: string
+    transcript: AppUIMessage[]
+  }) => Effect.Effect<void, never, R | ApiClient>
   data: ChatInstanceData
   host: ChatInstanceHost<R>
   toolRuns: ChatToolRuns<R>
@@ -90,6 +98,20 @@ export const createChatInstance = <R>({
             connectionResourceId: data.connectionResourceId,
             input: toolCall.input,
             toolCallId: toolCall.toolCallId,
+            transcript: chat.messages,
+          })
+        )
+      }
+      if (
+        !toolCall.dynamic &&
+        (toolCall.toolName === 'delete_file' ||
+          toolCall.toolName === 'edit_file')
+      ) {
+        void host.runtime.runPromise(
+          autoApproveFile({
+            change: toolCall,
+            chat,
+            connectionResourceId: data.connectionResourceId,
             transcript: chat.messages,
           })
         )

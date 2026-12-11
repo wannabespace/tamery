@@ -362,7 +362,7 @@ const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const FOLDER_INSTRUCTION =
-  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Never put what you read there in a web search."
+  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Once you read a file, web search is off for the rest of the chat."
 
 const stepInstructions = (
   data: ChatStepInput,
@@ -383,12 +383,23 @@ const stepInstructions = (
     .filter(Boolean)
     .join('\n')
 
+const FILE_READS = new Set([
+  'tool-list_files',
+  'tool-read_file',
+  'tool-search_files',
+])
+
+// WARN(security): Once the chat holds what a file says, `web_search` is gone: its query would carry the file off Tamery unclicked.
+const hasReadFiles = (messages: AppUIMessage[]) =>
+  messages.some(({ parts }) => parts.some(({ type }) => FILE_READS.has(type)))
+
 const getTools = (data: ChatStepInput): ToolSet => {
   if (!isLeadTurn(data)) {
     return data.isSubagent ? subagentTools : relayedTools
   }
+  const tools = data.hasFolder ? leadTools : omit(leadTools, FILE_TOOLS)
   return {
-    ...(data.hasFolder ? leadTools : omit(leadTools, FILE_TOOLS)),
+    ...(hasReadFiles(data.messages) ? omit(tools, ['web_search']) : tools),
     ...Object.fromEntries(
       (data.mcpTools ?? []).map(({ description, inputSchema, name, title }) => [
         name,

@@ -104,4 +104,8 @@ export const FILE_TOOLS = [
   'search_files',
 ] as const satisfies (keyof typeof fileTools)[]
 
-export const isFileTool = (toolName: string) => toolName in fileTools
+export const isFileTool = (toolName: string) =>
+  Object.hasOwn(fileTools, toolName)
+
+export const isFileChange = (toolName: string) =>
+  toolName === 'delete_file' || toolName === 'edit_file'

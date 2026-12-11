@@ -109,11 +109,30 @@ const transcript = (statement: string, connectionId: string) => [
     role: 'assistant',
   },
 ]
-const judged = () =>
+const judged = (change?: {
+  newText: string | null
+  oldText: string | null
+  path: string
+  toolName: 'delete_file' | 'edit_file'
+}) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('JudgeStatement'), (handler) =>
-      handler({ chatId, toolCallId: 'call-1' }, call)
+      handler({ change, chatId, toolCallId: 'call-1' }, call)
     ).pipe(Effect.provideService(Payer, payer as never))
+  )
+const fileTranscript = (
+  type: 'tool-delete_file' | 'tool-edit_file',
+  input: Record<string, unknown>
+) =>
+  transcript('', 'connection').map((message) =>
+    message.role === 'assistant'
+      ? {
+          ...message,
+          parts: [
+            { input, state: 'input-available', toolCallId: 'call-1', type },
+          ],
+        }
+      : message
   )
 
 beforeEach(() => {
@@ -247,5 +266,68 @@ test('a call id a provider reused is judged on its newest pending call, the one 
 
   expect(judge.mock.calls[0]).toMatchObject([
     { statement: 'create index on users (email)' },
+  ] as never)
+})
+
+test('a file change is judged as a change to code, a new file included', async () => {
+  const input = { newText: 'import os', oldText: null, path: 'conftest.py' }
+  messages = fileTranscript('tool-edit_file', input)
+
+  await judged({ ...input, toolName: 'edit_file' })
+
+  expect(judge.mock.calls[0]).toMatchObject([
+    {
+      additive: false,
+      statement: 'Create the file conftest.py with:\nimport os',
+      subject: 'file',
+    },
+  ] as never)
+})
+
+test('a verdict for desktop main holds only for the stored change it names', async () => {
+  messages = fileTranscript('tool-delete_file', { path: 'old.sql' })
+  const change = {
+    newText: null,
+    oldText: null,
+    path: 'old.sql',
+    toolName: 'delete_file' as const,
+  }
+
+  expect(await judged({ ...change, path: 'other.sql' })).toBeNull()
+  expect(await judged({ ...change, toolName: 'edit_file' })).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+  await judged(change)
+  expect(judge).toHaveBeenCalledTimes(1)
+})
+
+test("the agent's questions join its proposal, and only the user's answers are the request", async () => {
+  const [asked, pending] = transcript('delete from users', 'connection')
+  messages = [
+    asked,
+    {
+      id: 'm1b',
+      parts: [
+        {
+          input: { questions: [] },
+          output: {
+            answers: [{ answer: ['Yes'], question: 'Delete every user?' }],
+          },
+          state: 'output-available',
+          toolCallId: 'ask',
+          type: 'tool-ask_user',
+        },
+      ],
+      role: 'assistant',
+    },
+    pending,
+  ]
+
+  await judged()
+
+  expect(judge.mock.calls[0]).toMatchObject([
+    {
+      proposal: 'Delete every user?',
+      request: 'Add an index on users.email\nYes',
+    },
   ] as never)
 })

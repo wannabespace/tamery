@@ -1,5 +1,5 @@
 import type { Chat } from '@ai-sdk/react'
-import { isFileTool } from '@tamery/ai/file-tools'
+import { isFileChange, isFileTool } from '@tamery/ai/file-tools'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
@@ -52,6 +52,7 @@ const requestClaim = (
     api.ClaimToolCall({
       byUser,
       chatId,
+      files: isFileTool(toolName),
       toolCallId,
       toolName,
       windowId: WINDOW_ID,
@@ -127,7 +128,7 @@ export const createToolCallClaims = ({
     return true
   }
 
-  // WARN(contract): A request that fails counts as won only for a call this window streamed; `resume` never runs on one.
+  // WARN(contract): A failed request counts as won only for a call this window streamed (`resume` never runs on one), never a file change: two windows would write.
   const claim = Effect.fn(function* claim(
     chatId: string,
     toolCallId: string,
@@ -139,12 +140,16 @@ export const createToolCallClaims = ({
       toolCallId,
       toolName,
       byUser
-    ).pipe(Effect.catchCause(() => Effect.succeed(true)))
-    if (!claimed) {
+    ).pipe(Effect.catchCause(() => Effect.succeed(null)))
+    if (claimed === null && isFileChange(toolName)) {
+      decided.delete(toolCallId)
+      return false
+    }
+    if (claimed === false) {
       decided.add(toolCallId)
       decidedElsewhereStore.set((calls) => ({ ...calls, [toolCallId]: true }))
     }
-    return claimed
+    return claimed !== false
   })
 
   // WARN(race): Marks the call decided before awaiting, so the pending-call scan never resumes a read being claimed; a held or lost call stays open for a later takeover.

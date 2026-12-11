@@ -1,6 +1,8 @@
 import { Delete02Icon, FileEditIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
+import type { FileChange } from '@tamery/chat/file-changes'
+import { DECLINED_EDIT } from '@tamery/chat/file-changes'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
@@ -12,11 +14,10 @@ import { useTabContext } from '~/core/connection/route'
 
 import { folderQuery } from '../folder/folder'
 import { ChatDisclosure } from '../messages/chat-disclosure'
+import { fileChanges } from '../session/chat-client'
 import { approvalModeValue } from '../stores'
 import { CallDecision, useWaitingCall } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
-import type { FileCall } from './file-edits'
-import { checkingEditsStore, DECLINED_EDIT } from './file-edits'
 import { ToolCard, ToolCardHeader } from './tool-card'
 import { getStatus, isRunning } from './tool-status'
 
@@ -63,7 +64,7 @@ const getCall = (part: EditPart) =>
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: part.type.slice('tool-'.length),
-      } as FileCall)
+      } as FileChange)
     : null
 
 const getStatusText = (hasFolder: boolean, isChecking: boolean) => {
@@ -82,13 +83,13 @@ const WaitingFile = ({
   actions: Required<
     Pick<NonNullable<ToolPartActions['decide']>, 'file' | 'fileAuto'>
   >
-  call: FileCall
+  call: FileChange
   hasFolder: boolean
   icon: typeof FileEditIcon
 }) => {
   const isAuto = useSubscription(approvalModeValue) === 'auto'
-  const isChecking = useSubscription(checkingEditsStore, {
-    selector: (calls) => !!calls[call.toolCallId],
+  const isChecking = useSubscription(fileChanges.fileChangesStore, {
+    selector: (changes) => changes[call.toolCallId] === 'checking',
   })
   const { fileAuto } = actions
 
@@ -107,7 +108,7 @@ const WaitingFile = ({
         actions={
           <CallDecision
             canRun={hasFolder && !isChecking}
-            onDecide={(approved) => actions.file({ approved, call })}
+            onDecide={(approved) => actions.file({ approved, change: call })}
           />
         }
       />
@@ -127,9 +128,10 @@ export const FileEditPart = ({
   const { data: folder } = useQuery(
     folderQuery(connectionResource.connectionId)
   )
-  const { isDecidedElsewhere, isRunning: isSaving } = useWaitingCall(
-    part.toolCallId
-  )
+  const { isDecidedElsewhere } = useWaitingCall(part.toolCallId)
+  const isSaving = useSubscription(fileChanges.fileChangesStore, {
+    selector: (changes) => changes[part.toolCallId] === 'run',
+  })
   const icon = part.type === 'tool-delete_file' ? Delete02Icon : FileEditIcon
   const call = getCall(part)
 

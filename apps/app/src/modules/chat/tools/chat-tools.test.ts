@@ -83,11 +83,6 @@ mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
       CallMcpTool: callMcpTool,
-      JudgeStatement: ({ toolCallId }: { toolCallId: string }) =>
-        Effect.succeed({
-          autoRun: toolCallId.startsWith('wanted'),
-          judge: 'fallback',
-        }),
       ClaimToolCall: (input: { toolCallId: string }) =>
         Effect.tryPromise({
           catch: (error) => error,
@@ -109,28 +104,14 @@ mock.module('~/core/collections', () => ({
     },
   }),
 }))
-const editFile = mock(() => Promise.resolve({ saved: true }))
-const deleteFile = mock(() => Promise.resolve({ deleted: true }))
 const recorded = mock((_call: AgentCallInput) => Promise.resolve())
 Object.assign(globalThis, {
-  window: {
-    electron: {
-      agentActivity: { record: recorded },
-      folders: { delete: deleteFile, edit: editFile },
-    },
-  },
+  window: { electron: { agentActivity: { record: recorded } } },
 })
 const recordedFor = (statement: string) =>
   recorded.mock.calls
     .map(([call]) => call)
     .filter((call) => call.statement === statement)
-
-let approvalMode = 'ask'
-const stores = await import('../stores')
-mock.module('../stores', () => ({
-  ...stores,
-  approvalModeValue: { get: () => approvalMode },
-}))
 
 const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
@@ -147,7 +128,6 @@ mock.module('../session/chat-instance', () => ({
   chatInstanceHost: () => ({}),
 }))
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
-const { DECLINED_EDIT, fileEdits } = await import('./file-edits')
 const { getPendingCalls, isTurnStopped } =
   await import('@tamery/chat/pending-calls')
 const { decidedElsewhereStore, heldToolCallsStore, toolCallClaims, toolRuns } =
@@ -247,90 +227,6 @@ test('Run on a change left pending before a reload runs it once and sends the an
     state: 'output-available',
     toolCallId: 'ship',
   })
-})
-
-test('a file changes only after Run, once, and not at all when declined', async () => {
-  const input = { newText: 'b', oldText: 'a', path: 'src/orders.ts' }
-  const askToEdit = async (toolCallId: string) => {
-    const { chat, sent } = createChat([
-      step({
-        input,
-        toolCallId,
-        toolName: 'edit_file',
-        type: 'tool-input-available',
-      }),
-    ])
-    await chat.sendMessage({ text: 'Rename it' })
-    await Bun.sleep(10)
-    expect(editFile).not.toHaveBeenCalled()
-    const decide = (approved: boolean) =>
-      runtime.runPromise(
-        fileEdits.decide({
-          approved,
-          call: { input, toolCallId, toolName: 'edit_file' },
-          chat,
-          connectionResourceId: 'resource',
-          transcript: chat.messages,
-        })
-      )
-    return { chatId: chat.id, decide, sent }
-  }
-
-  const declined = await askToEdit('declined-edit')
-  await declined.decide(false)
-  await declined.decide(true)
-  await Bun.sleep(10)
-  expect(editFile).not.toHaveBeenCalled()
-  expect(declined.sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
-    errorText: DECLINED_EDIT,
-    state: 'output-error',
-  })
-
-  const approved = await askToEdit('approved-edit')
-  await Promise.all([approved.decide(true), approved.decide(true)])
-  await Bun.sleep(10)
-  expect(editFile.mock.calls).toEqual([
-    [{ ...input, chatId: approved.chatId, connectionId: 'connection' }],
-  ] as never)
-  expect(approved.sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
-    output: { saved: true },
-    state: 'output-available',
-  })
-})
-
-const deleteBy = async (toolCallId: string) => {
-  const input = { path: 'old.sql' }
-  const { chat } = createChat([
-    step({
-      input,
-      toolCallId,
-      toolName: 'delete_file',
-      type: 'tool-input-available',
-    }),
-  ])
-  await chat.sendMessage({ text: 'Delete old.sql' })
-  await Bun.sleep(10)
-  const call = { input, toolCallId, toolName: 'delete_file' as const }
-  const decision = {
-    call,
-    chat,
-    connectionResourceId: 'resource',
-    transcript: chat.messages,
-  }
-  await Promise.all([
-    runtime.runPromise(fileEdits.autoApprove(decision)),
-    runtime.runPromise(fileEdits.autoApprove(decision)),
-  ])
-  await Bun.sleep(10)
-}
-
-test('in Auto a file is deleted only when the judge passes it, once', async () => {
-  approvalMode = 'auto'
-  await deleteBy('unsure-delete')
-  expect(deleteFile).not.toHaveBeenCalled()
-  await deleteBy('wanted-delete')
-  expect(deleteFile).toHaveBeenCalledTimes(1)
-  approvalMode = 'ask'
 })
 
 test('a row asking for a DROP TABLE never runs a write without Run', async () => {

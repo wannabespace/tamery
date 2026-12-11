@@ -213,6 +213,7 @@ contextBridge.exposeInMainWorld('electron', {
     'edit',
     'forget',
     'get',
+    'judge',
     'list',
     'pick',
     'read',

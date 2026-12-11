@@ -47,9 +47,28 @@ const pendingCall = (messages: AppUIMessage[], toolCallId: string) => {
   const call = messages[index]?.parts.findLast((part) =>
     isJudged(part, toolCallId)
   )
-  return call && isJudged(call, toolCallId)
-    ? { call, messages: messages.slice(0, index + 1) }
-    : null
+  return call ? { call, messages: messages.slice(0, index + 1) } : null
+}
+
+interface FileChange {
+  newText: string | null
+  oldText: string | null
+  path: string
+  toolName: 'delete_file' | 'edit_file'
+}
+
+const isChange = (call: JudgedCall, change: FileChange | undefined) => {
+  if (!change || call.type === 'tool-execute') {
+    return !change
+  }
+  const { newText = null, oldText = null } =
+    call.type === 'tool-edit_file' ? call.input : {}
+  return (
+    call.type === `tool-${change.toolName}` &&
+    call.input.path === change.path &&
+    oldText === change.oldText &&
+    newText === change.newText
+  )
 }
 
 const describeFileChange = (
@@ -65,10 +84,7 @@ const describeFileChange = (
 
 const judgedAs = (call: JudgedCall, type: ConnectionType) => {
   if (call.type !== 'tool-execute') {
-    return {
-      additive: call.type === 'tool-edit_file' && call.input.oldText === null,
-      dialect: 'file change',
-    }
+    return { additive: false, dialect: 'file change', subject: 'file' as const }
   }
   const dialect = getDialect(type)
   return {
@@ -76,6 +92,7 @@ const judgedAs = (call: JudgedCall, type: ConnectionType) => {
       ? additiveOnly(call.input.statement, dialects[dialect])
       : mongoAdditiveOnly(call.input.statement),
     dialect,
+    subject: 'statement' as const,
   }
 }
 
@@ -104,7 +121,7 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
           }),
           input.toolCallId
         )
-        if (!stored) {
+        if (!stored || !isChange(stored.call, input.change)) {
           return null
         }
         // WARN(security): Judge only stored data: the client only names the call.
@@ -130,7 +147,8 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         const asked = messages.findLastIndex(
           (message) => message.role === 'user' && !isSqlRun(message)
         )
-        const answers = messages
+        // WARN(security): The agent writes the questions, so they join its proposal; the request holds only the user's words.
+        const answered = messages
           .slice(asked + 1)
           .flatMap(({ parts }) => parts)
           .flatMap((part) =>
@@ -138,7 +156,6 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
               ? part.output.answers
               : []
           )
-          .map(({ answer, question }) => `${question} ${answer.join(', ')}`)
         const asking = messages[asked] ?? { parts: [] }
         const asks = textFromMessage(asking)
         // WARN(security): A subagent's first message is the task its parent agent wrote, no request of the user's.
@@ -148,20 +165,29 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         if (!asks || isRelayed(asking) || isTask) {
           return null
         }
-        const request = [asks, ...answers]
+        const request = [
+          asks,
+          ...answered.map(({ answer }) => answer.join(', ')),
+        ]
           .join('\n')
           .slice(0, CHAT_LIMITS.excerpt)
-        const proposal = textFromMessage(
-          messages.findLast(
-            (message, index) => index < asked && message.role === 'assistant'
-          ) ?? { parts: [] }
-        ).slice(-CHAT_LIMITS.excerpt)
+        const proposal = [
+          textFromMessage(
+            messages.findLast(
+              (message, index) => index < asked && message.role === 'assistant'
+            ) ?? { parts: [] }
+          ),
+          ...answered.map(({ question }) => question),
+        ]
+          .filter(Boolean)
+          .join('\n')
+          .slice(-CHAT_LIMITS.excerpt)
         const scope = {
           chatId: input.chatId,
           feature: AiFeature.ApprovalJudge,
           userId: user.id,
         }
-        const { additive, dialect } = judgedAs(call, connection.type)
+        const { additive, dialect, subject } = judgedAs(call, connection.type)
         // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
         const judged = yield* withAbortSignal((signal) =>
           payer.answer(scope, (provider, telemetry) =>
@@ -176,6 +202,7 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
                   request,
                   signal,
                   statement,
+                  subject,
                   telemetry,
                 })
           )

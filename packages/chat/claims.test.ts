@@ -10,10 +10,15 @@ import type { ChatToolPart } from './tool-part'
 
 const UNREACHABLE = 'Open the desktop app.'
 let claimed: boolean | 'fails' = true
+const requests: { files?: boolean; toolName: string }[] = []
 const runtime = ManagedRuntime.make(
   Layer.succeed(ApiClient, {
-    ClaimToolCall: () =>
-      claimed === 'fails' ? Effect.die('offline') : Effect.succeed(claimed),
+    ClaimToolCall: (request: { files?: boolean; toolName: string }) => {
+      requests.push(request)
+      return claimed === 'fails'
+        ? Effect.die('offline')
+        : Effect.succeed(claimed)
+    },
   } as never)
 )
 const {
@@ -65,6 +70,30 @@ test('a claim request that fails counts as won for a call this window streamed',
   expect(
     await runtime.runPromise(claims.claim('chat', 'offline', 'execute'))
   ).toBe(true)
+})
+
+test('a file change is never taken on a claim request that fails, and stays open for Run', async () => {
+  claimed = 'fails'
+  const chat = new Chat<AppUIMessage>({})
+  claims.decide(chat, 'save', transcriptOf(part('save', 'tool-edit_file')))
+
+  expect(
+    await runtime.runPromise(claims.claim('chat', 'save', 'edit_file', true))
+  ).toBe(false)
+  expect(claims.isDecided('save')).toBe(false)
+  expect(decidedElsewhereStore.get().save).toBeUndefined()
+  claimed = true
+})
+
+test('only a claim for a file tool says this window runs file tools', async () => {
+  requests.length = 0
+  await runtime.runPromise(claims.claim('chat', 'edit', 'edit_file'))
+  await runtime.runPromise(claims.claim('chat', 'run', 'execute'))
+
+  expect(requests.map(({ files, toolName }) => [toolName, files])).toEqual([
+    ['edit_file', true],
+    ['execute', false],
+  ])
 })
 
 test('a read this app cannot reach is held with its reason and stays undecided', async () => {
