@@ -1,5 +1,4 @@
-import { beforeAll, beforeEach, expect, test } from 'bun:test'
-import process from 'node:process'
+import { beforeEach, expect, test } from 'bun:test'
 
 import { NodeRedis } from '@effect/platform-node'
 import type { McpServerOAuth } from '@tamery/shared/ai/mcp-servers'
@@ -9,36 +8,11 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { Client } from 'pg'
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, {
-  DATABASE_URL,
-  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  NODE_ENV: 'test',
-  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
-})
-
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-await admin.end()
+import '~/test-database'
+import { TEST_DATABASE_URL } from '~/test-env'
 
 const { db } = await import('@tamery/db')
 const { mcpServers, users } = await import('@tamery/db/schema')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { ApiConfig } = await import('~/platform/config')
 const { Db } = await import('~/platform/db')
 const { McpServers } = await import('./mcp-servers')
@@ -202,15 +176,6 @@ const runtime = ManagedRuntime.make(
 )
 const service = await runtime.runPromise(McpServers)
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
-
-beforeAll(async () => {
-  await migrate(db, {
-    migrationsFolder: new URL(
-      '../../../../packages/db/migrations',
-      import.meta.url
-    ).pathname,
-  })
-})
 
 let userId = ''
 let otherUserId = ''
@@ -416,7 +381,7 @@ test('a call that waits too long for a refresh under way elsewhere answers try a
       tokensAt: Date.now() - 60_000,
     }),
   })
-  const holder = new Client({ connectionString: DATABASE_URL })
+  const holder = new Client({ connectionString: TEST_DATABASE_URL })
   await holder.connect()
   await holder.query('BEGIN')
   await holder.query('SELECT 1 FROM mcp_servers WHERE id = $1 FOR UPDATE', [
