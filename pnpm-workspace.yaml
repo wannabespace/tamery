@@ -51,6 +51,8 @@ catalog:
   '@mongodb-js/shell-bson-parser': ^1.6.3
   '@mongodb-js/socksv5': ^0.0.11
   '@napi-rs/keyring': 2.1.2
+  '@noble/ciphers': ~2.4.0
+  '@noble/curves': ^2.5.0
   '@noble/hashes': ^2.5.0
   '@number-flow/react': ^0.6.2
   '@octokit/rest': ^22.0.1
