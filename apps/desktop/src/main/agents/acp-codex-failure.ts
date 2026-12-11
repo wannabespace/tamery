@@ -2,7 +2,9 @@ import type { SessionUpdate } from '@agentclientprotocol/sdk'
 
 import type { AcpAgent } from './acp-agents'
 
-const NOTICE = /^(?:Warning: |Config warning: |\*Context compacted)/u
+// WARN(sync): codex-acp's text notices (CodexEventHandler.ts, no `session.notices`); recheck on a preset bump, an unknown one fails the turn.
+const NOTICE =
+  /^(?:Warning: |Config warning: |\*Context compacted|[A-Z][A-Za-z]* hook (?:blocked|stopped) the )/u
 
 // WARN(contract): The Codex preset ends a failed turn as a finished one, its error a last chunk lacking the `messageId` its answer had.
 export const getCodexFailure = (
