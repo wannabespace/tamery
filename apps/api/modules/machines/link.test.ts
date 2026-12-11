@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { NodeRedis } from '@effect/platform-node'
-import type { LinkCommand } from '@tamery/api-contract/machines/schemas'
+import { LinkCommand, LinkPush } from '@tamery/api-contract/machines/schemas'
 import { MachineRefused } from '@tamery/shared/errors/machine'
 import { LINK_VERSION } from '@tamery/shared/machine-link'
 import {
@@ -13,6 +13,7 @@ import {
   ManagedRuntime,
   PubSub,
   Queue,
+  Schema,
   Stream,
 } from 'effect'
 import { TestClock } from 'effect/testing'
@@ -347,4 +348,18 @@ test('the link announces its key while it lives and forgets it after', async () 
     )
   )
   expect(await Effect.runPromise(links.key(OWNER, MACHINE))).toBeNull()
+})
+
+test('what a later CLI or API adds decodes, so neither side drops the link over it', () => {
+  const decodeCommand = Schema.decodeUnknownSync(LinkCommand)
+  expect(decodeCommand({ kind: 'pause' })).toEqual({ kind: 'later' })
+  expect(
+    decodeCommand({
+      kind: 'request',
+      request: { kind: 'resume', relayId: RELAY },
+    })
+  ).toEqual({ kind: 'request', request: { kind: 'later', relayId: RELAY } })
+  expect(
+    Schema.decodeUnknownSync(LinkPush)({ frames: [], refused: 'overloaded' })
+  ).toEqual({ frames: [], refused: 'broken' })
 })

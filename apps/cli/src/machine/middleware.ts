@@ -6,6 +6,11 @@ export class BrowserId extends Context.Service<BrowserId, string>()(
   'machine/BrowserId'
 ) {}
 
+/** WARN(security): Provided only by the link's answerer, for the session a request opened in. */
+export class LinkSession extends Context.Service<LinkSession, string>()(
+  'machine/LinkSession'
+) {}
+
 export class Paired extends RpcMiddleware.Service<
   Paired,
   { provides: BrowserId }

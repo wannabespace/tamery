@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { Effect, Schema, Stream } from 'effect'
+import { Clock, Effect, Schema, Stream } from 'effect'
 import { Base64 } from 'effect/encoding'
 
 import { challenge } from './auth/challenge'
@@ -40,8 +40,32 @@ type Answer = (
   request: typeof LinkRequest.Type
 ) => Stream.Stream<typeof LinkFrame.Type, MachineRefused>
 
-const answerer = (answer = echo, keyPair = machineKeys) =>
-  makeLinkAnswerer({ answer, keyPair, machineId: MACHINE_ID })
+const answerer = (
+  answer: (request: Request, session: string) => Promise<Response> = echo,
+  keyPair = machineKeys
+) => makeLinkAnswerer({ answer, keyPair, machineId: MACHINE_ID })
+
+const HOUR_MS = 60 * 60 * 1000
+
+const later =
+  (answer: Answer, offset: () => number): Answer =>
+  (request) =>
+    Stream.unwrap(
+      Effect.clockWith((clock) =>
+        Effect.succeed(
+          answer(request).pipe(
+            Stream.provideService(
+              Clock.Clock,
+              Object.assign(Object.create(clock) as Clock.Clock, {
+                currentTimeMillis: Effect.sync(
+                  () => clock.currentTimeMillisUnsafe() + offset()
+                ),
+              })
+            )
+          )
+        )
+      )
+    )
 
 const linkFetch = (
   relay: (
@@ -213,7 +237,7 @@ describe('machine link', () => {
     ).toBe('session')
   })
 
-  test('after a restart the browser says hello again and retries once with the same id', async () => {
+  test('after a restart a request fails once, and the next one says hello again', async () => {
     let answer = answerer()
     const relayed: (typeof LinkRequest.Type)['kind'][] = []
     const fetch = linkFetch((request) => {
@@ -223,31 +247,96 @@ describe('machine link', () => {
     const answered = await post(fetch)
     await answered.text()
     answer = answerer()
+    expect(await failure(post(fetch))).toBe('session')
     const response = await post(fetch)
     expect(await response.text()).toBe('POST /rpc Bearer secret ping')
     expect(relayed).toEqual(['hello', 'call', 'call', 'hello', 'call'])
   })
 
-  test('a retried request the machine already ran is refused, not run twice', async () => {
+  test('a session refusal the relay forges never makes the browser send the request again', async () => {
     let runs = 0
     const answer = answerer((request) => {
       runs += 1
       return echo(request)
     })
-    let forged = false
+    const relayed: (typeof LinkRequest.Type)['kind'][] = []
     const fetch = linkFetch((request) => {
-      if (request.kind === 'call' && !forged) {
-        forged = true
-        return Stream.unwrap(
-          Stream.runDrain(answer(request)).pipe(
-            Effect.as(Stream.fail(MachineRefused.of('session')))
+      relayed.push(request.kind)
+      return request.kind === 'call'
+        ? Stream.unwrap(
+            Stream.runDrain(answer(request)).pipe(
+              Effect.as(Stream.fail(MachineRefused.of('session')))
+            )
           )
-        )
+        : answer(request)
+    })
+    expect(await failure(post(fetch))).toBe('session')
+    expect(runs).toBe(1)
+    expect(relayed).toEqual(['hello', 'call'])
+  })
+
+  test('a request the relay replays after the machine forgot its id never runs again', async () => {
+    let runs = 0
+    let offset = 0
+    const answer = later(
+      answerer((request) => {
+        runs += 1
+        return echo(request)
+      }),
+      () => offset
+    )
+    const calls: Extract<typeof LinkRequest.Type, { kind: 'call' }>[] = []
+    const fetch = linkFetch((request) => {
+      if (request.kind === 'call') {
+        calls.push(request)
       }
       return answer(request)
     })
-    expect(await failure(post(fetch))).toBe('repeated')
+    const answered = await post(fetch)
+    await answered.text()
+    const [sent] = calls
+    if (!sent) {
+      throw new Error('No call was relayed')
+    }
+    offset = 2 * HOUR_MS
+    expect(
+      await failure(Effect.runPromise(Stream.runCollect(answer(sent))))
+    ).toBe('session')
+    expect(await failure(post(fetch))).toBe('session')
+    expect(calls).toHaveLength(2)
     expect(runs).toBe(1)
+  })
+
+  test('a request id from over an hour before the machine’s clock is refused', async () => {
+    let runs = 0
+    const answer = later(
+      answerer((request) => {
+        runs += 1
+        return echo(request)
+      }),
+      () => 2 * HOUR_MS
+    )
+    expect(await failure(post(linkFetch(answer)))).toBe('expired')
+    expect(runs).toBe(0)
+  })
+
+  test('tells the machine which session each request came in', async () => {
+    const sessions: string[] = []
+    const answer = answerer((request, session) => {
+      sessions.push(session)
+      return echo(request)
+    })
+    const first = linkFetch(answer)
+    const one = await post(first)
+    await one.text()
+    const same = await post(first)
+    await same.text()
+    const other = await post(linkFetch(answer))
+    await other.text()
+    const [firstSession, sameSession, otherSession] = sessions
+    expect(firstSession).toMatch(/^[0-9a-f]{64}$/u)
+    expect(sameSession).toBe(firstSession)
+    expect(otherSession).not.toBe(firstSession)
   })
 
   test('a failing handler answers 500 inside the seal, not a refusal', async () => {
@@ -310,7 +399,7 @@ describe('pairing code', () => {
 
   test('changes with either nonce, the key or the machine', () => {
     const code = machineLink.pairingCode(input)
-    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/u)
+    expect(code).toMatch(/^[A-Z2-9]{3}-[A-Z2-9]{3}-[A-Z2-9]{3}$/u)
     for (const changed of [
       { browserNonce: 'c'.repeat(64) },
       { machineNonce: 'n'.repeat(64) },
@@ -332,7 +421,7 @@ describe('pairing code', () => {
         machineKey: Base64.encode(new Uint8Array(32).fill(7)),
         machineNonce: 'b'.repeat(64),
       })
-    ).toBe('92TM-FM24')
+    ).toBe('92T-MFM-24T')
     expect(challenge.getUserCode('tamery')).toBe('JYJ8-FJWF')
   })
 

@@ -62,6 +62,8 @@ export const PairBrowser = makeRpc('PairBrowser', {
   error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
   payload: {
     browserNonce: Nonce,
+    /** WARN(security): Over the link the code's nonce is never `browserNonce`, which Tamery sees when the browser attests it. */
+    codeNonce: Schema.optional(Nonce),
     label: Schema.String.check(Schema.isMaxLength(MAX_LABEL_LENGTH)).pipe(
       Schema.decodeTo(
         Schema.String,

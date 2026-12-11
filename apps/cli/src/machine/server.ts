@@ -11,7 +11,7 @@ import {
 } from '@tamery/shared/rpc/server'
 import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
-import { Effect, Layer } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { RpcSerialization, RpcServer } from 'effect/rpc'
 import { serve } from 'srvx'
@@ -25,7 +25,7 @@ import type { Connections } from './connections'
 import type { Approver } from './handlers'
 import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy-deprecated'
-import { BrowserId, Paired, Unexpected } from './middleware'
+import { BrowserId, LinkSession, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
 import { MachineRpcs } from './rpcs'
 
@@ -202,5 +202,11 @@ export const serveMachine = Effect.fn(function* serveMachine({
     }),
     () => Effect.promise(() => server.close(true))
   )
-  return { answerLink: link?.handler ?? null, port: getPort() }
+  return {
+    answerLink:
+      link &&
+      ((request: Request, session: string) =>
+        link.handler(request, Context.make(LinkSession, session))),
+    port: getPort(),
+  }
 })
