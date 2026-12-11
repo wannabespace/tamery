@@ -79,6 +79,11 @@ export const SuggestionContent = ({
         <span data-mask className="truncate">
           {connection.resource}
         </span>
+        {suggestion.connectionLabel && (
+          <span data-mask className="text-muted-foreground truncate">
+            {suggestion.connectionLabel}
+          </span>
+        )}
       </>
     )
   }

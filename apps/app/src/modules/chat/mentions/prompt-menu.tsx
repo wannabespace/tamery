@@ -2,6 +2,7 @@ import { objectEntries } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import {
   Command,
+  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
@@ -26,6 +27,14 @@ export const PromptMenu = ({
   menu: ReturnType<typeof usePromptMentions>
 }) => {
   const listRef = useRef<HTMLDivElement>(null)
+  const expandedHeading = (
+    <span className="flex items-center gap-1.5">
+      <span data-mask>{menu.expanded}</span>
+      <Button variant="ghost-muted" size="xs" onClick={() => menu.collapse()}>
+        ← Back
+      </Button>
+    </span>
+  )
 
   // WARN(engine): Arrows reach the menu through the textarea, never cmdk's own keys, so cmdk never scrolls the selection into view.
   useEffect(() => {
@@ -62,26 +71,20 @@ export const PromptMenu = ({
             onValueChange={(value) => menu.setHighlighted(value)}
           >
             <CommandList ref={listRef} aria-label="Suggestions">
+              {menu.expanded && menu.suggestions.length === 0 && (
+                <CommandGroup heading={expandedHeading}>
+                  <CommandEmpty>No matching databases</CommandEmpty>
+                </CommandGroup>
+              )}
               {objectEntries(
                 Object.groupBy(menu.suggestions, ({ kind }) => kind)
               ).map(([kind, items]) => (
                 <CommandGroup
                   key={kind}
                   heading={
-                    menu.expanded && kind === 'connection' ? (
-                      <span className="flex items-center gap-1.5">
-                        <span data-mask>{menu.expanded}</span>
-                        <Button
-                          variant="ghost-muted"
-                          size="xs"
-                          onClick={() => menu.collapse()}
-                        >
-                          ← Back
-                        </Button>
-                      </span>
-                    ) : (
-                      GROUPS[kind]
-                    )
+                    menu.expanded && kind === 'connection'
+                      ? expandedHeading
+                      : GROUPS[kind]
                   }
                 >
                   {items?.map((suggestion) => (

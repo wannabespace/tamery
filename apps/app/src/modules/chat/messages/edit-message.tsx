@@ -52,7 +52,12 @@ export const EditMessage = ({
           <ComposerTextarea
             ref={textareaRef}
             autoFocus
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a multi-line message box whose popup is the mention menu
+            role="combobox"
             aria-label="Edit message"
+            aria-autocomplete="list"
+            aria-controls={menu.listId}
+            aria-expanded={menu.isOpen}
             value={value}
             onChange={(event) => setValue(event.target.value)}
             onScroll={(event) => {
