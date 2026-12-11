@@ -50,11 +50,20 @@ export const GreetMachine = makeRpc('GreetMachine', {
   }),
 })
 
+/** WARN(security): Over the link the browser commits to its nonce before the machine sends its own, so a relay cannot steer both codes to match. */
+export const OfferPairing = makeRpc('OfferPairing', {
+  error: PairingDeclined,
+  payload: { commitment: Nonce },
+  success: Schema.Struct({ machineNonce: Nonce }),
+})
+
 /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
 export const PairBrowser = makeRpc('PairBrowser', {
   error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
   payload: {
     browserNonce: Nonce,
+    /** WARN(security): Over the link the code's nonce is never `browserNonce`, which Tamery sees when the browser attests it. */
+    codeNonce: Schema.optional(Nonce),
     label: Schema.String.check(Schema.isMaxLength(MAX_LABEL_LENGTH)).pipe(
       Schema.decodeTo(
         Schema.String,
@@ -122,6 +131,7 @@ export const ListLocalSkills = makeRpc('ListLocalSkills', {
 
 export const MachineRpcs = RpcGroup.make(
   GreetMachine,
+  OfferPairing,
   PairBrowser,
   SaveSecrets,
   TrustHostKey,

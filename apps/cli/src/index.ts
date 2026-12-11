@@ -80,7 +80,7 @@ const machineArgs = {
   },
   'public-url': {
     description:
-      'The HTTPS URL a tunnel on this computer serves the machine at',
+      'Optional: the HTTPS URL a tunnel on this computer serves the machine at, to reach it directly instead of through Tamery',
     type: 'string',
     valueHint: 'url',
   },
