@@ -8,9 +8,7 @@ export const pushMachineRelayHandler = MachinesRpcs.toLayerHandler(
   'PushMachineRelay',
   Effect.gen(function* makePushMachineRelay() {
     const links = yield* MachineLinks
-    return ({ relayId, ...push }) =>
-      Effect.andThen(CurrentSession, ({ user }) =>
-        links.push(user.id, relayId, push)
-      )
+    return (push) =>
+      Effect.andThen(CurrentSession, ({ user }) => links.push(user.id, push))
   })
 )

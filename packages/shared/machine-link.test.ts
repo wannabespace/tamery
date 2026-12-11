@@ -1,145 +1,329 @@
 import { describe, expect, test } from 'bun:test'
 
+import { Effect, Schema, Stream } from 'effect'
+import { Base64 } from 'effect/encoding'
+
+import { MachineRefused } from './errors/machine'
 import type { LinkFrame, LinkRequest } from './machine-link'
 import {
-  createLinkAnswerer,
-  createLinkFetch,
-  MACHINE_LINK_HOST,
+  LINK_VERSION,
+  LinkKey,
   machineLink,
+  makeLinkAnswerer,
+  makeLinkFetch,
 } from './machine-link'
 
+const MACHINE_ID = '0190a1b2-0000-7000-8000-000000000001'
 const machineKeys = machineLink.keyPair()
+const machineKey = machineLink.encodeKey(machineKeys.publicKey)
 
-const streamed = (parts: string[]) =>
-  new ReadableStream<Uint8Array>({
-    start: (controller) => {
-      for (const part of parts) {
-        controller.enqueue(new TextEncoder().encode(part))
-      }
-      controller.close()
-    },
-  })
-
-const echo = async (request: Request) =>
-  new Response(
-    streamed([
-      `${request.method} ${new URL(request.url).pathname} `,
-      request.headers.get('host') ?? '',
-      ` ${request.headers.get('authorization') ?? ''} `,
-      await request.text(),
-    ]),
-    { headers: { 'x-answer': 'yes' }, status: 201 }
+const echo = (request: Request) =>
+  Promise.resolve(
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start: async (controller) => {
+          controller.enqueue(
+            new TextEncoder().encode(
+              `${request.method} ${new URL(request.url).pathname} ${request.headers.get('authorization')} `
+            )
+          )
+          controller.enqueue(new Uint8Array(await request.arrayBuffer()))
+          controller.close()
+        },
+      }),
+      { headers: { 'x-answer': 'yes' }, status: 201 }
+    )
   )
 
-const relayThrough = (
-  answerer: ReturnType<typeof createLinkAnswerer>,
-  change: (frames: LinkFrame[], request: LinkRequest) => LinkFrame[] = (
-    frames
-  ) => frames
-) =>
-  async function* relay(request: LinkRequest, signal: AbortSignal) {
-    const frames: LinkFrame[] = []
-    await answerer(
-      request,
-      (frame) => {
-        frames.push(frame)
-        return Promise.resolve()
-      },
-      signal
-    )
-    yield* change(frames, request)
-  }
+type Answer = (
+  request: typeof LinkRequest.Type
+) => Stream.Stream<typeof LinkFrame.Type, MachineRefused>
 
-const post = (
-  relay: ReturnType<typeof relayThrough>,
-  machineKey = machineKeys.publicKey
+const answerer = (answer = echo, keyPair = machineKeys) =>
+  makeLinkAnswerer({ answer, keyPair, machineId: MACHINE_ID })
+
+const linkFetch = (
+  relay: (
+    request: typeof LinkRequest.Type
+  ) => Stream.Stream<typeof LinkFrame.Type, MachineRefused>,
+  key = machineKey
 ) =>
-  createLinkFetch({ machineKey, relay })('https://machine.test/rpc/?a=1', {
-    body: 'ping',
+  Effect.runSync(
+    makeLinkFetch({ machineId: MACHINE_ID, machineKey: key, relay })
+  )
+
+const post = (fetch: ReturnType<typeof linkFetch>, body: BodyInit = 'ping') =>
+  fetch('tamery-link://machine/rpc', {
+    body,
     headers: { authorization: 'Bearer secret', host: 'evil.test' },
     method: 'POST',
   })
 
+const failure = async (promise: Promise<unknown>) => {
+  try {
+    await promise
+    return null
+  } catch (error) {
+    return error instanceof MachineRefused ? error.reason : error
+  }
+}
+
+const changeCalls =
+  (
+    answer: Answer,
+    change: (
+      frames: readonly (typeof LinkFrame.Type)[]
+    ) => readonly (typeof LinkFrame.Type)[]
+  ): Answer =>
+  (request) =>
+    request.kind === 'hello'
+      ? answer(request)
+      : Stream.unwrap(
+          Stream.runCollect(answer(request)).pipe(
+            Effect.map((frames) => Stream.fromIterable(change(frames)))
+          )
+        )
+
 describe('machine link', () => {
   test('carries a request and a streamed answer end to end', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
-    const response = await post(relayThrough(answerer))
+    const response = await post(linkFetch(answerer()))
     expect(response.status).toBe(201)
     expect(response.headers.get('x-answer')).toBe('yes')
-    expect(await response.text()).toBe(
-      `POST /rpc/ ${MACHINE_LINK_HOST} Bearer secret ping`
+    expect(await response.text()).toBe('POST /rpc Bearer secret ping')
+  })
+
+  test('keeps a binary body byte for byte', async () => {
+    const bytes = Uint8Array.from({ length: 256 }, (_, index) => index)
+    const response = await post(linkFetch(answerer()), bytes)
+    const answered = new Uint8Array(await response.arrayBuffer())
+    expect([...answered.subarray(-256)]).toEqual([...bytes])
+  })
+
+  test('splits a large answer into frames under the relay limit', async () => {
+    const big = new Uint8Array(2 * 1024 * 1024).fill(7)
+    const sizes: number[] = []
+    const answer = answerer(() => Promise.resolve(new Response(big)))
+    const response = await post(
+      linkFetch(
+        changeCalls(answer, (frames) => {
+          sizes.push(...frames.map(({ data }) => data.length))
+          return frames
+        })
+      )
     )
+    const body = await response.arrayBuffer()
+    expect(body.byteLength).toBe(big.byteLength)
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(1024 * 1024)
   })
 
   test('puts frames the relay reorders back in order', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
     const response = await post(
-      relayThrough(answerer, (frames) => frames.toReversed())
+      linkFetch(changeCalls(answerer(), (frames) => frames.toReversed()))
     )
-    expect(await response.text()).toContain('Bearer secret ping')
+    expect(await response.text()).toBe('POST /rpc Bearer secret ping')
   })
 
-  test('refuses a frame the relay changed', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
-    const swapped = relayThrough(
-      answerer,
-      ([head, ...rest]) =>
-        [head ? { ...head, end: !head.end } : head, ...rest] as LinkFrame[]
+  test('refuses a frame beyond the reorder window instead of buffering it', async () => {
+    const reason = await failure(
+      post(
+        linkFetch(
+          changeCalls(answerer(), (frames) =>
+            frames.map((frame) => ({ ...frame, seq: frame.seq + 100 }))
+          )
+        )
+      )
     )
-    await expect(post(swapped)).rejects.toThrow()
+    expect(reason).toBe('broken')
   })
 
-  test('fails an answer the relay cut short', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
+  test('an answer the relay cuts short never passes as complete', async () => {
     const response = await post(
-      relayThrough(answerer, (frames) => frames.slice(0, -1))
+      linkFetch(changeCalls(answerer(), (frames) => frames.slice(0, -1)))
     )
-    await expect(response.text()).rejects.toThrow()
+    expect(await failure(response.text())).toBe('broken')
   })
 
-  test('refuses a request sent again', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
-    const seen: LinkRequest[] = []
-    await post(
-      relayThrough(answerer, (frames, request) => {
-        seen.push(request)
-        return frames
+  test('an answer the relay changes is dropped', async () => {
+    const reason = await failure(
+      post(
+        linkFetch(
+          changeCalls(answerer(), (frames) =>
+            frames.map((frame) => ({ ...frame, end: !frame.end }))
+          )
+        )
+      )
+    )
+    expect(reason).toBe('unverified')
+  })
+
+  test('a relay without the machine key cannot answer as the machine', async () => {
+    const impostor = answerer(echo, machineLink.keyPair())
+    expect(await failure(post(linkFetch(impostor)))).toBe('unverified')
+  })
+
+  test('a machine runs a sealed request once, however often the relay sends it', async () => {
+    let runs = 0
+    const answer = answerer((request) => {
+      runs += 1
+      return echo(request)
+    })
+    const calls: Extract<typeof LinkRequest.Type, { kind: 'call' }>[] = []
+    const fetch = linkFetch((request) => {
+      if (request.kind === 'call') {
+        calls.push(request)
+      }
+      return answer(request)
+    })
+    const answered = await post(fetch)
+    await answered.text()
+    const [sent] = calls
+    if (!sent) {
+      throw new Error('No call was relayed')
+    }
+    const again = await Effect.runPromise(Stream.runCollect(answer(sent)))
+    expect(runs).toBe(1)
+    expect(again).toHaveLength(1)
+    const respaced = Effect.runPromise(
+      Stream.runCollect(answer({ ...sent, session: ` ${sent.session}` }))
+    )
+    expect(await failure(respaced)).toBe('session')
+    expect(runs).toBe(1)
+  })
+
+  test('another machine process or a restart has no session to replay into', async () => {
+    const first = answerer()
+    const calls: Extract<typeof LinkRequest.Type, { kind: 'call' }>[] = []
+    const answered = await post(
+      linkFetch((request) => {
+        if (request.kind === 'call') {
+          calls.push(request)
+        }
+        return first(request)
       })
     )
-    const [first] = seen
-    expect(first).toBeDefined()
-    await expect(
-      answerer(
-        first as LinkRequest,
-        async () => {},
-        new AbortController().signal
-      )
-    ).rejects.toThrow('late or repeated')
+    await answered.text()
+    const [sent] = calls
+    if (!sent) {
+      throw new Error('No call was relayed')
+    }
+    const restarted = answerer()
+    expect(
+      await failure(Effect.runPromise(Stream.runCollect(restarted(sent))))
+    ).toBe('session')
   })
 
-  test('refuses a request from outside its time window', async () => {
-    const answerer = createLinkAnswerer({
-      answer: echo,
-      keyPair: machineKeys,
-      now: () => Date.now() + 10 * 60 * 1000,
+  test('after a restart the browser says hello again and retries once with the same id', async () => {
+    let answer = answerer()
+    const relayed: (typeof LinkRequest.Type)['kind'][] = []
+    const fetch = linkFetch((request) => {
+      relayed.push(request.kind)
+      return answer(request)
     })
-    await expect(post(relayThrough(answerer))).rejects.toThrow(
-      'late or repeated'
+    const answered = await post(fetch)
+    await answered.text()
+    answer = answerer()
+    const response = await post(fetch)
+    expect(await response.text()).toBe('POST /rpc Bearer secret ping')
+    expect(relayed).toEqual(['hello', 'call', 'call', 'hello', 'call'])
+  })
+
+  test('a retried request the machine already ran is refused, not run twice', async () => {
+    let runs = 0
+    const answer = answerer((request) => {
+      runs += 1
+      return echo(request)
+    })
+    let forged = false
+    const fetch = linkFetch((request) => {
+      if (request.kind === 'call' && !forged) {
+        forged = true
+        return Stream.unwrap(
+          Stream.runDrain(answer(request)).pipe(
+            Effect.as(Stream.fail(MachineRefused.of('session')))
+          )
+        )
+      }
+      return answer(request)
+    })
+    expect(await failure(post(fetch))).toBe('repeated')
+    expect(runs).toBe(1)
+  })
+
+  test('a failing handler answers 500 inside the seal, not a refusal', async () => {
+    const answer = answerer(() => Promise.reject(new Error('boom')))
+    const response = await post(linkFetch(answer))
+    expect(response.status).toBe(500)
+  })
+
+  test('only machine RPC passes the link', async () => {
+    const fetch = linkFetch(answerer())
+    const reason = await failure(
+      fetch('tamery-link://machine/elsewhere', { body: 'x', method: 'POST' })
+    )
+    expect(reason).toBeInstanceOf(Error)
+  })
+
+  test('refuses a low-order key and another version', async () => {
+    const answer = answerer()
+    const lowOrder = Base64.encode(new Uint8Array(32))
+    const hello = (
+      overrides: Partial<Extract<typeof LinkRequest.Type, { kind: 'hello' }>>
+    ) =>
+      failure(
+        Effect.runPromise(
+          Stream.runCollect(
+            answer({
+              key: lowOrder,
+              kind: 'hello',
+              relayId: '0190a1b2-0000-7000-8000-000000000002',
+              v: LINK_VERSION,
+              ...overrides,
+            })
+          )
+        )
+      )
+    expect(await hello({})).toBe('unreadable')
+    expect(await hello({ key: machineKey, v: LINK_VERSION + 1 })).toBe(
+      'version'
     )
   })
 
-  test('a machine cannot open a request sealed to another key', async () => {
-    const answerer = createLinkAnswerer({ answer: echo, keyPair: machineKeys })
-    await expect(
-      post(relayThrough(answerer), machineLink.keyPair().publicKey)
-    ).rejects.toThrow()
+  test('a key decodes only from canonical base64 of 32 bytes', () => {
+    const isKey = Schema.is(LinkKey)
+    const sevens = Base64.encode(new Uint8Array(32).fill(7))
+    expect(isKey(sevens)).toBe(true)
+    expect(isKey(`${sevens.slice(0, -2)}d=`)).toBe(false)
+    expect(isKey(` ${sevens}`)).toBe(false)
+    expect(isKey(sevens.slice(0, -1))).toBe(false)
+    expect(isKey(Base64.encode(new Uint8Array(31)))).toBe(false)
+  })
+})
+
+describe('pairing code', () => {
+  const input = {
+    browserNonce: 'b'.repeat(64),
+    machineId: MACHINE_ID,
+    machineKey,
+    machineNonce: 'm'.repeat(64),
+  }
+
+  test('changes with either nonce, the key or the machine', () => {
+    const code = machineLink.pairingCode(input)
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/u)
+    for (const changed of [
+      { browserNonce: 'c'.repeat(64) },
+      { machineNonce: 'n'.repeat(64) },
+      { machineKey: machineLink.encodeKey(machineLink.keyPair().publicKey) },
+      { machineId: '0190a1b2-0000-7000-8000-000000000009' },
+    ]) {
+      expect(machineLink.pairingCode({ ...input, ...changed })).not.toBe(code)
+    }
   })
 
-  test('shows another code when the relay swaps the key', () => {
-    const code = machineLink.code('nonce', machineKeys.publicKey)
-    expect(machineLink.code('nonce', machineKeys.publicKey)).toBe(code)
-    expect(machineLink.code('nonce', machineLink.keyPair().publicKey)).not.toBe(
-      code
-    )
+  test('commits to the browser nonce without revealing it', () => {
+    const commitment = machineLink.commitment(input.browserNonce)
+    expect(commitment).toMatch(/^[0-9a-f]{64}$/u)
+    expect(commitment).not.toContain(input.browserNonce)
+    expect(machineLink.commitment('c'.repeat(64))).not.toBe(commitment)
   })
 })
