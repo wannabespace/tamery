@@ -8,6 +8,7 @@ let pins: Record<string, string> = {}
 let unread: string[] = []
 const events: [string, unknown][] = []
 const stopped: string[] = []
+const forgotten: string[] = []
 mock.module('../stores', () => ({
   chatDraftWrites: { clear: () => {} },
   chatFilesStore: () => ({ set: () => {} }),
@@ -35,6 +36,9 @@ mock.module('../session/chat-client', () => ({
     stop: () => stopped.push(`chat:${chatId}`),
   }),
   toolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
+}))
+mock.module('../limits/waits', () => ({
+  forgetLimits: (chatId: string) => forgotten.push(chatId),
 }))
 mock.module('~/core/analytics/posthog', () => ({
   posthog: {
@@ -65,12 +69,14 @@ beforeEach(() => {
   unread = ['chat', 'other']
   events.length = 0
   stopped.length = 0
+  forgotten.length = 0
 })
 
-test('deleting a chat stops its turn and its unread mark', () => {
+test('deleting a chat stops its turn, its unread mark and its wait for a limit', () => {
   chatActions.remove('resource', 'chat')
   expect(stopped).toEqual(['tools:chat', 'stream:chat', 'chat:chat'])
   expect(unread).toEqual(['other'])
+  expect(forgotten).toEqual(['chat'])
 })
 
 test('deleting a draft stops nothing on the server', () => {

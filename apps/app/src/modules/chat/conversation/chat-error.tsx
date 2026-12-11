@@ -74,7 +74,8 @@ export const ChatError = ({
     chatId,
     useSubscription(chatProviderPinsValue)
   )
-  const isBlocked = !!useChatAccess().block
+  const { block, failing } = useChatAccess()
+  const isBlocked = !!block
   const unpin =
     pinned &&
     (() => {
@@ -112,6 +113,8 @@ export const ChatError = ({
     )
   }
   const isUnavailable =
+    failing.length > 0 ||
+    Predicate.isTagged(error, 'AgentLimited') ||
     Predicate.isTagged(error, 'ModelUnavailable') ||
     Predicate.isTagged(error, 'PinnedProviderUnavailable')
   return (

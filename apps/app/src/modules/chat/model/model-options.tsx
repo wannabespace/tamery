@@ -3,25 +3,21 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatEffort } from '@tamery/ai/models'
 import type { ListChatModels } from '@tamery/api-contract/chat/list-chat-models'
 import { Field, FieldLabel } from '@tamery/ui/components/field'
-import { Progress } from '@tamery/ui/components/progress'
 import { Separator } from '@tamery/ui/components/separator'
 import { Slider } from '@tamery/ui/components/slider'
 import { Switch } from '@tamery/ui/components/switch'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@tamery/ui/components/tooltip'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
-import { format, isToday } from 'date-fns'
 import type { Rpc } from 'effect/rpc'
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
 import { useId } from 'react'
 
+import { LimitMeter } from '~/core/settings/limit-meter'
+import { readAgentLimits } from '~/core/settings/provider-limit'
 import type { AiProvider } from '~/core/user/ai-providers'
 
 import { agentLimitsQuery } from '../agent/agents'
+import { InfoRow } from '../info-row'
 import type { ChatModelOptions } from '../stores'
 import { ProviderSelect } from './provider-select'
 
@@ -35,29 +31,6 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
 
 export const CONTROLS =
   'input[type="range"], [role="switch"], [role="combobox"]'
-
-const LIMIT_LABELS: Record<string, string> = {
-  five_hour: '5-hour limit',
-  seven_day: 'Weekly limit',
-  seven_day_opus: 'Weekly Opus limit',
-  seven_day_sonnet: 'Weekly Sonnet limit',
-}
-
-const used = ({ utilization }: { utilization: number }) =>
-  Math.round(Math.min(Math.max(utilization, 0), 1) * 100)
-
-const InfoRow = ({
-  children,
-  label,
-}: {
-  children: ReactNode
-  label: ReactNode
-}) => (
-  <div className="flex h-5 items-center justify-between gap-3">
-    <span className="text-muted-foreground shrink-0">{label}</span>
-    {children}
-  </div>
-)
 
 const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
@@ -94,16 +67,10 @@ export const ModelOptions = ({
   const via = pinned ?? automatic
   const effortIndex = efforts.indexOf(options.effort)
   const agent = via?.kind === 'agent' ? via : null
-  const { data: limits = {} } = useQuery(
-    agentLimitsQuery(agent?.agentId ?? null)
-  )
-  const shownLimits = Object.entries(limits).filter(
-    ([key]) => key in LIMIT_LABELS
-  )
-  const tightest = shownLimits.toSorted(
-    ([, a], [, b]) => b.utilization - a.utilization
-  )[0]?.[1]
-  const nextReset = tightest && new Date(tightest.resetsAt * 1000)
+  const { data: limits = [] } = useQuery({
+    ...agentLimitsQuery(agent?.agentId ?? null),
+    select: readAgentLimits,
+  })
 
   const move = (step: 1 | -1) => {
     const controls = [
@@ -166,10 +133,10 @@ export const ModelOptions = ({
           onCheckedChange={(fast) => onChange({ fast })}
         />
       </Field>
-      {(choices.length > 0 || (agent && shownLimits.length > 0)) && (
+      {(choices.length > 0 || (agent && limits.length > 0)) && (
         <>
           <Separator />
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-3 text-sm">
             {choices.length > 0 && (
               <InfoRow label="Provider">
                 <ProviderSelect
@@ -181,33 +148,9 @@ export const ModelOptions = ({
               </InfoRow>
             )}
             {agent &&
-              shownLimits.map(([key, limit]) => (
-                <InfoRow key={key} label={LIMIT_LABELS[key]}>
-                  <span
-                    className="flex items-center gap-2 tabular-nums"
-                    data-mask
-                  >
-                    <Progress
-                      aria-label={LIMIT_LABELS[key]}
-                      value={used(limit)}
-                      className="w-10"
-                    />
-                    {used(limit)}% used
-                  </span>
-                </InfoRow>
+              limits.map((limit) => (
+                <LimitMeter key={limit.label} limit={limit} />
               ))}
-            {agent && nextReset && (
-              <InfoRow label="Resets">
-                <Tooltip>
-                  <TooltipTrigger render={<span className="tabular-nums" />}>
-                    {format(nextReset, isToday(nextReset) ? 'HH:mm' : 'MMM d')}
-                  </TooltipTrigger>
-                  <TooltipContent side="left" data-mask>
-                    {`${format(nextReset, 'MMM d, HH:mm')}, as of ${agent.name}’s last answer`}
-                  </TooltipContent>
-                </Tooltip>
-              </InfoRow>
-            )}
           </div>
         </>
       )}

@@ -1,23 +1,27 @@
 import { AiFeature } from '@tamery/ai/usage'
 import { ChatRpcs } from '@tamery/api-contract/chat'
-import { CurrentSession, Payer } from '@tamery/api-contract/context'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { InternalError } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
+
 import { Attachments } from '../attachments'
 import { ChatCompaction } from '../compaction'
+import { payForChat } from '../payer'
 import { ChatPersist } from '../persist'
 
 export const compactChatHandler = ChatRpcs.toLayerHandler(
   'CompactChat',
   Effect.gen(function* makeCompactChat() {
+    const aiProviders = yield* AiProviders
     const attachments = yield* Attachments
     const chatCompaction = yield* ChatCompaction
     const persist = yield* ChatPersist
-    return ({ chatId }) =>
+    return ({ chatId, providerId }) =>
       Effect.gen(function* compactChat() {
         const { user } = yield* CurrentSession
-        const payer = yield* Payer
+        const payer = yield* payForChat(aiProviders, providerId)
         const owner = { chatId, userId: user.id }
         const history = yield* persist.loadMessages(owner)
         if (history.length === 0) {

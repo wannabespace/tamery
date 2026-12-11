@@ -18,7 +18,7 @@ export const chatModelSort = persistedStore(
   CHAT_MODEL_SORTS[0]
 )
 
-const ModelOptions = Schema.Struct({
+export const ModelOptions = Schema.Struct({
   effort: Schema.optional(Schema.Literals(CHAT_EFFORTS)),
   fast: Schema.optional(Schema.Boolean),
 })

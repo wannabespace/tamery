@@ -10,10 +10,10 @@ import {
   RequiredPermission,
   UserRateLimit,
 } from '../middleware'
-import { ToolCallId } from './schemas'
+import { ToolCallId, UnpaidError } from './schemas'
 
 export const JudgeStatement = makeRpc('JudgeStatement', {
-  error: ConnectionResourceNotFound,
+  error: Schema.Union([ConnectionResourceNotFound, ...UnpaidError]),
   payload: {
     /** WARN(security): Desktop main sends the file change it will make, so a verdict holds only for the stored call it matches. */
     change: Schema.optional(
@@ -25,6 +25,7 @@ export const JudgeStatement = makeRpc('JudgeStatement', {
       })
     ),
     chatId: Uuid7,
+    providerId: Schema.optional(Uuid7),
     toolCallId: ToolCallId,
   },
   success: Schema.NullOr(

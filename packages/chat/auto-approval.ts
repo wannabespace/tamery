@@ -27,6 +27,7 @@ export interface ChatApprovalHost<R> {
     unknown,
     R
   >
+  providerId: (chatId: string) => Effect.Effect<string | undefined>
 }
 
 export const createAutoApproval = <R>({
@@ -111,8 +112,9 @@ export const createAutoApproval = <R>({
       return
     }
     const { additive, connection, kind } = write.value
+    const providerId = yield* host.providerId(chat.id)
     const verdict = yield* Effect.andThen(ApiClient, (api) =>
-      api.JudgeStatement({ chatId: chat.id, toolCallId })
+      api.JudgeStatement({ chatId: chat.id, providerId, toolCallId })
     ).pipe(
       Effect.raceFirst(untilAborted(signal)),
       Effect.catchCause(() => Effect.succeed(null))

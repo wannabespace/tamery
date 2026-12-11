@@ -47,6 +47,17 @@ const continueWith = (
   }
 }
 
+// WARN(contract): A provider the window moved off at its limit comes as failed, and is tried only if nothing else can answer.
+const withoutSkipped = <P extends { id: string }>(
+  providers: readonly P[],
+  failed: FailedProvider[] = []
+) => {
+  const open = providers.filter(({ id }) =>
+    failed.every((provider) => provider.kind === 'agent' || provider.id !== id)
+  )
+  return open.length > 0 ? open : providers
+}
+
 // WARN(race): Under the 300 s setup claim: a setup that outlives it loses the chat to the next request.
 const COMPACTION_TIMEOUT_MS = 120_000
 
@@ -205,7 +216,7 @@ const make = Effect.gen(function* makeChatTurn() {
           messages: history,
           model: data.settings.model ?? AUTO_MODEL,
           onJevUsage: (rater) => data.payer.recordJev(scope, rater),
-          providers,
+          providers: withoutSkipped(providers, data.failedProviders),
         })
         if (!pick) {
           return yield* Effect.fail(new ModelUnavailable())
@@ -238,10 +249,11 @@ const make = Effect.gen(function* makeChatTurn() {
         })
         const recordStatus = (
           provider: ChatProvider,
-          status: AiProviderStatus | null
+          status: AiProviderStatus | null,
+          at = since
         ) =>
           background.fork(
-            aiProviders.recordStatus(data.userId, provider.id, status, since)
+            aiProviders.recordStatus(data.userId, provider.id, status, at)
           )
 
         const started = yield* turn.start({
@@ -255,15 +267,22 @@ const make = Effect.gen(function* makeChatTurn() {
           isSubagent: data.chat.isSubagent,
           mcpTools,
           messages: afterCompaction(sent, compacted),
-          onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
+          onFinish: Effect.fn(function* onFinish(
+            message: AppUIMessage,
+            hasFailed: boolean
+          ) {
             yield* persist
               .persistMessage({ ...owner, message })
               .pipe(Effect.flatten, Effect.ensuring(end))
+            if (hasFailed) {
+              return
+            }
             const answered = providers.find(
               ({ id }) => id === message.metadata?.provider?.id
             )
             if (answered && !isTamery(answered)) {
-              yield* recordStatus(answered, null)
+              // WARN(race): As of now, not the turn's start: one of its models may have failed this turn before another answered.
+              yield* recordStatus(answered, null, new Date())
             }
             const lastPart = message.parts.at(-1)
             if (data.chat.isSubagent || (lastPart && isToolUIPart(lastPart))) {

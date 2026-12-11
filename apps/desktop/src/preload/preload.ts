@@ -165,6 +165,7 @@ contextBridge.exposeInMainWorld('electron', {
       'forgetLimits',
       'limits',
       'prompt',
+      'refreshLimits',
       'remove',
     ]),
     onEvent: (onMessage) => onEvent('acp.event', onMessage),

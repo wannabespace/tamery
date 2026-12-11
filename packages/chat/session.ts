@@ -13,24 +13,19 @@ import { omit } from '@tamery/shared/utils'
 import { eq, useLiveSuspenseQuery } from '@tanstack/react-db'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
-import { SecureRandom } from 'effect/crypto'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import type { createToolCallClaims, ToolCallClaims } from './claims'
 import { getPendingCalls, isTurnStopped } from './pending-calls'
+import { retryTurn } from './retry-turn'
 import type { ChatToolPart } from './tool-part'
 import type { ChatToolRuns } from './tool-runs'
 import type { ChatCollections } from './transcript-query'
 import { transcriptQuery } from './transcript-query'
+import { userMessage } from './user-message'
 
 const RESUME_RETRY_MS = 20_000
-
-export const userMessage = (text: string): AppUIMessage => ({
-  id: SecureRandom.uuidV7Unsafe(),
-  parts: [{ text, type: 'text' }],
-  role: 'user',
-})
 
 const isAnswering = (
   message: AppUIMessage | undefined,
@@ -204,7 +199,6 @@ export const createChatSession = <R>({
       clearError,
       error,
       messages,
-      regenerate,
       resumeStream,
       sendMessage,
       status,
@@ -357,27 +351,16 @@ export const createChatSession = <R>({
         capture('ai_chat_continued')
         void sendMessage(userMessage('Continue'))
       },
-      retry: () => {
-        const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
-          messages,
-        })
-        capture('ai_chat_retried', { continuation: isContinuation })
-        // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
-        if (isContinuation) {
-          toolRuns.proceed(chatId)
-          void sendMessage()
-          return
-        }
-        if (messages.length > 0) {
-          void regenerate()
-          return
-        }
-        if (lastAsked) {
-          void sendMessage({
-            ...lastAsked,
-            metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
+      retry: (again = false) => {
+        capture('ai_chat_retried', { again, continuation: isContinuing })
+        void Effect.runPromise(
+          retryTurn({
+            again,
+            chat: instance,
+            proceed: () => toolRuns.proceed(chatId),
+            transcript: displayMessages,
           })
-        }
+        )
       },
       seed: (seeded: AppUIMessage[]) => {
         instance.messages = seeded

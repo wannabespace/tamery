@@ -43,7 +43,9 @@ const isPreparing = (value: string) =>
 type ChatStreamInput = Omit<
   ChatStepInput,
   'abortSignal' | 'onEnd' | 'onError'
-> & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
+> & {
+  onFinish: (message: AppUIMessage, hasFailed: boolean) => Effect.Effect<void>
+}
 
 const make = Effect.gen(function* makeChatStream() {
   const { client: redis } = yield* NodeRedis.NodeRedis
@@ -165,12 +167,14 @@ const make = Effect.gen(function* makeChatStream() {
             yield* Effect.promise(() => writable.close())
             return null
           }
+          let hasFailed = false
           const uiStream = yield* Effect.promise(() =>
             streamChatStep({
               ...data,
               abortSignal: abortController.signal,
-              onEnd: data.onFinish,
+              onEnd: (message) => data.onFinish(message, hasFailed),
               onError: (error, failed, interrupted) => {
+                hasFailed = true
                 runSync(logProviderError(`chat stream ${id}`, error))
                 if (interrupted) {
                   return 'The answer stopped partway because its provider failed. Send the message again to retry.'

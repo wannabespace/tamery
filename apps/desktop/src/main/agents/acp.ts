@@ -1,4 +1,9 @@
-import type { RequestPermissionRequest } from '@agentclientprotocol/sdk'
+import type {
+  RequestPermissionRequest,
+  SessionUpdate,
+} from '@agentclientprotocol/sdk'
+import type { AgentReport } from '@tamery/shared/ai/agent-report'
+import { AGENT_BUSY_ERROR } from '@tamery/shared/ai/provider'
 import { silently, toError } from '@tamery/shared/utils'
 import {
   Cause,
@@ -11,27 +16,29 @@ import {
   Fiber,
   FiberMap,
   Layer,
-  Option,
   RcMap,
-  Schema,
 } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
-import { createPrivateStore } from '../keys/private-store'
 import { Mcp } from '../mcp/mcp'
 import type { AcpAgent } from './acp-agents'
 import {
   confirmNewAgent,
+  findAgent,
   listAgents,
   presetAgent,
   readShellEnv,
+  rememberPresets,
   removeAgent,
   saveAgent,
 } from './acp-agents'
+import { getCodexFailure } from './acp-codex-failure'
 import { unavailablePresets } from './acp-detect'
+import { agentLimits, getLimitSource, saveUsageLimits } from './acp-limits'
 import { permissionOutcome } from './acp-permission'
+import { getPlanLimit } from './acp-plan-limit'
 import type { Send } from './acp-session'
 import { openAcpSession } from './acp-session'
 
@@ -39,46 +46,38 @@ export interface AcpPrompt {
   agentId: string
   chatId: string
   fresh: boolean
+  history: string | null
   text: string
 }
+
+export type AcpAnswer =
+  | { kind: 'answered'; report: AgentReport }
+  | { kind: 'failed'; message: string }
+  | { kind: 'limited'; resetsAt: number | null }
 
 const IDLE_TIME = '30 minutes'
 const CANCEL_TIME = '10 seconds'
 const CHECK_TIME = '3 minutes'
+const LIMITS_TIME = '1 minute'
+// WARN(sync): The updates `acp-chunks.ts` renders; the window holds back the last text among them, so any other must not reach it.
+const SHOWN_UPDATES = new Set<SessionUpdate['sessionUpdate']>([
+  'agent_message_chunk',
+  'agent_thought_chunk',
+  'plan',
+  'tool_call',
+  'tool_call_update',
+])
+const STOPPED: AcpAnswer = { kind: 'answered', report: {} }
 
-const AcpLimit = Schema.Struct({
-  // WARN(engine): Seconds a `Date` can hold, or formatting the reset throws a RangeError in the picker.
-  resetsAt: Schema.Finite.check(
-    Schema.isBetween({ maximum: 8.64e12, minimum: 0 })
-  ),
-  utilization: Schema.Finite,
-})
-
-const AcpLimits = Schema.Struct({
-  five_hour: Schema.optionalKey(AcpLimit),
-  seven_day: Schema.optionalKey(AcpLimit),
-  seven_day_opus: Schema.optionalKey(AcpLimit),
-  seven_day_sonnet: Schema.optionalKey(AcpLimit),
-})
-
-// WARN(contract): ACP has no plan limits: only Claude Code's adapter sends them, in a usage update's `_meta` during a turn, so they are as of its last answer.
-const readLimits = Schema.decodeUnknownOption(
-  Schema.Struct({
-    '_claude/rateLimit': Schema.Struct({ unifiedWindows: AcpLimits }),
+const answersWithin = (agent: AcpAgent, duration: Duration.Input) =>
+  Effect.timeoutOrElse({
+    duration,
+    orElse: () =>
+      Effect.fail(new AcpFailed({ message: `${agent.name} did not answer.` })),
   })
-)
-
-// WARN(contract): Kept on disk so the picker shows an agent's limits after a restart, before its next answer.
-const limitsStore = createPrivateStore<{
-  limits: Record<string, typeof AcpLimits.Type>
-}>({ defaults: { limits: {} }, name: 'acp-limits' })
-
-const setLimits = (agentId: string, value?: typeof AcpLimits.Type) => {
-  const { [agentId]: _, ...rest } = limitsStore.get('limits')
-  limitsStore.set('limits', value ? { ...rest, [agentId]: value } : rest)
-}
 
 const make = Effect.gen(function* makeAcp() {
+  yield* Effect.sync(rememberPresets)
   const mcp = yield* Mcp
   const [shellEnv, forgetShellEnv] = yield* Effect.cachedInvalidateWithTTL(
     readShellEnv(),
@@ -92,12 +91,12 @@ const make = Effect.gen(function* makeAcp() {
 
   const ask = (
     send: Send | null,
-    chatId: string,
+    chatId: string | null,
     params: RequestPermissionRequest,
     signal: AbortSignal
   ) =>
     Effect.gen(function* askPermission() {
-      if (!send) {
+      if (!send || chatId === null) {
         return { outcome: permissionOutcome(params.options, false) }
       }
       const id = SecureRandom.uuidV7Unsafe()
@@ -126,28 +125,16 @@ const make = Effect.gen(function* makeAcp() {
   const openSession = openAcpSession({ ask, mcp, shellEnv })
   const sessions = yield* RcMap.make({
     idleTimeToLive: IDLE_TIME,
-    lookup: ({ agentId, chatId }: { agentId: string; chatId: string }) => {
-      const agent = listAgents().find(({ id }) => id === agentId)
-      return agent
-        ? openSession(agent, chatId)
-        : Effect.fail(
-            new AcpFailed({
-              message: 'This agent is no longer in Settings → AI.',
-            })
-          )
-    },
+    lookup: ({ agentId, chatId }: { agentId: string; chatId: string }) =>
+      findAgent(agentId).pipe(
+        Effect.andThen((agent) => openSession(agent, chatId))
+      ),
   })
 
   const checkAndSave = (agent: AcpAgent) =>
-    openSession(agent, '').pipe(
+    openSession(agent, null).pipe(
       Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: CHECK_TIME,
-        orElse: () =>
-          Effect.fail(
-            new AcpFailed({ message: `${agent.name} did not answer.` })
-          ),
-      }),
+      answersWithin(agent, CHECK_TIME),
       Effect.catchTag('AgentSignedOut', () =>
         Effect.fail(
           new AcpFailed({
@@ -180,7 +167,7 @@ const make = Effect.gen(function* makeAcp() {
 
   return {
     add: Effect.fn(function* add(
-      input: Omit<AcpAgent, 'id'>,
+      input: Omit<AcpAgent, 'id' | 'preset'>,
       event?: IpcMainInvokeEvent
     ) {
       const agent = yield* confirmNewAgent(input, event)
@@ -198,15 +185,8 @@ const make = Effect.gen(function* makeAcp() {
         cancel(chatId),
         close((key) => key.chatId === chatId)
       ),
-    forgetLimits: () => Effect.sync(() => limitsStore.clear()),
-    limits: Effect.fn(function* agentLimits(agentId: string) {
-      const now = yield* Clock.currentTimeMillis
-      return Object.fromEntries(
-        Object.entries(limitsStore.get('limits')[agentId] ?? {}).filter(
-          ([, limit]) => limit.resetsAt * 1000 > now
-        )
-      )
-    }),
+    forgetLimits: () => Effect.sync(agentLimits.clear),
+    limits: (agentId: string) => Effect.sync(() => agentLimits.get(agentId)),
     detect: Effect.fn(function* detect(reread: boolean) {
       if (reread) {
         yield* forgetShellEnv
@@ -246,13 +226,16 @@ const make = Effect.gen(function* makeAcp() {
             })
         )
         if (sender?.isDestroyed()) {
-          return 'cancelled' as const
+          return STOPPED
         }
         if (prompt.fresh) {
           yield* RcMap.invalidate(sessions, key)
         }
+        const agent = yield* findAgent(prompt.agentId)
+        const isOpen = yield* RcMap.has(sessions, key)
         const {
           cancel: notifyCancel,
+          report,
           session,
           watch,
         } = yield* RcMap.get(sessions, key)
@@ -265,7 +248,13 @@ const make = Effect.gen(function* makeAcp() {
         )
         yield* Effect.acquireRelease(
           Effect.sync(() => {
-            void silently(() => session.prompt(prompt.text))
+            void silently(() =>
+              session.prompt(
+                isOpen || !prompt.history
+                  ? prompt.text
+                  : `${prompt.history}\n\n${prompt.text}`
+              )
+            )
           }),
           (_, exit) =>
             Exit.isSuccess(exit)
@@ -275,27 +264,57 @@ const make = Effect.gen(function* makeAcp() {
                   Effect.andThen(drain)
                 )
         )
+        const shown = {
+          last: null as SessionUpdate | null,
+          sawMessageId: false,
+        }
         for (;;) {
           const message = yield* Effect.tryPromise({
-            catch: (cause) =>
-              isAuthRequired(cause)
-                ? new AgentSignedOut()
-                : new AcpFailed({ message: toError(cause).message }),
+            catch: (cause) => cause,
             try: () => session.nextUpdate(),
-          })
-          if (message.kind === 'stop') {
-            return message.stopReason
+          }).pipe(
+            Effect.catch((error) => {
+              const limit = getPlanLimit(error)
+              if (limit) {
+                return Effect.succeed(limit)
+              }
+              return Effect.fail(
+                isAuthRequired(error)
+                  ? new AgentSignedOut()
+                  : new AcpFailed({
+                      message: toError(error).message.replace(
+                        /^Internal error: /u,
+                        ''
+                      ),
+                    })
+              )
+            })
+          )
+          if (message.kind === 'limited') {
+            return message
           }
-          if (message.update.sessionUpdate === 'usage_update') {
-            const read = readLimits(message.update._meta)
-            if (Option.isSome(read)) {
-              // WARN(contract): An update carries only some windows; replacing the stored ones would drop the rest from the picker.
-              setLimits(prompt.agentId, {
-                ...limitsStore.get('limits')[prompt.agentId],
-                ...read.value['_claude/rateLimit'].unifiedWindows,
-              })
+          if (message.kind === 'stop') {
+            const failure = getCodexFailure(agent, prompt.text, shown)
+            if (failure) {
+              return { kind: 'failed' as const, message: failure }
+            }
+            return {
+              kind: 'answered' as const,
+              report: report.finish(message.response),
             }
           }
+          report.read(message.update)
+          if (message.update.sessionUpdate === 'usage_update') {
+            saveUsageLimits(prompt.agentId, message.update._meta)
+            continue
+          }
+          if (!SHOWN_UPDATES.has(message.update.sessionUpdate)) {
+            continue
+          }
+          shown.last = message.update
+          shown.sawMessageId ||=
+            message.update.sessionUpdate === 'agent_message_chunk' &&
+            !!message.update.messageId
           send({ kind: 'update', update: message.update })
         }
       }).pipe(
@@ -304,9 +323,7 @@ const make = Effect.gen(function* makeAcp() {
       )
       // WARN(race): One turn per chat: a second one would split the session's updates and lose the first turn's permission asks.
       if (yield* FiberMap.has(running, prompt.chatId)) {
-        return yield* new AcpFailed({
-          message: 'This chat is already answering in another window.',
-        })
+        return yield* new AcpFailed({ message: AGENT_BUSY_ERROR })
       }
       const fiber = yield* FiberMap.run(running, prompt.chatId, run, {
         onlyIfMissing: true,
@@ -314,14 +331,44 @@ const make = Effect.gen(function* makeAcp() {
       return yield* Fiber.join(fiber).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
-            ? Effect.succeed('cancelled' as const)
+            ? Effect.succeed(STOPPED)
             : Effect.failCause(cause)
         )
       )
     }),
+    refreshLimits: Effect.fn(function* refreshLimits(agentId: string) {
+      const agent = yield* findAgent(agentId)
+      const source = getLimitSource(agent)
+      if (!source) {
+        return []
+      }
+      const answer = yield* openSession(agent, null).pipe(
+        Effect.andThen(({ session }) =>
+          Effect.tryPromise({
+            catch: (cause) =>
+              new AcpFailed({ message: toError(cause).message }),
+            try: () => {
+              const text = session.readText()
+              void silently(() => session.prompt(source.command))
+              return text
+            },
+          })
+        ),
+        Effect.scoped,
+        answersWithin(agent, LIMITS_TIME)
+      )
+      const limits = source.read(answer, yield* Clock.currentTimeMillis)
+      if (limits.length === 0) {
+        return yield* new AcpFailed({
+          message: `${agent.name} told no limits.`,
+        })
+      }
+      agentLimits.save(agentId, limits)
+      return agentLimits.get(agentId)
+    }),
     remove: Effect.fn(function* remove(agentId: string) {
       removeAgent(agentId)
-      setLimits(agentId)
+      agentLimits.forget(agentId)
       yield* close((key) => key.agentId === agentId)
       return listAgents()
     }),

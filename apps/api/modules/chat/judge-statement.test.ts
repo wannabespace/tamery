@@ -1,9 +1,10 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { ProviderFailure } from '@tamery/ai/errors'
 import * as features from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'
-import { Effect, Layer, ManagedRuntime, Option } from 'effect'
+import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 
@@ -19,7 +20,9 @@ import { ChatPersist } from './persist'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 
-const judge = mock(() => Effect.succeed({ approve: true }))
+const judge = mock((): Effect.Effect<unknown, unknown> =>
+  Effect.succeed({ approve: true })
+)
 mock.module('@tamery/ai/server/features', () => ({
   ...features,
   judgeStatement: judge,
@@ -35,7 +38,7 @@ const payer = {
     attempt: (
       provider: unknown,
       telemetry: unknown
-    ) => Effect.Effect<unknown> | null
+    ) => Effect.Effect<unknown, unknown> | null
   ) => {
     const run = providers
       .map((provider) => attempt(provider, {}))
@@ -155,6 +158,18 @@ test('the judge reads the stored call and works out its risk on the server', asy
       statement: 'create index on users (email)',
     },
   ] as never)
+})
+
+test('a judge no provider could run leaves the change waiting for Run', async () => {
+  messages = transcript('create index on users (email)', 'connection')
+  judge.mockImplementationOnce(() =>
+    Effect.fail(
+      new ProviderFailure({ cause: Redacted.make(null), type: 'Error' })
+    )
+  )
+
+  expect(await judged()).toBeNull()
+  expect(judge).toHaveBeenCalledTimes(1)
 })
 
 test('a stored call for another connection is never judged', async () => {

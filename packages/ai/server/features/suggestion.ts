@@ -39,6 +39,7 @@ export const generateNextPrompt = (data: {
     generateText({
       instructions: SUGGESTION_INSTRUCTIONS,
       maxOutputTokens: 48,
+      maxRetries: 0,
       model: modelsFor(data.key).fast,
       prompt: [
         section('MESSAGE', question.slice(0, CHAT_LIMITS.excerpt)),

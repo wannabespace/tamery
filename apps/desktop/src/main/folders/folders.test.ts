@@ -19,6 +19,7 @@ const userData = path.join(home, 'user-data')
 
 let values: Record<string, unknown> = {}
 const boxes: { detail: string; message: string }[] = []
+let shown = Promise.withResolvers<null>()
 let answers: number[] = []
 let verdict: { autoRun: boolean; judge: 'fallback' } | null = null
 
@@ -47,6 +48,7 @@ mock.module('electron', () => ({
   dialog: {
     showMessageBox: async (box: { detail: string; message: string }) => {
       boxes.push(box)
+      shown.resolve(null)
       await Bun.sleep(5)
       return { response: answers.shift() ?? 0 }
     },
@@ -111,8 +113,9 @@ test('steps asking at once see one dialog at a time and the first answer', async
 
 test('Forget drops an answer still on screen', async () => {
   answers = [3]
+  shown = Promise.withResolvers<null>()
   const reading = run(Effect.flip(readOutside()))
-  await Bun.sleep(1)
+  await shown.promise
   folders.forget()
   const { message } = await reading
   expect(message).toContain('did not allow')

@@ -10,7 +10,7 @@ import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
-import { ChatChunk, LocalTools, StartTurnError } from './schemas'
+import { ChatChunk, LocalTools, ResumeOf, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(
   Schema.Struct({
@@ -32,6 +32,7 @@ export const StreamChat = makeRpc('StreamChat', {
     messages: jsonEncoded(Schema.Array(Schema.ObjectKeyword)),
     model: Schema.optional(Schema.String),
     providerId: Schema.optional(Uuid7),
+    resumeOf: ResumeOf,
     subagent: Schema.optional(
       Schema.Struct({
         parentChatId: Uuid7,

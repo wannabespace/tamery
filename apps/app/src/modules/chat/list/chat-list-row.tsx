@@ -18,26 +18,30 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/utils/cn'
+import { useSubscription } from 'seitu/react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import { useConnectionContext } from '~/core/connection/route'
 
 import { useLiveStatus } from '../chat-links/use-live-status'
+import { limitWaitsValue } from '../limits/waits'
 import { openChat } from '../open-chat'
 import { getChatInstance } from '../session/chat-client'
 import { chatActions } from './chat-actions'
 
-export type ChatStatus = 'failed' | 'unread' | 'waiting' | 'working'
+export type ChatStatus = 'failed' | 'limited' | 'unread' | 'waiting' | 'working'
 
 const STATUS_DOT: Record<Exclude<ChatStatus, 'working'>, string> = {
   failed: 'bg-destructive',
+  limited: 'bg-warning',
   unread: 'bg-primary',
   waiting: 'bg-warning',
 }
 
 const STATUS_LABEL: Record<ChatStatus, string> = {
   failed: 'Failed',
+  limited: 'Waiting for a limit to reset',
   unread: 'New answer',
   waiting: 'Waiting for you',
   working: 'Working',
@@ -56,8 +60,14 @@ const useRowStatus = (chatId: string, connectionResourceId: string) => {
   const status = useLiveStatus(
     getChatInstance({ chatId, connectionResourceId })
   )
+  const isLimited = useSubscription(limitWaitsValue, {
+    selector: (waits) => !!waits[chatId],
+  })
   if (status === 'submitted' || status === 'streaming') {
     return 'working'
+  }
+  if (isLimited) {
+    return 'limited'
   }
   return status === 'error' ? 'failed' : undefined
 }

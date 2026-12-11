@@ -11,6 +11,7 @@ import { useCollections } from '~/core/collections'
 import { runtime } from '~/core/runtime/runtime'
 
 import { getStatement } from '../composer/sql-run'
+import { limitWaitsValue } from '../limits/waits'
 import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
@@ -87,13 +88,16 @@ export const useChatSession = ({
   }
 
   const queue = useSubscription(queueStore)
+  const limitWait =
+    useSubscription(limitWaitsValue, { selector: (waits) => waits[chatId] }) ??
+    null
 
   const [next] = queue
   // WARN(race): Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
     if (
-      !(isWorking || isWaitingOnUser || isStopped) &&
+      !(isWorking || isWaitingOnUser || isStopped || limitWait) &&
       next &&
       !isFlushing.current
     ) {
@@ -171,6 +175,7 @@ export const useChatSession = ({
     },
     clearError,
     error,
+    limitWait,
     pausedBy,
     pendingCalls,
     isReady: status === 'ready',

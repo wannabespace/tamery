@@ -69,7 +69,8 @@ mock.module('~/core/api/urls', () => ({
   proxyUrl: 'https://proxy.test',
 }))
 const { ApiClient } = await import('~/core/api/api')
-const { getStoredMessages, readChatStatus } = await import('./read-chat-status')
+const { readChatStatus } = await import('./read-chat-status')
+const { getStoredMessages } = await import('../session/stored-messages')
 const api = Layer.succeed(ApiClient, {
   IsChatRunning: () => Effect.sync(() => runsElsewhere),
 } as never)

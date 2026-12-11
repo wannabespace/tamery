@@ -1,12 +1,13 @@
 import type { AppUIMessage } from '@tamery/ai/message'
+import { mergeMessages } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatInstanceData, ChatInstanceHost } from '@tamery/chat/instance'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
-import { Effect, Option } from 'effect'
+import { Effect, Option, Stream } from 'effect'
 
-import { ApiClient } from '~/core/api/api'
+import type { ApiClient } from '~/core/api/api'
 import { queryClient } from '~/core/api/query-client'
 import type { AppServices } from '~/core/runtime/runtime'
 import { runtime } from '~/core/runtime/runtime'
@@ -18,10 +19,23 @@ import {
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
 
+import { getAgentHistory, isAgentQuestion } from '../agent/agent-history'
 import type { FailedAgent } from '../agent/agent-transport'
-import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
+import {
+  getResetsAt,
+  saveAgentAnswer,
+  sendToAgent,
+} from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
+import { AgentLimited, withFailedAgents } from '../agent/errors'
 import { getFolder } from '../folder/folder'
+import {
+  getSkipped,
+  learnReset,
+  stopWaiting,
+  waitForLimit,
+  waitIfLimited,
+} from '../limits/waits'
 import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
@@ -30,24 +44,13 @@ import {
   getPinnedProvider,
   unreadChatsValue,
 } from '../stores'
+import { pinnedProviderId } from './pinned-provider'
+import { getStoredMessages } from './stored-messages'
 
 const modelPick = (model = chatModelValue.get()) => ({
   ...chatModelOptionsValue.get()[model],
   model,
 })
-
-// WARN(security): An agent takes only the user's own words (`saveAgentTurn` refuses the rest); tool results, mentions, files or relayed messages go to the server and its limits.
-const isAgentQuestion = (message: AppUIMessage) =>
-  message.role === 'user' && message.parts.every(({ type }) => type === 'text')
-
-// WARN(contract): A pin whose provider is gone is dropped, but one turned off is sent, so the server refuses the turn instead of falling back.
-const pinnedProviderId = (chatId: string) =>
-  Effect.tryPromise(() =>
-    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
-  ).pipe(
-    Effect.map((providers) => getPinnedProvider(providers, chatId)?.id),
-    Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
-  )
 
 const STATUS_HOLD_MS = 60_000
 
@@ -138,11 +141,18 @@ const leadingAgents = Effect.fn(function* leadingAgents(
           !isDown(provider) &&
           serves(provider)
       )
-  return local.filter(
+  const leading = local.filter(
     (provider) =>
       serves(provider) &&
       (server === -1 || providers.indexOf(provider) < server)
   )
+  const skipped = getSkipped(chatId)
+  const free = leading.filter(({ id }) => !skipped.includes(id))
+  const hasServer = providers.some(
+    (provider) =>
+      provider.kind !== 'agent' && provider.enabled && serves(provider)
+  )
+  return pinned || (free.length === 0 && !hasServer) ? leading : free
 })
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
@@ -158,6 +168,8 @@ export const onChatFinish = (
   return () => listeners.delete(listener)
 }
 
+const agentLimits = new Map<string, AgentLimited>()
+
 export const chatInstanceHost = (
   data: ChatInstanceData
 ): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
@@ -172,9 +184,38 @@ export const chatInstanceHost = (
     if (isChatBlockError(error)) {
       void refreshAi()
     }
+    if (error instanceof AgentLimited && !data.subagent) {
+      agentLimits.set(data.chatId, error)
+    }
   },
   onFinish: (event) => {
     void refreshAi()
+    const agentLimit = agentLimits.get(data.chatId)
+    agentLimits.delete(data.chatId)
+    if (!data.subagent) {
+      const paused = {
+        chatId: data.chatId,
+        connectionResourceId: data.connectionResourceId,
+        pick: modelPick(data.model),
+      }
+      if (agentLimit) {
+        waitForLimit(paused, {
+          kind: 'agent',
+          messages: event.messages,
+          providerId: agentLimit.providerId,
+          resetsAt: agentLimit.resetsAt,
+        })
+        if (agentLimit.resetsAt === null) {
+          void Effect.runPromise(
+            Effect.map(getResetsAt(agentLimit.agentId), (resetsAt) =>
+              learnReset(data.chatId, agentLimit.providerId, resetsAt)
+            )
+          )
+        }
+      } else {
+        waitIfLimited(paused, event)
+      }
+    }
     if (!data.subagent && !event.isAbort) {
       unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
     }
@@ -182,18 +223,18 @@ export const chatInstanceHost = (
       listener(event)
     }
     const provider = event.message.metadata?.provider
+    if (provider) {
+      failedAt.delete(provider.id)
+    }
     for (const failed of event.message.metadata?.failedProviders ?? []) {
       if (failed.status) {
         failedAt.set(failed.id, Date.now())
       }
     }
-    if (provider) {
-      failedAt.delete(provider.id)
-    }
-    const asked = event.messages.at(-2)
+    const question = event.messages.at(-2)
     if (
       provider?.kind === 'agent' &&
-      asked &&
+      question &&
       event.message.role === 'assistant' &&
       event.message.parts.length > 0
     ) {
@@ -201,20 +242,31 @@ export const chatInstanceHost = (
         saveAgentAnswer({
           chatId: data.chatId,
           connectionResourceId: data.connectionResourceId,
-          messages: [asked, event.message],
+          messages: [question, event.message],
           provider,
         })
       )
     }
   },
-  providerId: pinnedProviderId,
-  send: ({ abortSignal, messageId, messages, pick, stream, trigger }) => {
+  providerId: () =>
+    pinnedProviderId(data.subagent?.parentChatId ?? data.chatId),
+  send: ({
+    abortSignal,
+    messageId,
+    messages,
+    pick,
+    resumeOf,
+    stream,
+    trigger,
+  }) => {
     const message = messages.at(-1)
     if (!message || data.subagent) {
       return stream()
     }
+    if (!resumeOf) {
+      stopWaiting(data.chatId)
+    }
     return Effect.gen(function* send() {
-      const startedAt = Date.now()
       const agents = yield* leadingAgents(pick.model, data.chatId, message)
       const tryFrom = (
         index: number,
@@ -229,29 +281,41 @@ export const chatInstanceHost = (
               failedProviders,
               fallBack: (failure, failed) =>
                 provider.id === chatProviderPinsValue.get()[data.chatId]
-                  ? Effect.andThen(ApiClient, (api) =>
-                      api.RecordAgentFailure({
-                        id: provider.id,
-                        startedAt,
-                        status: failed.status,
+                  ? Effect.fail(
+                      new PinnedProviderUnavailable({
+                        message: toError(failure).message,
                       })
-                    ).pipe(
-                      Effect.ignore,
-                      Effect.andThen(
-                        Effect.fail(
-                          new PinnedProviderUnavailable({
-                            message: toError(failure).message,
-                          })
-                        )
-                      )
                     )
                   : tryFrom(index + 1, [...failedProviders, failed]),
               fresh:
                 trigger === 'regenerate-message' || messageId !== undefined,
+              history: getAgentHistory(
+                mergeMessages(getStoredMessages(data.chatId), messages).filter(
+                  ({ id }) => id !== message.id
+                )
+              ),
               message,
               provider,
+              resumeOf,
             })
-          : stream(failedProviders)
+          : Effect.map(
+              stream([
+                ...failedProviders,
+                ...getSkipped(data.chatId).map((id) => ({
+                  id,
+                  status: 'limited' as const,
+                })),
+              ]),
+              (answer) =>
+                failedProviders.length === 0
+                  ? answer
+                  : Stream.toReadableStream(
+                      Stream.fromReadableStream({
+                        evaluate: () => answer,
+                        onError: withFailedAgents(failedProviders),
+                      })
+                    )
+            )
       }
       return yield* tryFrom(0, [])
     })

@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
 
 import type { AppUIMessage } from './message'
-import { mergeMessages } from './message'
+import { failureReason, mergeMessages } from './message'
 
 const message = (id: string, role: AppUIMessage['role'] = 'user') => ({
   id,
@@ -34,4 +34,13 @@ it('keeps a refused live message after the turn it followed when another window 
   expect(
     ids(mergeMessages(stored, [...stored.slice(0, 2), message('refused')]))
   ).toEqual(['q1', 'a1', 'refused', 'other'])
+})
+
+it("never reads Tamery's own limit upstream as the user's credits running out", () => {
+  expect(failureReason({ kind: 'tamery', status: 'limited' })).toBe(
+    'couldn’t answer'
+  )
+  expect(failureReason({ kind: 'openai', status: 'limited' })).toBe(
+    'hit its limit'
+  )
 })

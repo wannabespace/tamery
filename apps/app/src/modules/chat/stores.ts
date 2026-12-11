@@ -44,7 +44,7 @@ export const recentChatModelsValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-const chatModelOptions = z.object({
+export const chatModelOptions = z.object({
   effort: z.custom<ChatEffort>(Schema.is(chatEffort)).optional(),
   fast: z.boolean().optional(),
 })
@@ -133,6 +133,8 @@ export const setNewChatId = (resourceId: string, chatId: string) =>
 export const modelPickerOpenStore = memoize((_chatId: string) =>
   createStore(false)
 )
+
+export const modelPickedStore = memoize((_chatId: string) => createStore(false))
 
 export const composerFocusRequestStore = createStore(0)
 

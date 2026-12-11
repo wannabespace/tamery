@@ -4,10 +4,11 @@ import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
+import { UnpaidError } from './schemas'
 
 export const CompactChat = makeRpc('CompactChat', {
-  error: InternalError,
-  payload: { chatId: Uuid7 },
+  error: Schema.Union([InternalError, ...UnpaidError]),
+  payload: { chatId: Uuid7, providerId: Schema.optional(Uuid7) },
   success: Schema.Boolean,
 })
   .middleware(PaidAi)
