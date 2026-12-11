@@ -41,6 +41,7 @@ const CHUNK_BYTES = 512 * 1024
 const MAX_HEADERS = 64
 const REORDER_FRAMES = 16
 const SESSION_MS = 10 * 60 * 1000
+const REQUEST_MS = 60 * 60 * 1000
 const MAX_SESSIONS = 256
 const LINK_URL = 'http://link.tamery.invalid'
 const STRIPPED_HEADERS = new Set(['connection', 'content-length', 'host'])
@@ -111,7 +112,7 @@ const SealedHead = Schema.fromJsonString(
         Schema.isBetween({ maximum: 599, minimum: 200 })
       ),
     }),
-    Schema.Struct({ kind: Schema.Literal('repeated') }),
+    Schema.Struct({ kind: Schema.Literals(['expired', 'repeated']) }),
   ])
 )
 
@@ -125,6 +126,7 @@ export interface LinkKeyPair {
 
 interface SessionKeys {
   confirm: Uint8Array
+  id: string
   request: Uint8Array
   response: Uint8Array
 }
@@ -155,6 +157,7 @@ const deriveSession = (input: {
   )
   return {
     confirm: keys.subarray(0, 32),
+    id: bytesToHex(transcript),
     request: keys.subarray(32, 64),
     response: keys.subarray(64),
   }
@@ -256,7 +259,7 @@ export const machineLink = {
   origin: (machineId: string) => `tamery-link://${machineId}`,
   /** WARN(security): Both sides show it; it binds both nonces, the machine's key as each side sees it and the machine id, so a swapped key gives another code. */
   pairingCode: (transcript: PairingTranscript) =>
-    challenge.getUnbiasedCode(
+    challenge.getLinkCode(
       hkdf(sha256, transcriptBytes(transcript), undefined, PAIRING, 64)
     ),
 }
@@ -384,8 +387,8 @@ export const makeLinkFetch = Effect.fn(function* makeLinkFetch<E>({
       return yield* MachineRefused.of('broken')
     }
     const answer = yield* decodeText(SealedHead, head.value.data, 'unverified')
-    if (answer.kind === 'repeated') {
-      return yield* MachineRefused.of('repeated')
+    if (answer.kind !== 'answer') {
+      return yield* MachineRefused.of(answer.kind)
     }
     if (head.value.end) {
       yield* Scope.close(scope, Exit.void)
@@ -417,12 +420,12 @@ export const makeLinkFetch = Effect.fn(function* makeLinkFetch<E>({
         path: new URL(request.url).pathname,
       })
     )
-    // WARN(security): One retry, with the same request id, so a machine that already ran it refuses the repeat instead of running it twice.
+    // WARN(security): Never resent: `session` comes unsigned from the relay, and the machine may have run the request already.
     return yield* call(payload).pipe(
-      Effect.catchIf(
-        (error) =>
-          error instanceof MachineRefused && error.reason === 'session',
-        () => Effect.andThen(dropSession, call(payload))
+      Effect.tapError((error) =>
+        error instanceof MachineRefused && error.reason === 'session'
+          ? dropSession
+          : Effect.void
       )
     )
   })
@@ -438,12 +441,16 @@ interface Session extends SessionKeys {
   expires: number
 }
 
+const sentAt = (id: string) =>
+  Number.parseInt(`${id.slice(0, 8)}${id.slice(9, 13)}`, 16)
+
 export const makeLinkAnswerer = ({
   answer,
   keyPair,
   machineId,
 }: {
-  answer: (request: Request) => Promise<Response>
+  /** WARN(security): `session` is the one the request opened in, never anything the request says, so a pairing offered in one session is taken only in it. */
+  answer: (request: Request, session: string) => Promise<Response>
   keyPair: LinkKeyPair
   machineId: string
 }) => {
@@ -546,15 +553,21 @@ export const makeLinkAnswerer = ({
       ),
       'unreadable'
     )
-    // WARN(security): A sealed request opens only in its live session and runs once per id, so the relay cannot make the machine run it again.
-    if (seen.has(opened.id)) {
+    const sent = sentAt(opened.id)
+    // WARN(security): An id is kept until an hour past its own time and refused once older, so it runs at most once whatever the browser's clock says.
+    if (sent < now - REQUEST_MS || seen.has(opened.id)) {
       return toFrames(
         session,
         request.relayId,
-        Stream.make({ data: encodeHead({ kind: 'repeated' }), end: true })
+        Stream.make({
+          data: encodeHead({
+            kind: seen.has(opened.id) ? 'repeated' : 'expired',
+          }),
+          end: true,
+        })
       )
     }
-    seen.set(opened.id, now + SESSION_MS)
+    seen.set(opened.id, Math.max(now, sent) + REQUEST_MS)
     const body =
       opened.body === null
         ? null
@@ -566,7 +579,8 @@ export const makeLinkAnswerer = ({
           headers: withoutHopHeaders(opened.headers),
           method: opened.method,
           signal,
-        })
+        }),
+        session.id
       )
     ).pipe(Effect.orElseSucceed(() => new Response(null, { status: 500 })))
     const head = {

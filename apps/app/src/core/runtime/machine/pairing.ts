@@ -1,8 +1,10 @@
 import type { MachineId, machineNeedsSecrets } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
+import { LinkKey } from '@tamery/shared/machine-link'
 import { omit } from '@tamery/shared/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { queryOptions, useQuery } from '@tanstack/react-query'
+import { Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { useEffect } from 'react'
 import { createStore } from 'seitu'
@@ -22,9 +24,11 @@ import type { ConnectionMachine, Machine } from './sync'
 
 export const MACHINE_QUERY_KEY = 'machine'
 
+const isLinkKey = Schema.is(LinkKey)
+
 const pairingSchema = z.object({
   browserId: z.string(),
-  linkKey: z.string().optional(),
+  linkKey: z.string().refine(isLinkKey).optional().catch(undefined),
   machineId: machineIdSchema,
   name: z.string(),
   secret: z.string(),

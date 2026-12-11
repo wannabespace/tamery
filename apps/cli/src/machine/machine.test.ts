@@ -404,11 +404,11 @@ const expectError = async (call: Promise<unknown>, tag: string) => {
   return error
 }
 
-const answerLink = (request: Request) => {
+const answerLink = (request: Request, session: string) => {
   if (!server.answerLink) {
     throw new Error('The machine has no link')
   }
-  return server.answerLink(request)
+  return server.answerLink(request, session)
 }
 
 const answerMachine = () =>
@@ -450,27 +450,28 @@ const linkClient = (
 const createLinkedClient = (secret: string) =>
   promised(linkClient(undefined, secret))
 
-const offer = (client: ReturnType<typeof linkClient>, browserNonce: string) =>
+const offer = (client: ReturnType<typeof linkClient>, codeNonce: string) =>
   Effect.runPromise(
-    client.OfferPairing({ commitment: machineLink.commitment(browserNonce) })
+    client.OfferPairing({ commitment: machineLink.commitment(codeNonce) })
   ).then(({ machineNonce }) => machineNonce)
 
 const pairOverLink = (
   client: ReturnType<typeof linkClient>,
   {
     attester = USER_ID,
-    browserNonce,
+    codeNonce,
     key = LINK_KEY,
     machineNonce = 'f'.repeat(64),
   }: {
     attester?: string
-    browserNonce: string
+    codeNonce: string
     key?: string
     machineNonce?: string
   }
 ) => {
+  const browserNonce = machineKey.nonce()
   const transcript = {
-    browserNonce,
+    browserNonce: codeNonce,
     machineId: MACHINE_ID,
     machineKey: key,
     machineNonce,
@@ -482,6 +483,7 @@ const pairOverLink = (
   return Effect.runPromise(
     client.PairBrowser({
       browserNonce,
+      codeNonce,
       label: 'Linked browser',
       nonce: machineKey.nonce(),
       userId: attester,
@@ -494,9 +496,9 @@ const pairLinked = async (
   client = linkClient(),
   key = LINK_KEY
 ) => {
-  const browserNonce = machineKey.nonce()
-  const machineNonce = await offer(client, browserNonce)
-  return pairOverLink(client, { attester, browserNonce, key, machineNonce })
+  const codeNonce = machineKey.nonce()
+  const machineNonce = await offer(client, codeNonce)
+  return pairOverLink(client, { attester, codeNonce, key, machineNonce })
 }
 
 const swappingRelay = () => {
@@ -549,7 +551,8 @@ describe('requests', () => {
       new Request('http://link.tamery.invalid/rpc/greetMachine', {
         body: '{}',
         method: 'POST',
-      })
+      }),
+      'session'
     )
     expect(response.status).toBe(404)
   })
@@ -747,20 +750,22 @@ describe('pairing', () => {
       answer(true),
     ])
     expect(request?.question).toContain(challenge.getUserCode(browserNonce))
+    expect(request?.question).not.toContain('through Tamery')
   })
 
   test('over the link both sides show a code bound to both nonces and the machine key', async () => {
-    const browserNonce = machineKey.nonce()
+    const codeNonce = machineKey.nonce()
     const client = linkClient()
-    const machineNonce = await offer(client, browserNonce)
+    const machineNonce = await offer(client, codeNonce)
     const [pairing, request] = await Promise.all([
-      pairOverLink(client, { browserNonce, machineNonce }),
+      pairOverLink(client, { codeNonce, machineNonce }),
       answer(true),
     ])
     expect(pairing.info).toMatchObject({ id: MACHINE_ID, name: 'test-box' })
+    expect(request?.question).toContain('through Tamery')
     expect(request?.question).toContain(
       machineLink.pairingCode({
-        browserNonce,
+        browserNonce: codeNonce,
         machineId: MACHINE_ID,
         machineKey: LINK_KEY,
         machineNonce,
@@ -773,18 +778,18 @@ describe('pairing', () => {
 
   test('a relay that swaps the machine key shows the browser another code, and Tamery never vouches the browser in', async () => {
     const { client, relayKey } = swappingRelay()
-    const browserNonce = machineKey.nonce()
-    const machineNonce = await offer(client, browserNonce)
+    const codeNonce = machineKey.nonce()
+    const machineNonce = await offer(client, codeNonce)
     const codeFor = (key: string) =>
       machineLink.pairingCode({
-        browserNonce,
+        browserNonce: codeNonce,
         machineId: MACHINE_ID,
         machineKey: key,
         machineNonce,
       })
     expect(codeFor(relayKey)).not.toBe(codeFor(LINK_KEY))
     await expectError(
-      pairOverLink(client, { browserNonce, key: relayKey, machineNonce }),
+      pairOverLink(client, { codeNonce, key: relayKey, machineNonce }),
       'OtherAccount'
     )
     expect(approvals.waiting()).toHaveLength(0)
@@ -793,24 +798,49 @@ describe('pairing', () => {
   test('over the link a pairing needs the nonce committed first, and only once', async () => {
     const client = linkClient()
     await expectError(
-      pairOverLink(client, { browserNonce: machineKey.nonce() }),
+      pairOverLink(client, { codeNonce: machineKey.nonce() }),
       'PairingDeclined'
     )
-    const browserNonce = machineKey.nonce()
-    const machineNonce = await offer(client, browserNonce)
+    const codeNonce = machineKey.nonce()
+    const machineNonce = await offer(client, codeNonce)
     await expectError(
-      pairOverLink(client, { browserNonce: machineKey.nonce(), machineNonce }),
+      pairOverLink(client, { codeNonce: machineKey.nonce(), machineNonce }),
       'PairingDeclined'
     )
     await Promise.all([
-      pairOverLink(client, { browserNonce, machineNonce }),
+      pairOverLink(client, { codeNonce, machineNonce }),
       answer(true),
     ])
     await expectError(
-      pairOverLink(client, { browserNonce, machineNonce }),
+      pairOverLink(client, { codeNonce, machineNonce }),
       'PairingDeclined'
     )
     expect(approvals.waiting()).toHaveLength(0)
+  })
+
+  test('an offer is taken only in the session that made it, so a relay’s own session never gets it', async () => {
+    const browser = linkClient(linkFetch(LINK_KEY, answerMachine()))
+    const relay = linkClient(linkFetch(LINK_KEY, answerMachine()))
+    const codeNonce = machineKey.nonce()
+    await Effect.runPromise(
+      browser.OfferPairing({ commitment: machineLink.commitment(codeNonce) })
+    )
+    await expectError(pairOverLink(relay, { codeNonce }), 'PairingDeclined')
+    expect(approvals.waiting()).toHaveLength(0)
+  })
+
+  test('a pairing offer is made only over the link, once per commitment', async () => {
+    const commitment = machineLink.commitment(machineKey.nonce())
+    await expectError(
+      createClient(null).OfferPairing({ commitment }),
+      'PairingDeclined'
+    )
+    const client = linkClient(linkFetch(LINK_KEY, answerMachine()))
+    await Effect.runPromise(client.OfferPairing({ commitment }))
+    await expectError(
+      Effect.runPromise(client.OfferPairing({ commitment })),
+      'PairingDeclined'
+    )
   })
 
   test('a browser signed in to another account is refused before anyone is asked', async () => {
@@ -1811,6 +1841,33 @@ const fetchThroughLink = (
 ) => makeLinkFetch({ machineId: MACHINE_ID, machineKey: LINK_KEY, relay })
 
 describe('link', () => {
+  test('a command from a later API is skipped, and its request refused as another version', async () => {
+    const push = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* later() {
+          const { linkCommands, pushes } = yield* startLinkWith(() =>
+            Promise.resolve(new Response('never'))
+          )
+          yield* Queue.offer(linkCommands, { kind: 'later' })
+          yield* Queue.offer(linkCommands, {
+            kind: 'request',
+            request: {
+              kind: 'later',
+              relayId: '0190a1b2-0000-7000-8000-0000000000cc',
+            },
+          })
+          return yield* Queue.take(pushes)
+        })
+      )
+    )
+    expect(push).toMatchObject({
+      frames: [],
+      linkId: LINK_ID,
+      refused: 'version',
+      relayId: '0190a1b2-0000-7000-8000-0000000000cc',
+    })
+  })
+
   test('a linked machine answers a sealed request and pushes its answer with the link id', async () => {
     const text = await Effect.runPromise(
       Effect.scoped(
@@ -1953,15 +2010,18 @@ const linkKey = () =>
   runtime.runPromise(Effect.andThen(Vault, (it) => it.linkKey))
 
 describe('link key', () => {
-  test('is made once, kept in the encrypted vault, and replaced after logout', async () => {
+  test('is made once, kept encrypted in its own file, and replaced after logout', async () => {
     await runtime.runPromise(
       Effect.andThen(Vault, (it) =>
         it.setAccount({ email: 'me@tamery.test', id: USER_ID, token: 't' })
       )
     )
     const first = await linkKey()
+    await runtime.runPromise(
+      Effect.andThen(Vault, (it) => it.setConnection(ids.full, sqliteString))
+    )
     expect(await linkKey()).toEqual(first)
-    expect(fs.readFileSync(configFiles.vault, 'utf-8')).not.toContain(
+    expect(fs.readFileSync(configFiles.linkKey, 'utf-8')).not.toContain(
       first.secretKey
     )
     const keychain = spyOn(Bun.secrets, 'delete').mockResolvedValue(true)
@@ -1979,5 +2039,22 @@ describe('link key', () => {
     const replaced = await linkKey()
     expect(replaced.publicKey).not.toBe(first.publicKey)
     configFiles.remove(configFiles.vault)
+  })
+
+  test('the first process to make it wins, and another one starting at once keeps that key', async () => {
+    const first = await linkKey()
+    let raced = false
+    const exists = spyOn(fs, 'existsSync').mockImplementation((file) => {
+      if (file === configFiles.linkKey && !raced) {
+        raced = true
+        return false
+      }
+      return fs.statSync(file, { throwIfNoEntry: false }) !== undefined
+    })
+    try {
+      expect(await linkKey()).toEqual(first)
+    } finally {
+      exists.mockRestore()
+    }
   })
 })

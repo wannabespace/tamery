@@ -90,7 +90,15 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   return key
 })
 
-const askApproval = ({ code, label }: { code: string; label: string }) =>
+const askApproval = ({
+  code,
+  label,
+  linked,
+}: {
+  code: string
+  label: string
+  linked: boolean
+}) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -105,7 +113,7 @@ const askApproval = ({ code, label }: { code: string; label: string }) =>
         buttons: ['Don’t Allow', 'Allow'],
         cancelId: 0,
         defaultId: 0,
-        detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
+        detail: `Allow ${label}${linked ? ', reaching this computer through Tamery,' : ''} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
         message: 'Allow a browser to use this computer?',
         signal,
         type: 'question',

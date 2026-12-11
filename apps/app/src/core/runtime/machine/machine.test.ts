@@ -77,12 +77,24 @@ mock.module('./pairing', () => ({
   },
   thisMachineQuery: {},
 }))
+let codeMatches = true
+const confirmCode = mock((_question: { code: string; name: string }) =>
+  Promise.resolve(codeMatches)
+)
+mock.module('./pairing-codes', () => ({
+  machinePairingCodes: { confirm: confirmCode },
+}))
 const addresses: MachineAddress[] = []
+const unpaired: (string | null)[] = []
 const MACHINE_NONCE = 'c'.repeat(64)
 let directAnswers = true
 let answeringId = '0190a1b2-0000-7000-8000-000000000001'
 const offers: string[] = []
-const pairInputs: { browserNonce: string; nonce: string }[] = []
+const pairInputs: {
+  browserNonce: string
+  codeNonce?: string
+  nonce: string
+}[] = []
 mock.module('./client', () => ({
   machineCalls: (address: MachineAddress) => {
     addresses.push(address)
@@ -95,7 +107,11 @@ mock.module('./client', () => ({
         offers.push(commitment)
         return Effect.succeed({ machineNonce: MACHINE_NONCE })
       },
-      PairBrowser: (input: { browserNonce: string; nonce: string }) => {
+      PairBrowser: (input: {
+        browserNonce: string
+        codeNonce?: string
+        nonce: string
+      }) => {
         pairInputs.push(input)
         return Effect.succeed({
           browserId: 'browser-b',
@@ -103,7 +119,10 @@ mock.module('./client', () => ({
           secret: 'secret-b',
         })
       },
-      UnpairBrowser: () => Effect.void,
+      UnpairBrowser: () =>
+        Effect.sync(() => {
+          unpaired.push(address.secret)
+        }),
     }
   },
   mapCalls: (client: object) => client,
@@ -139,6 +158,9 @@ beforeEach(() => {
   answeringId = pairing.machineId
   offers.length = 0
   pairInputs.length = 0
+  unpaired.length = 0
+  codeMatches = true
+  confirmCode.mockClear()
 })
 
 test('a machine removed elsewhere is unpaired here, even one loaded before', async () => {
@@ -252,30 +274,33 @@ test('a machine that answers at its own address pairs there, never over the link
   expect(paired.url).toBe('https://mac.example.com')
   const [{ nonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
   expect(codes).toEqual([challenge.getUserCode(nonce)])
+  expect(pairInputs[0]).not.toHaveProperty('codeNonce')
+  expect(confirmCode).not.toHaveBeenCalled()
 })
 
-test('over the link the code and both attestations bind the pinned key', async () => {
+test('over the link the code comes from a nonce Tamery never sees, and the code and both attestations bind the pinned key', async () => {
   directAnswers = false
   const { codes, paired } = await pair()
   const origin = machineLink.origin(machineId)
-  const { browserNonce, nonce } = pairInputs.at(-1) ?? {
-    browserNonce: '',
-    nonce: '',
-  }
+  const [{ browserNonce, codeNonce = '', nonce }] = pairInputs as [
+    { browserNonce: string; codeNonce?: string; nonce: string },
+  ]
   const transcript = {
-    browserNonce,
+    browserNonce: codeNonce,
     machineId,
     machineKey: LINK_KEY,
     machineNonce: MACHINE_NONCE,
   }
+  const code = machineLink.pairingCode(transcript)
 
   expect(addresses.at(-1)).toEqual({
     link: { key: LINK_KEY, machineId },
     secret: null,
     url: origin,
   })
-  expect(offers).toEqual([machineLink.commitment(browserNonce)])
-  expect(codes).toEqual([machineLink.pairingCode(transcript)])
+  expect(codeNonce).not.toBe(browserNonce)
+  expect(offers).toEqual([machineLink.commitment(codeNonce)])
+  expect(codes).toEqual([code])
   expect(attest).toHaveBeenCalledWith({
     nonce: machineLink.attestedNonce(transcript, browserNonce),
     origin,
@@ -284,8 +309,19 @@ test('over the link the code and both attestations bind the pinned key', async (
     nonce: machineLink.attestedNonce(transcript, nonce),
     origin,
   })
+  expect(confirmCode).toHaveBeenCalledWith({ code, name: 'db-box' })
   expect(paired).toMatchObject({ linkKey: LINK_KEY, url: origin })
   expect(stored[machineId]).toEqual(paired)
+})
+
+test('over the link a machine’s success is never kept unless the user saw it show the code', async () => {
+  directAnswers = false
+  codeMatches = false
+  stored = {}
+
+  await expect(pair()).rejects.toThrow('did not show this code')
+  expect(stored).toEqual({})
+  expect(unpaired).toEqual(['secret-b'])
 })
 
 test('a failed link lookup fails the pairing instead of passing as no link', async () => {
@@ -316,6 +352,7 @@ test('a teammate pairs only over the link, with the computer its owner signed in
   const { codes, paired } = await pair()
 
   expect(codes).toEqual([])
+  expect(confirmCode).not.toHaveBeenCalled()
   expect(paired).toMatchObject({
     linkKey: LINK_KEY,
     name: 'Valerii’s computer',

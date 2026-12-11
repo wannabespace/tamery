@@ -40,10 +40,11 @@ const greet = (
   relay: (input: {
     machineId: string
     request: typeof LinkRequest.Type
-  }) => Stream.Stream<typeof LinkFrame.Type, MachineOffline | MachineRefused>
+  }) => Stream.Stream<typeof LinkFrame.Type, MachineOffline | MachineRefused>,
+  address = toMachineAddress(pairing, pairing.secret)
 ) =>
   Effect.runPromise(
-    machineCalls(toMachineAddress(pairing, pairing.secret))
+    machineCalls(address)
       .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
       .pipe(
         Effect.flip,
@@ -95,3 +96,14 @@ test.each([new MachineOffline(), MachineRefused.of('unreadable')])(
     expect(error.message).toBe(failure.message)
   }
 )
+
+test('a link pairing an older version saved without its key asks to connect again', async () => {
+  const { linkKey: _dropped, ...rewritten } = pairing
+  const error = await greet(
+    () => Stream.fail(new MachineOffline()),
+    toMachineAddress(rewritten, pairing.secret)
+  )
+
+  expect(error).toBeInstanceOf(MachineUnreachable)
+  expect(error.message).toContain('connect it again')
+})

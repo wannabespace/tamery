@@ -25,12 +25,12 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 ## Machine
 
 - A connection runs where its user chose (**Runs on**, per user); a teammate's on `workspaceMachineId`. **Turn off** is checked in main, so no renderer call starts it.
-- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Owner pairings need approval.
-- **Teammates** pair over the link unasked if Tamery vouches them for an owner-shared connection (`sharedConnections`); get only `TEAMMATE_RPCS`, rechecked per transaction step; viewers only read.
-- Machine and CLI commands are separate processes: one file per entry, re-read per call.
-- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`isSameServer`), for a teammate any copy; CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
+- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in.
+- **Pairing needs approval at the machine**, unless Tamery vouches a teammate for a connection in `sharedConnections`; teammates get only `TEAMMATE_RPCS`, rechecked per call and step; viewers only read.
+- Machine and CLI commands are separate processes: one file per entry, re-read per call; a `machine-requests/` answer is created once.
+- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches beyond database and secrets (`isSameServer`); CLI commands saving or running it ask at the terminal, refuse from a pipe. A string runs only under its own dialect's executor; SQLite never `ATTACH`es.
 - `confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
-- Link traps: `WARN(security)` in `machine-link.ts`, `vault.ts`, API `link.ts`.
+- Link traps: `WARN(security)` in `machine-link.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
@@ -38,8 +38,8 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
-- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link: code committed first (`OfferPairing`), key pinned, `info.id` checked.
-- **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user (a teammate: the owner) and origin.
+- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link (Link traps): `info.id` checked, owner confirms the code; teammates' attestations bind the transcript.
+- **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user and origin.
 - **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. Below `MIN_MACHINE_PROTOCOL` a machine is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines or the route: a pairing is a credential, never a route.
 - Never fall back: an unreachable target fails the call; a run, and a transaction (`transport.pinned`), keeps its starting target. A draft runs nowhere when **Runs on** names a machine.

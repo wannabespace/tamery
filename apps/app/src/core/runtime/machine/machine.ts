@@ -45,6 +45,7 @@ import {
   machineAsks,
   machinePairings,
 } from './pairing'
+import { machinePairingCodes } from './pairing-codes'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
 /** WARN(security): Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
@@ -225,6 +226,36 @@ const findRoute = Effect.fn(function* findRoute(
   }
 })
 
+// WARN(security): Over the link the code takes its own nonce, which Tamery never sees, so the relay learns it only once the machine's nonce is fixed.
+const offerCode = Effect.fn(function* offerCode(
+  calls: ReturnType<typeof machineCalls>,
+  link: { key: string; machineId: MachineId } | null,
+  browserNonce: string
+) {
+  if (!link) {
+    return {
+      bind: (attested: string) => attested,
+      code: challenge.getUserCode(browserNonce),
+      codeNonce: undefined,
+    }
+  }
+  const codeNonce = machineKey.nonce()
+  const { machineNonce } = yield* calls.OfferPairing({
+    commitment: machineLink.commitment(codeNonce),
+  })
+  const transcript = {
+    browserNonce: codeNonce,
+    machineId: link.machineId,
+    machineKey: link.key,
+    machineNonce,
+  }
+  return {
+    bind: (attested: string) => machineLink.attestedNonce(transcript, attested),
+    code: machineLink.pairingCode(transcript),
+    codeNonce,
+  }
+})
+
 const revokePairing = Effect.fn(function* revokePairing(
   pairing: MachinePairing
 ) {
@@ -305,24 +336,13 @@ export const machine = {
     const { link, owner, url } = yield* findRoute(urls, machineId, user.id)
     const calls = machineCalls({ link, secret: null, url })
     const browserNonce = machineKey.nonce()
-    const transcript = link
-      ? {
-          browserNonce,
-          machineId,
-          machineKey: link.key,
-          machineNonce: (yield* calls.OfferPairing({
-            commitment: machineLink.commitment(browserNonce),
-          })).machineNonce,
-        }
-      : null
-    const bind = (attested: string) =>
-      transcript ? machineLink.attestedNonce(transcript, attested) : attested
+    const { bind, code, codeNonce } = yield* offerCode(
+      calls,
+      link,
+      browserNonce
+    )
     if (!owner) {
-      onCode(
-        transcript
-          ? machineLink.pairingCode(transcript)
-          : challenge.getUserCode(browserNonce)
-      )
+      onCode(code)
     }
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
@@ -333,6 +353,7 @@ export const machine = {
     const nonce = machineKey.nonce()
     const { info, ...paired } = yield* calls.PairBrowser({
       browserNonce,
+      ...(codeNonce && { codeNonce }),
       label: formatBrowserName(navigator.userAgent),
       nonce,
       userId: user.id,
@@ -356,6 +377,21 @@ export const machine = {
         message: owner
           ? 'This computer is not signed in to its owner’s Tamery account.'
           : 'This machine is not signed in to your Tamery account, or answered from another address.',
+      })
+    }
+    const confirmed =
+      !link ||
+      owner !== null ||
+      (yield* Effect.promise(() =>
+        machinePairingCodes.confirm({ code, name: info.name })
+      ))
+    if (!confirmed) {
+      yield* Effect.ignoreCause(
+        machineCalls({ link, secret: paired.secret, url }).UnpairBrowser()
+      )
+      return yield* new PairingFailed({
+        message:
+          'The machine did not show this code, so this browser did not connect: someone may be between them. Connect again and allow it only if both show the same code.',
       })
     }
     const pairing: MachinePairing = {

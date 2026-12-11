@@ -40,14 +40,16 @@ export const approvals = {
   ask: Effect.fn(function* ask({
     code,
     label,
+    linked,
   }: {
     code: string
     label: string
+    linked: boolean
   }) {
     if (isFull()) {
       return false
     }
-    const question = `Allow ${paint.bold(label)} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${paint.bold(code)}.`
+    const question = `Allow ${paint.bold(label)}${linked ? ', reaching this computer through Tamery,' : ''} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${paint.bold(code)}.`
     const id = randomUUID()
     const files = getFiles(id)
     configFiles.write(files.request, JSON.stringify({ question }))

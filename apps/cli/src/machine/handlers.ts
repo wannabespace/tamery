@@ -18,7 +18,7 @@ import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
-import { Clock, Context, Effect, Result } from 'effect'
+import { Clock, Context, Effect, Option, Result } from 'effect'
 
 import { Analytics } from '../analytics'
 import { Api } from '../api'
@@ -29,7 +29,7 @@ import { Updates } from '../update-check'
 import { confinement } from './confinement'
 import { Connections } from './connections'
 import { hostKeys } from './host-keys'
-import { Browser } from './middleware'
+import { Browser, LinkSession } from './middleware'
 import { pairings } from './pairings'
 import { printable, toLabel } from './printable'
 import { readsOnly } from './reads-only'
@@ -37,7 +37,11 @@ import { MachineRpcs } from './rpcs'
 import { sharedConnections } from './shared-connections'
 
 export interface Approver {
-  ask: (request: { code: string; label: string }) => Effect.Effect<boolean>
+  ask: (request: {
+    code: string
+    label: string
+    linked: boolean
+  }) => Effect.Effect<boolean>
   isFull: () => boolean
 }
 
@@ -77,23 +81,35 @@ export const machineHandlers = MachineRpcs.toLayer(
     const connections = yield* Connections
     const machine = yield* ThisMachine
     const updates = yield* Updates
-    const offers = new Map<string, { expires: number; machineNonce: string }>()
+    const offers = new Map<
+      string,
+      { expires: number; machineNonce: string; session: string }
+    >()
 
-    const takeTranscript = Effect.fn(function* takeTranscript(
-      browserNonce: string
-    ) {
+    // WARN(security): Over the link the transcript comes only from an offer made in this same session, so a relay's own session cannot take the browser's.
+    const takeTranscript = Effect.fn(function* takeTranscript({
+      codeNonce,
+    }: {
+      codeNonce?: string | undefined
+    }) {
       if (!machine.linkKey) {
         return null
       }
       const now = yield* Clock.currentTimeMillis
-      const commitment = machineLink.commitment(browserNonce)
+      const session = yield* Effect.serviceOption(LinkSession)
+      const commitment = codeNonce ? machineLink.commitment(codeNonce) : ''
       const offer = offers.get(commitment)
       offers.delete(commitment)
-      if (!offer || offer.expires <= now) {
+      if (
+        !codeNonce ||
+        !offer ||
+        offer.expires <= now ||
+        Option.getOrNull(session) !== offer.session
+      ) {
         return yield* new PairingDeclined()
       }
       return {
-        browserNonce,
+        browserNonce: codeNonce,
         machineId: machine.id,
         machineKey: machine.linkKey,
         machineNonce: offer.machineNonce,
@@ -279,13 +295,20 @@ export const machineHandlers = MachineRpcs.toLayer(
               offers.delete(commitment)
             }
           }
-          if (offers.size >= MAX_OFFERS || machine.approver.isFull()) {
+          const session = yield* Effect.serviceOption(LinkSession)
+          if (
+            Option.isNone(session) ||
+            offers.has(input.commitment) ||
+            offers.size >= MAX_OFFERS ||
+            machine.approver.isFull()
+          ) {
             return yield* new PairingDeclined()
           }
           const machineNonce = machineKey.nonce()
           offers.set(input.commitment, {
             expires: now + OFFER_MS,
             machineNonce,
+            session: session.value,
           })
           return { machineNonce }
         }),
@@ -299,7 +322,7 @@ export const machineHandlers = MachineRpcs.toLayer(
           if (input.userId === machine.userId && machine.approver.isFull()) {
             return yield* new PairingDeclined()
           }
-          const transcript = yield* takeTranscript(input.browserNonce)
+          const transcript = yield* takeTranscript(input)
           const bind = (nonce: string) =>
             transcript ? machineLink.attestedNonce(transcript, nonce) : nonce
           const headers = yield* httpRequestHeaders
@@ -354,7 +377,11 @@ export const machineHandlers = MachineRpcs.toLayer(
           const code = transcript
             ? machineLink.pairingCode(transcript)
             : challenge.getUserCode(input.browserNonce)
-          const allowed = yield* machine.approver.ask({ code, label })
+          const allowed = yield* machine.approver.ask({
+            code,
+            label,
+            linked: transcript !== null,
+          })
           yield* analytics.capture('machine_pair_answered', { allowed })
           if (!allowed) {
             log.info(`Did not allow ${paint.bold(label)}.`)

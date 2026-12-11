@@ -8,6 +8,11 @@ export class Browser extends Context.Service<
   { id: string; teammate: { id: string; label: string } | null }
 >()('machine/Browser') {}
 
+/** WARN(security): Provided only by the link's answerer, for the session a request opened in. */
+export class LinkSession extends Context.Service<LinkSession, string>()(
+  'machine/LinkSession'
+) {}
+
 export class Paired extends RpcMiddleware.Service<
   Paired,
   { provides: Browser }
