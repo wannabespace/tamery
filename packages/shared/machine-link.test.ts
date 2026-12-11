@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { Effect, Schema, Stream } from 'effect'
 import { Base64 } from 'effect/encoding'
 
+import { challenge } from './auth/challenge'
 import { MachineRefused } from './errors/machine'
 import type { LinkFrame, LinkRequest } from './machine-link'
 import {
@@ -318,6 +319,21 @@ describe('pairing code', () => {
     ]) {
       expect(machineLink.pairingCode({ ...input, ...changed })).not.toBe(code)
     }
+  })
+
+  test('known answers pin the wire format', () => {
+    expect(machineLink.commitment('a'.repeat(64))).toBe(
+      'd8d5bed21c55f0a015c82e8dc028148dbb5f8748a4ceeb4cb1da135571c594e8'
+    )
+    expect(
+      machineLink.pairingCode({
+        browserNonce: 'a'.repeat(64),
+        machineId: MACHINE_ID,
+        machineKey: Base64.encode(new Uint8Array(32).fill(7)),
+        machineNonce: 'b'.repeat(64),
+      })
+    ).toBe('92TM-FM24')
+    expect(challenge.getUserCode('tamery')).toBe('JYJ8-FJWF')
   })
 
   test('commits to the browser nonce without revealing it', () => {
