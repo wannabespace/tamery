@@ -49,6 +49,42 @@ locals {
     "Redis memory"         = { filter = "metric.type=\"redis.googleapis.com/stats/memory/usage_ratio\" resource.type=\"redis_instance\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
   }
 
+  api_scope = "resource.type=\"cloud_run_revision\" resource.labels.service_name=\"api\" resource.labels.location=\"${local.region}\""
+
+  api_errors = {
+    "API request failed in Cloud Run" = {
+      # WARN(engine): Cloud Run sets textPayload on a request log only for a response it made itself; the app's own 5xx are emailed by apps/api/index.ts.
+      filter = "${local.api_scope} log_id(\"run.googleapis.com/requests\") httpRequest.status>=500 textPayload:* NOT httpRequest.requestUrl=~\"^https?://[^/?#]+/health/?(?:[?#]|$)\""
+      # WARN(security): Only Cloud Run's own reason: stderr text skips sanitizeLogData, so it is never extracted (security.md).
+      labels = {
+        status = "EXTRACT(httpRequest.status)"
+        reason = "REGEXP_EXTRACT(textPayload, \"^([^.]+)\")"
+      }
+      subject = "API request failed in Cloud Run: $${log.extracted_label.status} $${log.extracted_label.reason}"
+      content = <<-EOT
+        Cloud Run answered an **api** request with $${log.extracted_label.status} itself: $${log.extracted_label.reason}. This is a timeout, no available instance, a crashed instance or billing, not an error the app returned; the app emails those itself.
+
+        1. Open the log link for the path and revision.
+        2. A timeout points at a slow procedure or a stuck database; no instance or a crash, at the revision's memory and instance limits; billing, at the billing account.
+        3. For a bad deploy, roll the `api` revision back.
+      EOT
+    }
+    "API error logged" = {
+      # WARN(sync): Only request and rpc lines carry status, and the app emails them (index.ts, middleware-live.ts); a message= test drops array messages.
+      filter  = "${local.api_scope} log_id(\"run.googleapis.com/stderr\") (jsonPayload.level=\"ERROR\" OR jsonPayload.level=\"FATAL\") NOT jsonPayload.status:* NOT jsonPayload.logger=\"better-auth\""
+      labels  = {}
+      subject = "API error logged"
+      content = <<-EOT
+        **api** logged an ERROR or FATAL line other than a failed request or RPC call, which the app emails itself: background work, a failed alert email, the publisher, billing.
+
+        The error text stays in the log; open the log link. All such lines share one incident, so a new kind of error during an open incident is in the same log query.
+
+        1. Find the line and follow `logging.googleapis.com/trace` when it has one.
+        2. For a bad deploy, roll the `api` revision back.
+      EOT
+    }
+  }
+
   # WARN(engine): Coarsen the 1m step only if a completion sample is still visible at the next step.
   job_last_completion_at = {
     for result in ["failed", "succeeded"] :
@@ -207,5 +243,37 @@ resource "google_monitoring_alert_policy" "site_down" {
         group_by_fields      = ["metric.labels.check_id"]
       }
     }
+  }
+}
+
+resource "google_monitoring_alert_policy" "api_error" {
+  for_each = local.api_errors
+
+  display_name          = each.key
+  combiner              = "OR"
+  notification_channels = [google_monitoring_notification_channel.email.id]
+
+  conditions {
+    display_name = each.key
+
+    condition_matched_log {
+      filter           = each.value.filter
+      label_extractors = each.value.labels
+    }
+  }
+
+  # WARN(engine): A log-based policy opens at most 20 incidents and sends 20 notifications a day; an hourly repeat keeps one long failure from using them up.
+  alert_strategy {
+    auto_close = "1800s"
+
+    notification_rate_limit {
+      period = "3600s"
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    subject   = each.value.subject
+    content   = each.value.content
   }
 }

@@ -108,5 +108,5 @@ export const jsonLogger = (pretty: boolean) =>
 
 /** WARN(security): The message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
 export const logDriverError = (error: Error) => {
-  console.error(sanitizeLogData({ error: error.message }))
+  console.error(JSON.stringify(sanitizeLogData({ error: error.message })))
 }

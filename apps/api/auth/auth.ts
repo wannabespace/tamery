@@ -68,6 +68,14 @@ const posthog = Context.get(services, PostHog)
 const resend = Context.get(services, Resend)
 const db = Context.get(services, Db)
 
+const BETTER_AUTH_LOG_LEVELS = {
+  debug: 'Debug',
+  error: 'Error',
+  info: 'Info',
+  success: 'Info',
+  warn: 'Warn',
+} as const
+
 const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
 const mainUrl = new URL(config.MAIN_URL)
@@ -385,7 +393,13 @@ export const auth = betterAuth({
   },
   logger: {
     log: (level, message, ...args) => {
-      console[level]('[Better Auth]', ...sanitizeLogData([message, ...args]))
+      // WARN(sync): infra/alerts.tf skips the better-auth logger: its 4xx are noise and onAPIError emails its 5xx.
+      runtime.runSync(
+        Effect.logWithLevel(BETTER_AUTH_LOG_LEVELS[level])(
+          message,
+          ...args
+        ).pipe(Effect.annotateLogs('logger', 'better-auth'))
+      )
     },
   },
   onAPIError: {
