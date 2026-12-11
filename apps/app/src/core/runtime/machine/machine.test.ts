@@ -124,6 +124,33 @@ test('a machine removed elsewhere is unpaired here, even one loaded before', asy
   subscription.unsubscribe()
 })
 
+test('a machine another tab reloads in place stays paired', async () => {
+  let reload: (() => void) | undefined
+  const machines = createCollection({
+    getKey: (item: { id: string }) => item.id,
+    sync: {
+      sync: ({ begin, truncate, write, commit, markReady }) => {
+        reload = () => {
+          begin()
+          truncate()
+          write({ type: 'insert', value: { id: pairing.machineId } })
+          commit()
+        }
+        reload()
+        markReady()
+      },
+    },
+  })
+  await machines.preload()
+  runPromise.mockClear()
+  const subscription = unpairRemovedMachines(machines as never)
+
+  reload?.()
+
+  expect(runPromise).not.toHaveBeenCalled()
+  subscription.unsubscribe()
+})
+
 test('turn on sends the signed-in account', async () => {
   await machine.turnThisComputerOn()
 

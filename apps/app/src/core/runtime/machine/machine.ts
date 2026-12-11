@@ -207,7 +207,10 @@ export const unpairRemovedMachines = (
     (changes) => {
       for (const change of changes) {
         const pairing =
-          change.type === 'delete' && machinePairings.get()[change.key]
+          change.type === 'delete' &&
+          // WARN(engine): A tab following another reloads by deleting and reinserting every row: only a row still gone was removed.
+          !machines.has(change.key) &&
+          machinePairings.get()[change.key]
         if (pairing) {
           void runtime.runPromise(revokePairing(pairing))
         }
