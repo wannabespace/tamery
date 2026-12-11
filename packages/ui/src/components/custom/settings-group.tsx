@@ -98,7 +98,7 @@ export const SettingsDisclosure = ({
     <Item
       size="sm"
       variant="grouped"
-      render={<CollapsibleTrigger variant="disclosure" />}
+      render={<CollapsibleTrigger variant="disclosure" className="h-auto" />}
     >
       <ItemMedia>
         <HugeiconsIcon
