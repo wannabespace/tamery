@@ -1,3 +1,4 @@
+import { challenge } from '@tamery/shared/auth/challenge'
 import { formatBrowserName } from '@tamery/shared/auth/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
@@ -8,8 +9,8 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
-import { machineIdSchema, machineKey } from '@tamery/shared/machine'
-import { machineLinkOrigin } from '@tamery/shared/machine-link'
+import { machineKey } from '@tamery/shared/machine'
+import { machineLink } from '@tamery/shared/machine-link'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { useEffect } from 'react'
@@ -187,6 +188,32 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   })
 })
 
+/** WARN(security): An address the machine lists comes first, so a machine on this computer or at its own https:// address never touches the relay. */
+const findRoute = Effect.fn(function* findRoute(
+  urls: readonly string[],
+  machineId: MachineId
+) {
+  const direct = yield* Effect.result(findMachineUrl(urls, machineId))
+  if (Result.isSuccess(direct)) {
+    return { link: null, url: direct.success }
+  }
+  const link = yield* Effect.tryPromise({
+    catch: () =>
+      new PairingFailed({
+        message:
+          'Tamery could not look up how to reach the machine. Try again.',
+      }),
+    try: () => rpc.GetMachineLink.call({ machineId }),
+  })
+  if (!link) {
+    return yield* Effect.fail(direct.failure)
+  }
+  return {
+    link: { key: link.publicKey, machineId },
+    url: machineLink.origin(machineId),
+  }
+})
+
 const revokePairing = Effect.fn(function* revokePairing(
   pairing: MachinePairing
 ) {
@@ -247,21 +274,14 @@ export const machine = {
     }
     posthog.capture('machine_local_password_kept')
   }),
-  findLinkKey: (machineId: MachineId) =>
-    Effect.tryPromise(() => rpc.GetMachineLink.call({ machineId })).pipe(
-      Effect.map((link) => link?.publicKey ?? null),
-      Effect.orElseSucceed(() => null)
-    ),
-  /** WARN(security): `linkKey` is the key the user's code was made from; the pairing pins it, never a key the API returns later. */
+  /** WARN(security): Over the link the code binds the key this pairing pins, so a key the relay swapped shows another code than the machine's. */
   pair: Effect.fn(function* pair({
-    browserNonce,
-    linkKey,
     machineId,
+    onCode,
     urls,
   }: {
-    browserNonce: string
-    linkKey: string | null
     machineId: MachineId
+    onCode: (code: string) => void
     urls: readonly string[]
   }) {
     const user = yield* Effect.promise(() => getSessionUser())
@@ -270,29 +290,44 @@ export const machine = {
         message: 'Sign in to connect a machine.',
       })
     }
-    const link = linkKey ? { key: linkKey, machineId } : null
-    const origin = link
-      ? machineLinkOrigin(machineId)
-      : yield* findMachineUrl(urls, machineId)
+    const { link, url } = yield* findRoute(urls, machineId)
+    const calls = machineCalls({ link, secret: null, url })
+    const browserNonce = machineKey.nonce()
+    if (link) {
+      const { machineNonce } = yield* calls.OfferPairing({
+        commitment: machineLink.commitment(browserNonce),
+      })
+      onCode(
+        machineLink.pairingCode({
+          browserNonce,
+          machineId,
+          machineKey: link.key,
+          machineNonce,
+        })
+      )
+    } else {
+      onCode(challenge.getUserCode(browserNonce))
+    }
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin }),
+      try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin: url }),
     })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = yield* machineCalls({
-      link,
-      secret: null,
-      url: origin,
-    }).PairBrowser({
+    const { info, ...paired } = yield* calls.PairBrowser({
       browserNonce,
       label: formatBrowserName(navigator.userAgent),
       nonce,
       userId: user.id,
     })
+    if (info.id !== machineId) {
+      return yield* new PairingFailed({
+        message: 'Another machine answered than the one you picked.',
+      })
+    }
     const verified = yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin }),
+      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin: url }),
     })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!verified) {
@@ -303,10 +338,10 @@ export const machine = {
     }
     const pairing: MachinePairing = {
       ...paired,
-      ...(linkKey && { linkKey }),
-      machineId: machineIdSchema.parse(info.id),
+      ...(link && { linkKey: link.key }),
+      machineId,
       name: info.name,
-      url: origin,
+      url,
     }
     const replaced = machinePairings.get()[info.id]
     if (replaced) {

@@ -20,10 +20,20 @@ Synced strings are encrypted with a workspace key and decrypted on Tamery's serv
 ## Where queries run
 
 - **Desktop:** your computer connects directly, unless **Runs on** is **Tamery Cloud** or a machine.
-- **On a machine** ([`tamery machine`](/cli/overview) or the desktop app): that computer connects, with connection strings from your account. Saving a connection that runs on a machine, clicking **Allow** on **Allow this connection on the machine** (not the machine's prompt that allows your app), or entering details the machine asks for can send your app's complete connection string, secrets included, to the machine, which keeps it encrypted. The machine accepts only your account, through its **Machine URL**.
+- **On a machine** ([`tamery machine`](/cli/overview) or the desktop app): that computer connects, with connection strings from your account. Saving a connection that runs on a machine, clicking **Allow** on **Allow this connection on the machine** (not the machine's prompt that allows your app), or entering details the machine asks for can send your app's complete connection string, secrets included, to the machine, which keeps it encrypted. The machine accepts only your account.
 - **Web without a machine:** Tamery's cloud proxy connects to public database servers and handles queries and results.
 
 The cloud proxy can't reach private addresses, open SQLite, DuckDB or certificate files on your computer, or sign in to MongoDB with AWS, OIDC or Kerberos. Use desktop or a machine; a machine skips files in app data folders and uses those MongoDB credentials only for Atlas, so a few cases need desktop. Connections whose secrets stay on your device also need desktop or a machine.
+
+### How your devices reach a machine
+
+A device on the same computer, or one that reaches an `https://` address you gave the machine, connects to it directly. Otherwise it goes through Tamery over an end-to-end encrypted link:
+
+- **Tamery can't read it.** Each device's requests and the machine's answers, including queries, results and connection secrets, are encrypted for the machine's key, with a new session key every few minutes. Tamery relays them and sees only who talks to which machine, when, and how much.
+- **The code proves the key.** When you connect, the app and the machine each show a code made from that key. Allow only if both codes match: a different code means someone swapped the key.
+- **Signing out resets the key.** The key is kept encrypted with the machine's other secrets and replaced when the machine signs out or another account signs in, so connect your devices again after that.
+
+To reach a machine without Tamery's relay, give it [a direct address](/cli/remote).
 
 ### Cloud proxy IP addresses
 

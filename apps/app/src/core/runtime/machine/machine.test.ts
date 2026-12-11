@@ -1,7 +1,8 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
-import { machineLinkOrigin } from '@tamery/shared/machine-link'
+import { machineLink } from '@tamery/shared/machine-link'
 import {
   createCollection,
   localOnlyCollectionOptions,
@@ -23,11 +24,18 @@ mock.module('~/core/auth/auth', () => ({
   bearerToken: { get: () => account.token },
   getSessionUser: () => Promise.resolve(account),
 }))
-const attest = mock((_input: object) => Promise.resolve(null))
+const attest = mock((_input: { nonce: string; origin: string }) =>
+  Promise.resolve(null)
+)
 const verify = mock((_input: object) => Promise.resolve(true))
+const LINK_KEY = 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc='
+const getLink = mock((_input: object) =>
+  Promise.resolve<{ publicKey: string } | null>({ publicKey: LINK_KEY })
+)
 mock.module('~/core/api/rpc', () => ({
   rpc: {
     AttestMachine: { call: attest },
+    GetMachineLink: { call: getLink },
     VerifyMachineAttestation: { call: verify },
   },
 }))
@@ -64,15 +72,26 @@ mock.module('./pairing', () => ({
   thisMachineQuery: {},
 }))
 const addresses: MachineAddress[] = []
+const MACHINE_NONCE = 'c'.repeat(64)
+let directAnswers = true
+let answeringId = '0190a1b2-0000-7000-8000-000000000001'
+const offers: string[] = []
 mock.module('./client', () => ({
   machineCalls: (address: MachineAddress) => {
     addresses.push(address)
     return {
-      GreetMachine: () => Effect.succeed({ id: pairing.machineId }),
+      GreetMachine: () =>
+        directAnswers
+          ? Effect.succeed({ id: pairing.machineId })
+          : Effect.fail(new Error('unreachable')),
+      OfferPairing: ({ commitment }: { commitment: string }) => {
+        offers.push(commitment)
+        return Effect.succeed({ machineNonce: MACHINE_NONCE })
+      },
       PairBrowser: () =>
         Effect.succeed({
           browserId: 'browser-b',
-          info: { id: pairing.machineId, name: 'db-box' },
+          info: { id: answeringId, name: 'db-box' },
           secret: 'secret-b',
         }),
       UnpairBrowser: () => Effect.void,
@@ -104,6 +123,11 @@ const runPaired = <A>(effect: Effect.Effect<A, Error, MachineClients>) =>
 beforeEach(() => {
   turnOn.mockClear()
   setPublicUrl.mockClear()
+  attest.mockClear()
+  getLink.mockClear()
+  directAnswers = true
+  answeringId = pairing.machineId
+  offers.length = 0
 })
 
 test('a machine removed elsewhere is unpaired here, even one loaded before', async () => {
@@ -198,38 +222,65 @@ test('an address saves only from the session that typed it', async () => {
   })
 })
 
-test('pairing over the link attests the link origin and pins the key the code came from', async () => {
-  const pairing_ = await runPaired(
+const pair = () => {
+  const codes: string[] = []
+  return runPaired(
     machine.pair({
-      browserNonce: 'nonce-a',
-      linkKey: 'pinned-key',
       machineId,
+      onCode: (code) => codes.push(code),
       urls: ['https://mac.example.com'],
     })
-  )
-  const origin = machineLinkOrigin(machineId)
+  ).then((paired) => ({ codes, paired }))
+}
+
+test('a machine that answers at its own address pairs there, never over the link', async () => {
+  const { codes, paired } = await pair()
+
+  expect(getLink).not.toHaveBeenCalled()
+  expect(paired).not.toHaveProperty('linkKey')
+  expect(paired.url).toBe('https://mac.example.com')
+  const [{ nonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
+  expect(codes).toEqual([challenge.getUserCode(nonce)])
+})
+
+test('over the link the code comes after the commitment and binds the pinned key', async () => {
+  directAnswers = false
+  const { codes, paired } = await pair()
+  const origin = machineLink.origin(machineId)
+  const [{ nonce: browserNonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
 
   expect(addresses.at(-1)).toEqual({
-    link: { key: 'pinned-key', machineId },
+    link: { key: LINK_KEY, machineId },
     secret: null,
     url: origin,
   })
-  expect(attest).toHaveBeenCalledWith({ nonce: 'nonce-a', origin })
+  expect(offers).toEqual([machineLink.commitment(browserNonce)])
+  expect(codes).toEqual([
+    machineLink.pairingCode({
+      browserNonce,
+      machineId,
+      machineKey: LINK_KEY,
+      machineNonce: MACHINE_NONCE,
+    }),
+  ])
+  expect(attest).toHaveBeenCalledWith({ nonce: browserNonce, origin })
   expect(verify).toHaveBeenCalledWith({ nonce: expect.any(String), origin })
-  expect(pairing_).toMatchObject({ linkKey: 'pinned-key', url: origin })
-  expect(stored[machineId]).toEqual(pairing_)
+  expect(paired).toMatchObject({ linkKey: LINK_KEY, url: origin })
+  expect(stored[machineId]).toEqual(paired)
 })
 
-test('pairing at an address stores no link key', async () => {
-  const pairing_ = await runPaired(
-    machine.pair({
-      browserNonce: 'nonce-b',
-      linkKey: null,
-      machineId,
-      urls: ['https://mac.example.com'],
-    })
-  )
+test('a failed link lookup fails the pairing instead of passing as no link', async () => {
+  directAnswers = false
+  getLink.mockRejectedValueOnce(new Error('api down'))
 
-  expect(pairing_).not.toHaveProperty('linkKey')
-  expect(pairing_.url).toBe('https://mac.example.com')
+  await expect(pair()).rejects.toThrow('could not look up')
+})
+
+test('another machine answering over the link is never paired', async () => {
+  directAnswers = false
+  answeringId = '0190a1b2-0000-7000-8000-000000000009'
+  stored = {}
+
+  await expect(pair()).rejects.toThrow('Another machine answered')
+  expect(stored).toEqual({})
 })
