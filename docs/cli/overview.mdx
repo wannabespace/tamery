@@ -69,15 +69,19 @@ Its secrets are encrypted with a key in the system keychain. Signing out stops i
 
 ## Let teammates use a connection
 
-Teammates in a shared [workspace](/features/workspaces) can run a connection through your machine, for a database only your network reaches. Its secrets stay on your computer: they never see the password or connection string.
+Teammates in a shared [workspace](/features/workspaces) can run a connection through your machine, for a database only your network reaches. With **No password** or **Metadata only** sync its secrets stay on your computer: teammates never see the password or connection string. With **Full** sync every member already gets the password, so sharing only lends them your network; if they had a privileged login, change its password and switch the connection to **No password** first.
 
-1. Make sure the connection runs on your machine, or on **This computer** in the desktop app, and that your machine can run it.
-2. Click the computer icon in the connection's toolbar and check **Teammates run it here too**. You need to be an editor of the workspace, and this app connected to that machine: the list of shared connections is kept on the machine itself.
-3. A teammate who opens the connection clicks **Connect**. Your machine doesn't ask you: it lets in any current member of the workspace Tamery vouches for, but only for the connections you shared there.
+1. Make sure the connection runs on your machine, or on **This computer** in the desktop app, and that you ran it there once as it is saved now.
+2. Click the computer icon in the connection's toolbar and check **Teammates run it here too**. You need to be an editor of the workspace, and this app connected to that machine: the list of shared connections is kept on the machine itself. The machine has to be on the latest version.
+3. A teammate who opens the connection clicks **Connect**. Your machine doesn't ask you: it lets in any current member of the workspace Tamery vouches for, but only for the connections you shared there. Tamery confirms the machine's key on both sides, so nothing in between can pose as your machine.
 
-For teammates, **Runs on** shows your computer and they can't change it. Through your machine they only run queries on the connections you share, and viewers only read: one read-only statement at a time, in a read-only transaction. While your machine is off, their queries fail and say your computer is offline; they never fall back to another route.
+For teammates, **Runs on** shows your computer and they can't change it. Through your machine they only run queries on the connections you share, on that server and its databases as you saved it here: if another editor changes the host, it stops running for teammates until you run it again. Viewers only read: one read-only statement at a time, in a read-only transaction that never commits, with no access to the database server's files or settings. On SQL Server, which has no read-only transaction, viewers can't run it through your machine.
 
-Access stops when you uncheck **Teammates run it here too**, remove them from the workspace, stop being an editor, or remove them on the machine with [`tamery machine teammates`](/cli/commands#tamery-machine-teammates). A teammate you remove there stays out until you let them back with the same command.
+Teammates connect with the database login you saved, so they can do whatever it can. Use a login without superuser or file access: a local Postgres often runs as your own system user.
+
+While your machine is off, their queries fail and say your computer is offline; they never fall back to another route. If you remove the machine or leave the workspace, the connection stops running there; any editor can also uncheck **Teammates run it here too**.
+
+Access stops at once, even in an open transaction, when you uncheck **Teammates run it here too**, remove them from the workspace, change their role, or stop being an editor. To remove a teammate on the machine itself, use **Settings → Machines** in the desktop app, or [`tamery machine teammates`](/cli/commands#tamery-machine-teammates) with the CLI. A teammate you remove there stays out until you let them back. Your machine prints a line for each statement a teammate runs, with its first word and connection, never the query.
 
 ## Without a browser or terminal
 

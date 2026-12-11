@@ -1,13 +1,15 @@
 import type { MachineId } from '@tamery/shared/machine'
 import { machineIdSchema } from '@tamery/shared/machine'
+import { toError } from '@tamery/shared/utils'
 import {
   EDITOR_ROLES,
   isDefaultWorkspaceMetadata,
 } from '@tamery/shared/workspace'
 import { eq, useLiveQuery } from '@tanstack/react-db'
+import { Effect } from 'effect'
 import { toast } from 'sonner'
 
-import { posthog } from '~/core/analytics/posthog'
+import { queryClient, trackMutation } from '~/core/api/query-client'
 import {
   getCollections,
   mutateOffline,
@@ -24,25 +26,58 @@ import {
 } from '~/core/runtime/machine/pairing'
 import { runtime } from '~/core/runtime/runtime'
 
-const setTeammateMachine = async ({
-  connectionId,
-  machineId,
-  shared,
-}: {
+interface TeammateRoute {
   connectionId: string
-  machineId: MachineId
-  shared: boolean
-}) => {
-  await runtime.runPromise(
-    machine.shareConnection({ connectionId, machineId, shared })
-  )
-  mutateOffline(() => {
-    getCollections().connectionsCollection.update(connectionId, (draft) => {
-      draft.workspaceMachineId = shared ? machineId : null
-    })
-  })
-  posthog.capture('connection_teammates_set', { shared })
+  machineId: MachineId | null
 }
+
+const setRoute = ({ connectionId, machineId }: TeammateRoute) =>
+  Effect.tryPromise({
+    catch: toError,
+    try: () =>
+      mutateOffline(() => {
+        getCollections().connectionsCollection.update(connectionId, (draft) => {
+          draft.workspaceMachineId = machineId
+        })
+      }).when('settled'),
+  })
+
+/** WARN(security): The machine's list bounds what teammates run there: it grows before the route does, and shrinks after the route is gone, whether or not the machine answers. */
+const routeTeammates = Effect.fn(function* routeTeammates(
+  route: TeammateRoute & { sharedFrom: MachineId | null }
+) {
+  if (route.machineId) {
+    yield* machine.shareConnection({
+      connectionId: route.connectionId,
+      machineId: route.machineId,
+      shared: true,
+    })
+    return yield* setRoute(route)
+  }
+  yield* setRoute(route)
+  if (route.sharedFrom) {
+    yield* Effect.ignore(
+      machine.shareConnection({
+        connectionId: route.connectionId,
+        machineId: route.sharedFrom,
+        shared: false,
+      })
+    )
+  }
+})
+
+const teammatesMutation = (connectionId: string) =>
+  trackMutation(
+    'connection_teammates_set',
+    (route: TeammateRoute & { sharedFrom: MachineId | null }) => ({
+      shared: route.machineId !== null,
+    }),
+    {
+      mutationFn: (route: TeammateRoute & { sharedFrom: MachineId | null }) =>
+        runtime.runPromise(routeTeammates(route)),
+      mutationKey: ['connection-teammates', connectionId],
+    }
+  )
 
 const getOwnMachineId = (runsOn: RunsOn, thisMachineId: string | null) => {
   if (runsOn === THIS_COMPUTER) {
@@ -79,33 +114,47 @@ export const useTeammateSharing = (connectionId: string | null) => {
     ...machines.map(({ id, name }) => [id, name] as const),
   ])
   const shared = connection?.workspaceMachineId ?? null
-  const machineId =
-    shared && names.has(shared)
-      ? shared
-      : getOwnMachineId(runsOn, thisMachineId)
+  const isOthers = !!shared && !names.has(shared)
+  const machineId = isOthers ? null : getOwnMachineId(runsOn, thisMachineId)
   const machineName = machineId && names.get(machineId)
   if (
     !connection ||
-    !machineId ||
-    !machineName ||
+    !(isOthers || machineName) ||
     !workspace ||
     !EDITOR_ROLES.includes(workspace.role) ||
     isDefaultWorkspaceMetadata(workspace.metadata)
   ) {
     return null
   }
+  const sharedFrom = shared && !isOthers ? machineIdSchema.parse(shared) : null
+  const set = (next: MachineId | null) => {
+    const mutation = teammatesMutation(connection.id)
+    if (queryClient.isMutating({ mutationKey: mutation.mutationKey }) > 0) {
+      return
+    }
+    toast.promise(
+      queryClient
+        .getMutationCache()
+        .build(queryClient, mutation)
+        .execute({ connectionId: connection.id, machineId: next, sharedFrom }),
+      {
+        error: (error: Error) => error.message,
+        success: next
+          ? 'Teammates run it here too'
+          : 'Teammates no longer run it there',
+      }
+    )
+  }
   return {
-    isShared: shared === machineId,
-    machineName,
-    toggle: () => {
-      toast.promise(
-        setTeammateMachine({
-          connectionId: connection.id,
-          machineId: machineIdSchema.parse(machineId),
-          shared: shared !== machineId,
-        }),
-        { error: (error: Error) => error.message }
-      )
-    },
+    isOthers,
+    isShared: isOthers || (!!machineId && shared === machineId),
+    machineName: machineName ?? null,
+    stop: () => set(null),
+    toggle: () =>
+      set(
+        isOthers || (machineId && shared === machineId) || !machineId
+          ? null
+          : machineIdSchema.parse(machineId)
+      ),
   }
 }

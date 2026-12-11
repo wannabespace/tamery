@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "50aff064-69d6-40b8-9dff-062c7f24a11a",
+  "prevIds": [
+    "1aa70131-c4f4-4792-bdf3-78c95c91454b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_workspace_machine_id_machines_id_fkey",
+        "n|fk|public.connections.connections_workspace_machine_id_machines_id_fkey",
+        "e|fk|public.connections.connections_workspace_machine_id_machines_id_fkey",
+        "n|con|public.connections.connections_workspace_machine_id_machines_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.machines",
+        "n|sch|public",
+        "n|col|public.connections.workspace_machine_id",
+        "n|col|public.machines.id",
+        "e|uniqueness|public.machines.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_workspace_machine_id_machines_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspace_machine_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "machines",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

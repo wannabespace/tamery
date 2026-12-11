@@ -231,6 +231,31 @@ describe('readsOnly', () => {
     expect(readsOnly('SHOW DELETE FROM t', mysql)).toBe(false)
   })
 
+  it('rejects reads of the server’s files, settings or network', () => {
+    for (const text of [
+      "select pg_read_file('/etc/passwd')",
+      "select pg_catalog.pg_read_binary_file('x')",
+      "select * from pg_ls_dir('.')",
+      "select pg_stat_file('x')",
+      "select set_config('search_path', 'evil', false)",
+      'select pg_reload_conf()',
+      "select lo_import('/etc/passwd')",
+      "select pg_notify('c', 'x')",
+    ]) {
+      expect(readsOnly(text, pg)).toBe(false)
+    }
+    expect(readsOnly("SELECT LOAD_FILE('/etc/passwd')", mysql)).toBe(false)
+    for (const text of [
+      "SELECT * FROM file('x.csv')",
+      "SELECT * FROM url('http://10.0.0.5')",
+      "SELECT * FROM remote('10.0.0.5', db.t)",
+      "SELECT * FROM s3('https://bucket/x')",
+    ]) {
+      expect(readsOnly(text, clickhouse)).toBe(false)
+    }
+    expect(readsOnly('SELECT file, url FROM uploads', pg)).toBe(true)
+  })
+
   it('rejects writes hidden by text the engine does not read as a quote or comment', () => {
     for (const glue of ['€', '²', ' ']) {
       expect(

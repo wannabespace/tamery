@@ -31,7 +31,7 @@ export const MachineFailure = ({
   } else if (isTeammate && status.reason === 'stopped') {
     title = <>{name} is offline</>
     description =
-      'It runs this connection again once its owner starts Tamery there.'
+      'It runs this connection again once its owner turns its machine on.'
     way = null
   } else if (status.reason === 'denied') {
     title = 'The browser blocks the machine'

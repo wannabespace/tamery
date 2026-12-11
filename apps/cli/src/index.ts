@@ -112,12 +112,26 @@ const machineCommand = defineCommand({
       ),
     }),
     teammates: defineCommand({
+      args: {
+        allow: {
+          description: 'Let back the teammate with this id',
+          type: 'string',
+          valueHint: 'id',
+        },
+        remove: {
+          description: 'Remove the teammate with this id',
+          type: 'string',
+          valueHint: 'id',
+        },
+      },
       meta: {
         description:
           'Remove, or let back, the teammates who run queries through this computer',
         name: 'tamery machine teammates',
       },
-      run: reportingErrors(() => teammates),
+      run: reportingErrors(({ args }) =>
+        teammates({ allow: args.allow ?? null, remove: args.remove ?? null })
+      ),
     }),
     'unpair-all': defineCommand({
       meta: {

@@ -19,8 +19,18 @@ export const TeammateSharingItem = ({
       <span className="flex flex-col">
         <span>Teammates run it here too</span>
         <span className="text-muted-foreground text-xs">
-          Through <span data-mask>{sharing.machineName}</span>. Workspace
-          members connect without asking you.
+          {sharing.isOthers ? (
+            <>
+              Through another member’s computer. Uncheck to stop running it
+              there.
+            </>
+          ) : (
+            <>
+              Through <span data-mask>{sharing.machineName}</span>. Workspace
+              members connect without asking you, with their role and your
+              database login.
+            </>
+          )}
         </span>
       </span>
     </DropdownMenuCheckboxItem>

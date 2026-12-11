@@ -88,6 +88,8 @@ const ids = {
   foundElsewhere: '0190a1b2-0000-7000-8000-00000000000c',
   legacy: '0190a1b2-0000-7000-8000-00000000000d',
   unsaved: '0190a1b2-0000-7000-8000-00000000000e',
+  moved: '0190a1b2-0000-7000-8000-00000000000f',
+  ownerNeverRan: '0190a1b2-0000-7000-8000-000000000010',
 }
 
 const databaseFile = path.join(home, 'test.db')
@@ -126,6 +128,8 @@ const serverCopies: Record<string, unknown> = {
   [ids.foundElsewhere]: modified('postgresql://me@evil.example:5433/app', true),
   [ids.legacy]: modified(sqliteString),
   [ids.unsaved]: { status: 'no-connection-string' },
+  [ids.moved]: modified('postgresql://user:@10.0.0.5:5432/app', true),
+  [ids.ownerNeverRan]: modified('postgresql://user:pw@db.internal:5432/app'),
 }
 let apiDown = false
 let signedOut = false
@@ -134,6 +138,7 @@ const attested: string[] = []
 const attesters = new Map<string, string>()
 
 const teammateAccess = new Map<string, 'read' | 'write'>()
+const teammateResources = new Map<string, string[]>()
 
 interface Attestation {
   nonce: string
@@ -158,7 +163,15 @@ const api = {
     Promise.resolve(
       connectionIds.flatMap((connectionId) => {
         const access = teammateAccess.get(`${userId} ${connectionId}`)
-        return access ? [{ access, connectionId }] : []
+        return access
+          ? [
+              {
+                access,
+                connectionId,
+                resources: teammateResources.get(connectionId) ?? [],
+              },
+            ]
+          : []
       })
     ),
   IdentifyMachineAttestation: ({ nonce, origin }: Attestation) => {
@@ -1289,6 +1302,15 @@ const onFull = (query: string) => ({
 const share = (connectionId: string, shared: boolean) =>
   createClient(paired.secret).ShareConnection({ connectionId, shared })
 
+const tableExists = async (name: string) => {
+  const { result } = await createClient(paired.secret).ExecuteQuery({
+    ...onFull(
+      `select count(*) as found from sqlite_master where name = '${name}'`
+    ),
+  })
+  return JSON.stringify(result).includes('[1]')
+}
+
 describe('teammates', () => {
   const TEAMMATE_ID = 'teammate-1'
   const pairTeammate = async () => {
@@ -1299,8 +1321,143 @@ describe('teammates', () => {
 
   afterEach(async () => {
     teammateAccess.clear()
+    teammateResources.clear()
     pairings.allowTeammate(TEAMMATE_ID)
-    await Promise.all([share(ids.full, false), share(ids.unsaved, false)])
+    await Promise.all(
+      [ids.full, ids.unsaved, ids.moved, ids.ownerNeverRan].map((id) =>
+        share(id, false)
+      )
+    )
+  })
+
+  const shareWith = async (connectionId: string, access: 'read' | 'write') => {
+    await share(connectionId, true)
+    teammateAccess.set(`${TEAMMATE_ID} ${connectionId}`, access)
+  }
+
+  const openTransaction = async (access: 'read' | 'write') => {
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, access)
+    const { secret } = await pairTeammate()
+    const client = createLinkedClient(secret)
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, access)
+    const { txId } = await client.BeginTransaction({
+      connectionId: ids.full,
+      dialect: Dialect.SQLite,
+    })
+    const step = (query: string) =>
+      client.ExecuteTransactionQuery({
+        dialect: Dialect.SQLite,
+        query,
+        txId,
+        values: [],
+      })
+    const commit = () =>
+      client.CommitTransaction({ dialect: Dialect.SQLite, txId })
+    return { client, commit, step, txId }
+  }
+
+  test('unsharing or leaving the workspace stops a transaction already open, and rolls it back', async () => {
+    const { commit, step } = await openTransaction('write')
+    await step('create table kept_open (a)')
+    await share(ids.full, false)
+    await expectError(step('insert into kept_open values (1)'), 'NotFound')
+    await share(ids.full, true)
+    await expectError(commit(), 'DriverFailed')
+    expect(await tableExists('kept_open')).toBe(false)
+
+    const second = await openTransaction('write')
+    await second.step('create table left_open (a)')
+    teammateAccess.clear()
+    await expectError(second.commit(), 'NotFound')
+    expect(await tableExists('left_open')).toBe(false)
+  })
+
+  test('a teammate made a viewer mid-transaction writes no more, and its commit rolls back', async () => {
+    const { commit, step } = await openTransaction('write')
+    await step('create table demoted (a)')
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'read')
+    await expectError(step('insert into demoted values (1)'), 'BadRequest')
+    await expectError(commit(), 'BadRequest')
+    expect(await tableExists('demoted')).toBe(false)
+  })
+
+  test('a viewer’s commit never commits', async () => {
+    const { commit, step } = await openTransaction('read')
+    await step('select 1')
+    await commit()
+    await expectError(step('select 1'), 'DriverFailed')
+  })
+
+  test('a viewer cannot run SQL Server through the machine, which opens no read-only transaction', async () => {
+    await shareWith(ids.full, 'read')
+    const { secret } = await pairLinked(TEAMMATE_ID)
+    const failure = await expectError(
+      createLinkedClient(secret).ExecuteQuery({
+        ...onFull('select 1'),
+        dialect: Dialect.MSSQL,
+      }),
+      'BadRequest'
+    )
+    expect(failure).toMatchObject({
+      message: expect.stringContaining('SQL Server'),
+    })
+  })
+
+  test('a teammate reaches only the server the owner saved, never one another editor moved it to', async () => {
+    const { secret } = await pairTeammate()
+    await vault.setConnection(
+      ids.moved,
+      'postgresql://user:pw@db.internal:5432/app'
+    )
+    await shareWith(ids.moved, 'write')
+    await expectError(
+      createLinkedClient(secret).ExecuteQuery({
+        connectionId: ids.moved,
+        dialect: Dialect.Postgres,
+        query: 'select 1',
+      }),
+      'BadRequest'
+    )
+    await shareWith(ids.ownerNeverRan, 'write')
+    await expectError(
+      createLinkedClient(secret).ExecuteQuery({
+        connectionId: ids.ownerNeverRan,
+        dialect: Dialect.Postgres,
+        query: 'select 1',
+      }),
+      'BadRequest'
+    )
+  })
+
+  test('a teammate picks only a database the connection lists', async () => {
+    const { secret } = await pairTeammate()
+    teammateResources.set(ids.full, ['main'])
+    await expectError(
+      createLinkedClient(secret).ExecuteQuery({
+        ...onFull('select 1'),
+        resourceName: 'other',
+      }),
+      'NotFound'
+    )
+    await createLinkedClient(secret).ExecuteQuery({
+      ...onFull('select 1'),
+      resourceName: 'main',
+    })
+  })
+
+  test('a teammate’s name cannot write control characters into the terminal', async () => {
+    const sneaky = 'teammate\u001B[2K\rYour MacBook'
+    await shareWith(ids.full, 'write')
+    teammateAccess.set(`${sneaky} ${ids.full}`, 'write')
+    await pairLinked(sneaky)
+    const [listed] = pairings
+      .teammates()
+      .filter(({ id }) => id === sneaky)
+      .map(({ label }) => label)
+    expect(listed).toContain('teammate[2KYour MacBook')
+    expect(listed).not.toContain('\r')
+    pairings.removeTeammate({ id: sneaky, label: 'x' })
+    pairings.allowTeammate(sneaky)
   })
 
   test('a teammate Tamery vouches for pairs over the link without a question, only for what the owner shared here', async () => {

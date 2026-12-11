@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 
-import { MACHINE_PROTOCOL } from '@tamery/shared/machine'
+import { MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
 
 import type { MachineInfo } from './errors'
 
@@ -26,13 +26,13 @@ const infoAt = (protocol: number): MachineInfo => ({
   version: '1.0.0',
 })
 
-test('a machine below the current protocol is outdated and reported once', () => {
-  expect(toStatus(infoAt(MACHINE_PROTOCOL - 1)).state).toBe('outdated')
-  expect(toStatus(infoAt(MACHINE_PROTOCOL - 1)).state).toBe('outdated')
+test('a machine below the oldest protocol the app runs on is outdated and reported once', () => {
+  expect(toStatus(infoAt(MIN_MACHINE_PROTOCOL - 1)).state).toBe('outdated')
+  expect(toStatus(infoAt(MIN_MACHINE_PROTOCOL - 1)).state).toBe('outdated')
   expect(capture.mock.calls).toEqual([['machine_outdated']])
 })
 
-test('a machine on or above the current protocol is connected', () => {
-  expect(toStatus(infoAt(MACHINE_PROTOCOL)).state).toBe('connected')
-  expect(toStatus(infoAt(MACHINE_PROTOCOL + 1)).state).toBe('connected')
+test('a machine on or above the oldest protocol the app runs on is connected', () => {
+  expect(toStatus(infoAt(MIN_MACHINE_PROTOCOL)).state).toBe('connected')
+  expect(toStatus(infoAt(MIN_MACHINE_PROTOCOL + 1)).state).toBe('connected')
 })

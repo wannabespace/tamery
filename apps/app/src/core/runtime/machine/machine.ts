@@ -9,7 +9,7 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
-import { machineKey } from '@tamery/shared/machine'
+import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
@@ -422,6 +422,12 @@ export const machine = {
     if (!pairing) {
       return yield* new PairingFailed({
         message: 'Connect this app to that machine first.',
+      })
+    }
+    const info = yield* ensureConnected(pairing)
+    if (shared && info.protocol < MACHINE_PROTOCOL) {
+      return yield* new PairingFailed({
+        message: 'Update the machine on that computer to let teammates use it.',
       })
     }
     yield* getPairedClient(pairing).ShareConnection({ connectionId, shared })

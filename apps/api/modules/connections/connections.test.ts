@@ -26,6 +26,7 @@ const query = {
 }
 
 let locking: Effect.Effect<unknown> = Effect.void
+let ownsMachine: boolean[] = []
 let committing: Effect.Effect<unknown> = Effect.void
 const revokeNonEditorShares = mock(() => Effect.void)
 
@@ -33,12 +34,21 @@ const rows = (result: Effect.Effect<unknown>): object => ({
   [Symbol.iterator]: () => result[Symbol.iterator](),
   for: () => rows(locking),
   from: () => rows(result),
+  pipe: (...steps: ((effect: Effect.Effect<unknown>) => unknown)[]) => {
+    let piped: unknown = result
+    for (const step of steps) {
+      piped = step(piped as Effect.Effect<unknown>)
+    }
+    return piped
+  },
+  returning: () => rows(result),
   set: () => rows(result),
   where: () => rows(result),
 })
 
 beforeEach(() => {
   locking = Effect.succeed([{ connectionString: null, workspaceId: 'source' }])
+  ownsMachine = []
   committing = Effect.void
   revokeNonEditorShares.mockClear()
 })
@@ -51,7 +61,12 @@ const connections = await ManagedRuntime.make(
         BackgroundWork.layer,
         Layer.succeed(Db, {
           ...query,
-          select: () => rows(Effect.succeed([])),
+          select: () =>
+            rows(
+              Effect.sync(() =>
+                ownsMachine.shift() ? [{ id: 'machine' }] : []
+              )
+            ),
           transaction: (run: () => Effect.Effect<unknown>) =>
             run().pipe(Effect.tap(() => committing)),
           update: () => rows(Effect.succeed([])),
@@ -138,4 +153,40 @@ test('a move cancelled while it waits for the row lock gives up', async () => {
 
   await expect(moving).rejects.toBeDefined()
   expect(revokeNonEditorShares).not.toHaveBeenCalled()
+})
+
+const MINE = '0190a000-0000-7000-8000-00000000000a'
+const THEIRS = '0190a000-0000-7000-8000-00000000000b'
+
+const routeTo = async (workspaceMachineId: string | null) => {
+  const error = await Effect.runPromise(
+    Effect.flip(
+      connections.update('user', { id: 'connection', workspaceMachineId })
+    )
+  )
+  return error._tag
+}
+
+test('only a machine owner routes a connection, and never over another editor’s machine; anyone stops it', async () => {
+  ownsMachine = [false]
+  expect(await routeTo(THEIRS)).toBe('NotMachineOwner')
+
+  locking = Effect.succeed([
+    {
+      connectionString: null,
+      workspaceId: 'source',
+      workspaceMachineId: THEIRS,
+    },
+  ])
+  ownsMachine = [true, false]
+  expect(await routeTo(MINE)).toBe('NotMachineOwner')
+
+  ownsMachine = []
+  expect(await routeTo(null)).toBe('ConnectionNotFound')
+
+  locking = Effect.succeed([
+    { connectionString: null, workspaceId: 'source', workspaceMachineId: null },
+  ])
+  ownsMachine = [true]
+  expect(await routeTo(MINE)).toBe('ConnectionNotFound')
 })

@@ -1,4 +1,4 @@
-import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
+import { machineKey, MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect, Option, Result } from 'effect'
@@ -53,7 +53,7 @@ export const getMachineStatusMessage = (
 }
 
 export const toStatus = (info: MachineInfo): MachineStatus => {
-  if (info.protocol >= MACHINE_PROTOCOL) {
+  if (info.protocol >= MIN_MACHINE_PROTOCOL) {
     return { info, state: 'connected' }
   }
   reportOnce('machine_outdated')
@@ -85,7 +85,7 @@ const toUnreachable = Effect.fn(function* toUnreachable(
 
 export const forget = (pairing: MachinePairing) => {
   const message = pairing.teammateOf
-    ? `${pairing.name} no longer lets this app in. Open the connection to ask again.`
+    ? 'Its owner’s computer no longer lets this app in. Open the connection and connect again.'
     : `The machine on ${pairing.name} no longer knows this app. Connect again from Settings → Machines.`
   // WARN(race): A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
@@ -148,7 +148,7 @@ export const ensureConnected = Effect.fn(function* ensureConnected(
       machineName: pairing.name,
       message:
         pairing.teammateOf && status.state === 'unreachable'
-          ? `${pairing.name} is offline.`
+          ? 'Its owner’s computer is offline.'
           : `${pairing.name}: ${getMachineStatusMessage(status)}`,
       status,
     })

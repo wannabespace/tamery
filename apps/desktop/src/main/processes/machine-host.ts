@@ -5,6 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 
 import { configFiles } from '@tamery/cli/src/config-files'
+import { teammatesIn } from '@tamery/cli/src/machine/pairings'
 import { sharedConnectionsIn } from '@tamery/cli/src/machine/shared-connections'
 import type { VaultAccount } from '@tamery/cli/src/vault'
 import { PORTS } from '@tamery/shared/net/ports'
@@ -63,10 +64,12 @@ export type MachineState =
   | { status: 'failed'; message: string }
   | { status: 'on'; registerError: string | null; url: string }
 
-/** WARN(contract): Its own folder, never the CLI's, so a `tamery logout` there never signs this app's machine out. */
 const isConnectionId = Schema.is(Uuid7)
 
+/** WARN(contract): Its own folder, never the CLI's, so a `tamery logout` there never signs this app's machine out. */
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
+
+const getTeammates = () => teammatesIn(getConfigDir())
 
 const getVaultKey = Effect.gen(function* getVaultKey() {
   const wrapped = store.get('wrappedKey')
@@ -345,6 +348,22 @@ const make = Effect.gen(function* makeMachineHost() {
           )
         )
       }),
+    /** WARN(security): Only this app's own user, from main, removes or lets back a teammate here. */
+    setTeammate: (change: { id: string; removed: boolean }) =>
+      Effect.sync(() => {
+        const here = getTeammates()
+        const known = [...here.teammates(), ...here.removedTeammates()].find(
+          (teammate) => teammate.id === change.id
+        )
+        if (!known) {
+          return
+        }
+        if (change.removed) {
+          here.removeTeammate(known)
+        } else {
+          here.allowTeammate(known.id)
+        }
+      }),
     /** WARN(security): Only this app's own user, from main, adds to what teammates may run here. */
     share: ({
       connectionId,
@@ -353,13 +372,31 @@ const make = Effect.gen(function* makeMachineHost() {
       connectionId: string
       shared: boolean
     }) =>
+      isConnectionId(connectionId)
+        ? Effect.sync(() =>
+            sharedConnectionsIn(
+              path.join(getConfigDir(), path.basename(configFiles.shared))
+            ).set(connectionId, shared)
+          )
+        : Effect.fail(new Error('Not a connection id.')),
+    teammates: () =>
       Effect.sync(() => {
-        if (!isConnectionId(connectionId)) {
-          throw new Error('Not a connection id.')
-        }
-        sharedConnectionsIn(
-          path.join(getConfigDir(), path.basename(configFiles.shared))
-        ).set(connectionId, shared)
+        const here = getTeammates()
+        const removed = here.removedTeammates()
+        const removedIds = new Set(removed.map((teammate) => teammate.id))
+        const paired = new Map(
+          here
+            .teammates()
+            .filter((teammate) => !removedIds.has(teammate.id))
+            .map((teammate) => [
+              teammate.id,
+              { id: teammate.id, label: teammate.label, removed: false },
+            ])
+        )
+        return [
+          ...paired.values(),
+          ...removed.map((teammate) => ({ ...teammate, removed: true })),
+        ]
       }),
     renew: (account: VaultAccount) =>
       turn.withPermit(

@@ -1,7 +1,7 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import {
   ConnectionNotFound,
-  NotWorkspaceEditor,
+  NotMachineOwner,
 } from '@tamery/shared/errors/connections'
 import { makeRpc } from '@tamery/shared/rpc'
 import { NullableString, Uuid, Uuid7 } from '@tamery/shared/schemas'
@@ -11,7 +11,7 @@ import { Auth } from '../middleware'
 import { Connection } from './schemas'
 
 export const UpdateConnection = makeRpc('UpdateConnection', {
-  error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
+  error: Schema.Union([ConnectionNotFound, NotMachineOwner]),
   payload: {
     color: NullableString,
     connectionString: NullableString,
