@@ -1,4 +1,4 @@
-import { userMessage } from '@tamery/chat/session'
+import { userMessage } from '@tamery/chat/user-message'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { SecureRandom } from 'effect/crypto'
 import { router } from 'expo-router'

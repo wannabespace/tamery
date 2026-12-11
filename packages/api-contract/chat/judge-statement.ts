@@ -10,11 +10,15 @@ import {
   RequiredPermission,
   UserRateLimit,
 } from '../middleware'
-import { ToolCallId } from './schemas'
+import { ToolCallId, UnpaidError } from './schemas'
 
 export const JudgeStatement = makeRpc('JudgeStatement', {
-  error: ConnectionResourceNotFound,
-  payload: { chatId: Uuid7, toolCallId: ToolCallId },
+  error: Schema.Union([ConnectionResourceNotFound, ...UnpaidError]),
+  payload: {
+    chatId: Uuid7,
+    providerId: Schema.optional(Uuid7),
+    toolCallId: ToolCallId,
+  },
   success: Schema.NullOr(
     Schema.Union([
       Schema.Struct({

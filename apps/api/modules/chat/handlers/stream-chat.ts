@@ -15,7 +15,13 @@ import { AiProviders } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
-import { invalidMessages, busy, getUnpaidError, fromAnswer } from '../answer'
+import {
+  invalidMessages,
+  busy,
+  getUnpaidError,
+  fromAnswer,
+  goneOn,
+} from '../answer'
 import { Attachments } from '../attachments'
 import { namedAgents } from '../failed-agents'
 import { ChatPersist } from '../persist'
@@ -136,6 +142,15 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
               localTools: input.localTools,
               payer,
               persistTurn: Effect.gen(function* persistTurn() {
+                if (
+                  input.resumeOf &&
+                  !(yield* persist.isPausedAt({
+                    chatId: input.chatId,
+                    resumeOf: input.resumeOf,
+                  }))
+                ) {
+                  return yield* goneOn()
+                }
                 if (turn.role !== 'user') {
                   const accepted = yield* persist.persistToolOutputs({
                     ...owner,

@@ -8,6 +8,7 @@ import { FixQuery } from './fix-query'
 import { GenerateFilters } from './generate-filters'
 import { GetAiMemory } from './get-ai-memory'
 import { GetAiUsage } from './get-ai-usage'
+import { GetOpenRouterLimit } from './get-open-router-limit'
 import { ListAiProviders } from './list-ai-providers'
 import { RecordAgentFailure } from './record-agent-failure'
 import { RemoveAiProvider } from './remove-ai-provider'
@@ -27,6 +28,7 @@ export const AiRpcs = RpcGroup.make(
   UpdateAiProvider,
   GetAiMemory,
   GetAiUsage,
+  GetOpenRouterLimit,
   SetAiMemory,
   CompleteQuery,
   DiagnoseConnection,

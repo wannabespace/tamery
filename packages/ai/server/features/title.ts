@@ -44,6 +44,7 @@ export const generateChatTitle = (data: {
     generateText({
       instructions: TITLE_INSTRUCTIONS,
       maxOutputTokens: 32,
+      maxRetries: 0,
       model: modelsFor(data.key).fast,
       prompt: section('MESSAGE', data.prompt.slice(0, CHAT_LIMITS.excerpt)),
       telemetry: data.telemetry,

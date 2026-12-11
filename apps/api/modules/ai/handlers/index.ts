@@ -7,6 +7,7 @@ import { fixQueryHandler } from './fix-query'
 import { generateFiltersHandler } from './generate-filters'
 import { getAiMemoryHandler } from './get-ai-memory'
 import { getAiUsageHandler } from './get-ai-usage'
+import { getOpenRouterLimitHandler } from './get-open-router-limit'
 import { listAiProvidersHandler } from './list-ai-providers'
 import { recordAgentFailureHandler } from './record-agent-failure'
 import { removeAiProviderHandler } from './remove-ai-provider'
@@ -24,6 +25,7 @@ export const aiHandlers = Layer.mergeAll(
   generateFiltersHandler,
   getAiMemoryHandler,
   getAiUsageHandler,
+  getOpenRouterLimitHandler,
   listAiProvidersHandler,
   recordAgentFailureHandler,
   removeAiProviderHandler,

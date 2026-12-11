@@ -8,6 +8,7 @@ import { removeTabs } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { AiProvider } from '~/core/user/ai-providers'
 
+import { forgetLimits } from '../limits/waits'
 import { getChatInstance, toolRuns } from '../session/chat-client'
 import {
   chatDraftWrites,
@@ -29,6 +30,7 @@ export const chatActions = {
     }
     chatDraftWrites.clear(chatId, resourceId)
     chatFilesStore(chatId).set([])
+    forgetLimits(chatId)
     chatProviderPinsValue.set(({ [chatId]: _, ...pins }) => pins)
     unreadChatsValue.set((ids) => ids.filter((id) => id !== chatId))
     void window.electron?.acp.close(chatId)

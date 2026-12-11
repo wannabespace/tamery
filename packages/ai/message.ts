@@ -1,3 +1,4 @@
+import type { AgentReport } from '@tamery/shared/ai/agent-report'
 import { MCP_TOOL_PREFIX } from '@tamery/shared/ai/mcp-servers'
 import type {
   AiProviderKind,
@@ -13,6 +14,7 @@ import type { ChatDataParts, ChatTools } from './tools'
 import { SKIPPED } from './tools'
 
 export interface AppMessageMetadata {
+  agent?: AgentReport
   capped?: boolean
   context?: number
   contextWindow?: number
@@ -30,6 +32,7 @@ export interface AppMessageMetadata {
 }
 
 export interface FailedProvider extends AnsweringProvider {
+  resetsAt?: number
   status: AiProviderStatus | null
 }
 
@@ -37,6 +40,10 @@ export const failureReason = ({
   kind,
   status,
 }: Pick<FailedProvider, 'kind' | 'status'>) => {
+  // WARN(contract): Tamery's failure here is its own account upstream, never the user's credits.
+  if (kind === 'tamery') {
+    return 'couldn’t answer'
+  }
   switch (status) {
     case 'invalid': {
       return kind === 'agent' ? 'isn’t signed in' : 'key stopped working'

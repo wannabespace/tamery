@@ -2,7 +2,6 @@ import { Alert02Icon, AiMagicIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   Alert,
-  AlertAction,
   AlertDescription,
   AlertFooter,
   AlertTitle,
@@ -208,7 +207,7 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
   <div className="shrink-0 px-3">
     <Alert>
       <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
-      <AlertTitle>Your AI providers didn’t answer last time</AlertTitle>
+      <AlertTitle>Your AI providers can’t answer right now</AlertTitle>
       <AlertDescription>
         {providers.map((provider) => (
           <span key={provider.id} className="block">
@@ -219,7 +218,7 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
           </span>
         ))}
       </AlertDescription>
-      <AlertAction>
+      <AlertFooter>
         <Button
           size="xs"
           variant="outline"
@@ -230,18 +229,20 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
         >
           AI settings
         </Button>
-      </AlertAction>
+      </AlertFooter>
     </Alert>
   </div>
 )
 
 export const ChatAccessGate = ({
   children,
+  hasError,
   isActive,
   isWorking,
   onUnblock,
 }: {
   children: ReactNode
+  hasError: boolean
   isActive: boolean
   isWorking: boolean
   onUnblock: () => void
@@ -266,7 +267,9 @@ export const ChatAccessGate = ({
   }
   return (
     <>
-      {failing.length > 0 && <ChatProvidersFailing providers={failing} />}
+      {failing.length > 0 && !hasError && (
+        <ChatProvidersFailing providers={failing} />
+      )}
       {children}
     </>
   )

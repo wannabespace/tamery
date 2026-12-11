@@ -157,6 +157,26 @@ const make = Effect.gen(function* makeChatPersist() {
 
   // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
   return {
+    /** WARN(race): Call under the turn's claim: true while nothing but the answers known at the pause follows the paused question. */
+    isPausedAt: Effect.fn(function* isPausedAt({
+      chatId,
+      resumeOf: { answerIds, askedId },
+    }: {
+      chatId: string
+      resumeOf: { answerIds: readonly string[]; askedId: string }
+    }) {
+      const newest = yield* db.query.chatsMessages.findMany({
+        columns: { id: true },
+        limit: answerIds.length + 1,
+        orderBy: { createdAt: 'desc', id: 'desc' },
+        where: { chatId: { eq: chatId } },
+      })
+      const asked = newest.findIndex(({ id }) => id === askedId)
+      return (
+        asked !== -1 &&
+        newest.slice(0, asked).every(({ id }) => answerIds.includes(id))
+      )
+    }),
     truncateFrom: Effect.fn(function* truncateFrom(data: {
       chatId: string
       messageId: string

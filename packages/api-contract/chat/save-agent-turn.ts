@@ -4,7 +4,7 @@ import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions } from '../middleware'
-import { NoChat } from './schemas'
+import { NoChat, ResumeOf } from './schemas'
 
 export const SaveAgentTurn = makeRpc('SaveAgentTurn', {
   error: Schema.Union([BadRequest, Conflict, NotFound, ...NoChat]),
@@ -19,5 +19,6 @@ export const SaveAgentTurn = makeRpc('SaveAgentTurn', {
       )
     ),
     providerId: Uuid7,
+    resumeOf: ResumeOf,
   },
 }).middleware(AiPermissions)

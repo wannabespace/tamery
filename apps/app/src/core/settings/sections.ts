@@ -162,6 +162,7 @@ export const settingsSections = [
       'Gemini CLI',
       'Grok Build',
       'Tamery credits',
+      'Limits',
       'Fallback',
       'Order',
       'Compact at',

@@ -7,10 +7,8 @@ import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
 
-import {
-  getStoredMessages,
-  readChatStatus,
-} from '../chat-links/read-chat-status'
+import { readChatStatus } from '../chat-links/read-chat-status'
+import { getStoredMessages } from '../session/stored-messages'
 import type { Chat } from '../sync'
 
 const SEARCH_LIMIT = 10

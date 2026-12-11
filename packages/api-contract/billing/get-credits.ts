@@ -14,6 +14,7 @@ export const GetCredits = makeRpc('GetCredits', {
     balance: Schema.Number,
     included: Schema.Struct({
       budget: Schema.Number,
+      resetsAt: Schema.Date,
       since: Schema.Date,
       spent: Schema.Number,
     }),

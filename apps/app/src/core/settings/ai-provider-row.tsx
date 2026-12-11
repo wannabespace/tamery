@@ -35,7 +35,9 @@ import {
   getProviderName,
 } from './ai-provider-description'
 import { ProviderIcon } from './ai-provider-icon'
+import { ProviderLimits } from './provider-limits'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
+import { useProviderLimits } from './use-provider-limits'
 
 export const ProviderRow = ({
   isFirst,
@@ -87,6 +89,7 @@ export const ProviderRow = ({
     scope: AI_PROVIDERS_SCOPE,
     onSuccess: refreshAi,
   })
+  const limits = useProviderLimits(provider, isLocal)
   const { kind } = provider
   const items: AppMenuNode[] = [
     ...(isFirst
@@ -180,10 +183,15 @@ export const ProviderRow = ({
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"
             title={provider.name ? <span data-mask>{name}</span> : name}
-            description={getProviderDescription(provider, isLocal)}
+            description={getProviderDescription(
+              provider,
+              isLocal,
+              limits?.limits ?? null
+            )}
           />
         }
       >
+        {limits && <ProviderLimits name={name} state={limits} />}
         <Switch
           size="sm"
           aria-label={`Use ${name}`}

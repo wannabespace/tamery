@@ -30,7 +30,7 @@ The named agents need Node.js and their own tool (`claude`, `codex`, `gemini` or
 
 Move the agent above your other providers in **Settings → AI**. It answers its maker's models and **Auto**; a custom agent answers **Auto** only.
 
-If it fails before answering, for example when it isn't signed in, the next provider answers instead. A message with a file, mention or skill also goes to the next provider.
+If it fails before answering, for example when it isn't signed in, the next provider answers instead. At its plan limit, the chat [waits for the limit to reset](/account/ai-providers#when-a-limit-is-reached), and you can switch models meanwhile. A message with a file, mention or skill also goes to the next provider.
 
 Chat titles come from the next provider that makes them, which can spend AI credits.
 
@@ -42,4 +42,4 @@ With the [MCP server](/mcp/overview) on, the agent can list and query your conne
 
 ## What Tamery keeps
 
-The agent runs in your home folder with your files and credentials. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh without the earlier messages.
+The agent runs in your home folder with your files and credentials. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh: it gets your earlier messages and agents' answers as text, but not what it read or ran.

@@ -66,13 +66,21 @@ mock.module('ai-resumable-stream/ai-sdk', () => ({
 }))
 
 let releaseStep = () => {}
+let stepOnEnd = (_message: unknown) => {}
 let stepOnError = (
   _error: unknown,
   _failed: FailedProvider[],
   _interrupted: boolean
 ) => ''
 mock.module('./chat-step', () => ({
-  streamChatStep: async ({ onError }: { onError: typeof stepOnError }) => {
+  streamChatStep: async ({
+    onEnd,
+    onError,
+  }: {
+    onEnd: typeof stepOnEnd
+    onError: typeof stepOnError
+  }) => {
+    stepOnEnd = onEnd
     stepOnError = onError
     const step = Promise.withResolvers<undefined>()
     releaseStep = () => step.resolve(undefined)
@@ -143,6 +151,32 @@ test('a provider error in the stream is logged without its content, and the fail
   expect(logged).toContainEqual([
     `chat stream ${turn?.id} failed`,
     { status: 429, type: 'AI_APICallError' },
+  ])
+})
+
+test('an answer that failed partway ends as failed', async () => {
+  const onFinish = mock()
+  const turn = await runtime.runPromise(chatStream.begin('chat'))
+  const started =
+    turn &&
+    runtime.runPromise(
+      turn.start({
+        candidates: [{ provider: { kind: 'claude' } }],
+        messages: [],
+        onFinish,
+      } as never)
+    )
+  await sleep(20)
+
+  stepOnEnd('answered')
+  stepOnError(new Error('offline'), [], true)
+  stepOnEnd('cut')
+  releaseStep()
+  await started
+
+  expect(onFinish.mock.calls).toEqual([
+    ['answered', false],
+    ['cut', true],
   ])
 })
 

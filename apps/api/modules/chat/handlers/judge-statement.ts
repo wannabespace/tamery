@@ -4,15 +4,17 @@ import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { ChatStream, judgeStatement } from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { ChatRpcs } from '@tamery/api-contract/chat'
-import { CurrentSession, Payer } from '@tamery/api-contract/context'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { withAbortSignal } from '~/platform/abort-signal'
 
+import { payForChat } from '../payer'
 import { ChatPersist } from '../persist'
 import { ChatSession } from '../session'
 
@@ -38,13 +40,14 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
 export const judgeStatementHandler = ChatRpcs.toLayerHandler(
   'JudgeStatement',
   Effect.gen(function* makeJudgeStatement() {
+    const aiProviders = yield* AiProviders
     const chatSession = yield* ChatSession
     const chatStream = yield* ChatStream
     const persist = yield* ChatPersist
     return (input) =>
       Effect.gen(function* judgeChatStatement() {
         const { user } = yield* CurrentSession
-        const payer = yield* Payer
+        const payer = yield* payForChat(aiProviders, input.providerId)
         const chat = yield* chatSession.owned(input.chatId, user.id)
         if (!chat) {
           return null
@@ -132,6 +135,11 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
                   statement,
                   telemetry,
                 })
+          )
+        ).pipe(
+          Effect.catchTag(
+            ['ProviderFailure', 'ProviderRefused'],
+            () => Effect.succeedNone
           )
         )
         return Option.getOrNull(judged)

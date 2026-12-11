@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 import { posthog } from '~/core/analytics/posthog'
 import { trackMutation } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
+import { runtime } from '~/core/runtime/runtime'
 
 import { CHAT_COLUMN } from '../chat-column'
 import {
@@ -36,11 +37,11 @@ import { ChatInput } from '../composer/chat-input'
 import { sqlRuns } from '../composer/sql-run'
 import type { ChatCommand } from '../mentions/slash-commands'
 import { ChatMessages } from '../messages/chat-messages'
+import { pinnedProviderId } from '../session/pinned-provider'
 import type { ChatSession } from '../session/use-chat-session'
 import { modelPickerOpenStore } from '../stores'
 import { ChatAccessGate } from './chat-blocked'
-import { ChatError } from './chat-error'
-import { ChatPaused } from './chat-paused'
+import { ChatNotices } from './chat-notices'
 import { ChatStarters } from './chat-starters'
 import { ChatUnreachable } from './chat-unreachable'
 import { ContextMeter } from './context-meter'
@@ -95,8 +96,13 @@ export const ChatConversation = ({
       'ai_chat_compacted',
       (from, compacted) => ({ compacted, from }),
       {
-        mutationFn: (_from: 'command' | 'meter') =>
-          rpc.CompactChat.call({ chatId: session.chatId }),
+        mutationFn: async (_from: 'command' | 'meter') =>
+          rpc.CompactChat.call({
+            chatId: session.chatId,
+            providerId: await runtime.runPromise(
+              pinnedProviderId(session.chatId)
+            ),
+          }),
         onSuccess: (compacted) =>
           toast.success(
             compacted ? 'Chat compacted' : 'Nothing to compact yet'
@@ -154,38 +160,15 @@ export const ChatConversation = ({
               : undefined
           }
           onRegenerate={
-            canReply && !session.isWorking ? () => session.retry() : undefined
+            canReply && !session.isWorking
+              ? () => session.retry(true)
+              : undefined
           }
           runSkipped={session.runSkipped}
         />
       )}
       <div className={cn(CHAT_COLUMN, 'relative flex shrink-0 flex-col')}>
-        {canReply && (
-          <>
-            {session.error && (
-              <ChatError
-                chatId={session.chatId}
-                error={session.error}
-                onClear={() => session.clearError()}
-                onRetry={() => session.retry()}
-              />
-            )}
-            {compact.error && (
-              <ChatError
-                chatId={session.chatId}
-                error={compact.error}
-                onClear={() => compact.reset()}
-                onRetry={() => compact.mutate(compact.variables ?? 'command')}
-              />
-            )}
-            {session.pausedBy && (
-              <ChatPaused
-                by={session.pausedBy}
-                onContinue={() => session.resume()}
-              />
-            )}
-          </>
-        )}
+        {canReply && <ChatNotices compact={compact} session={session} />}
         <ChatUnreachable
           calls={session.pendingCalls}
           onContinue={() => session.resume()}
@@ -236,6 +219,7 @@ export const ChatConversation = ({
         )}
         {canReply ? (
           <ChatAccessGate
+            hasError={!!(session.error || session.limitWait)}
             isActive={isActive}
             isWorking={session.isWorking}
             onUnblock={() => session.clearError()}

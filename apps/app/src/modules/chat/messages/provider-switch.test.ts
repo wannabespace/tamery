@@ -117,3 +117,19 @@ test('an answer with no provider, such as a stopped one, neither switches nor re
     ])
   ).toEqual(new Map([['a3', switchedFrom('OpenRouter', 'Claude Code')]]))
 })
+
+test('a provider that failed partway through its own answer is no switch', () => {
+  expect(
+    getProviderSwitches([
+      {
+        id: 'partial',
+        metadata: {
+          failedProviders: [{ ...claudeCode, status: 'limited' }],
+          provider: claudeCode,
+        },
+        parts: [],
+        role: 'assistant',
+      },
+    ]).size
+  ).toBe(0)
+})
