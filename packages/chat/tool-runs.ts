@@ -65,6 +65,7 @@ export interface ChatToolHost<R> {
     unknown,
     R
   >
+  providerId: (chatId: string) => Effect.Effect<string | undefined>
   refused: (
     tool: keyof ChatTools,
     input: ChatTools[keyof ChatTools]['input'],
@@ -140,8 +141,13 @@ export const createChatToolRuns = <R>({
         )
       }
       case 'web_search': {
+        const providerId = yield* host.providerId(chat.id)
         return yield* Effect.andThen(ApiClient, (api) =>
-          api.SearchWeb({ chatId: chat.id, query: toolCall.input.query })
+          api.SearchWeb({
+            chatId: chat.id,
+            providerId,
+            query: toolCall.input.query,
+          })
         ).pipe(Effect.raceFirst(untilAborted(signal)))
       }
       default: {

@@ -24,6 +24,7 @@ let lockedAnswer: unknown[] = []
 let isNewMessage = true
 let resumes = true
 let chat: unknown
+let newest: { id: string }[] = []
 const published: unknown[] = []
 const publish = (...args: unknown[]) => Effect.sync(() => published.push(args))
 const row = (id: string) => ({ id, messageId: 'asked' })
@@ -32,6 +33,8 @@ const query = {
   query: {
     chats: { findFirst: () => Effect.succeed(chat) },
     chatsMessages: {
+      findMany: ({ limit }: { limit: number }) =>
+        Effect.succeed(newest.slice(0, limit)),
       findFirst: (
         config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
       ) => {
@@ -547,4 +550,24 @@ test("an MCP call keeps the title it was made with through saving, reloading and
   expect(inserted).toEqual([[{ messageId: 'asked', order: 0, part: titled }]])
   expect(reloaded?.parts).toEqual([titled] as never)
   expect(updates).toContainEqual({ part: ran })
+})
+
+const isPausedAt = (rows: string[], answerIds: string[]) => {
+  newest = rows.map((id) => ({ id }))
+  return Effect.runPromise(
+    chatPersist.isPausedAt({
+      chatId: 'chat',
+      resumeOf: { answerIds, askedId: 'asked' },
+    })
+  )
+}
+
+test('a resume goes on only while nothing but the answers known at the pause follows its question', async () => {
+  expect(await isPausedAt(['failed', 'asked'], ['failed'])).toBe(true)
+  expect(await isPausedAt(['asked'], [])).toBe(true)
+  expect(await isPausedAt(['phone-answer', 'phone-question'], ['failed'])).toBe(
+    false
+  )
+  expect(await isPausedAt(['phone-answer', 'asked'], ['failed'])).toBe(false)
+  expect(await isPausedAt([], [])).toBe(false)
 })

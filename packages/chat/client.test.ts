@@ -21,6 +21,7 @@ const createClient = () => {
     logged: (_tool, _input, run) => run,
     prepareRead: () => Effect.succeed({ run: Effect.succeed([]) }),
     prepareWrite: () => Effect.die('unused'),
+    providerId: () => Effect.succeed(undefined),
     refused: () => Effect.void,
     resumed: () => {},
     runtime: ManagedRuntime.make(Layer.succeed(ApiClient, {} as never)),

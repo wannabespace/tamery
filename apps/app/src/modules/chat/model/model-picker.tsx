@@ -52,12 +52,15 @@ import {
   chatModelValue,
   chatProviderPinsValue,
   getPinnedProvider,
+  modelPickedStore,
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
 import { useChatModels } from './chat-models'
+import { ModelLimit } from './model-limit'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
+import { useModelLimits } from './use-model-limits'
 
 const RECENT_LIMIT = 4
 
@@ -133,6 +136,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     (recentSeries.includes(current.series)
       ? `recent:${current.series}`
       : current.series)
+  const limitOf = useModelLimits({ chatId, localAgentIds, pinned, providers })
   const isUnavailable = !!data && picked !== AUTO_MODEL && !current
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
@@ -153,6 +157,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
 
   const select = (pick: string) => {
     choose(pick)
+    modelPickedStore(chatId).set(true)
     setOpen(false)
   }
 
@@ -176,6 +181,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const modelRow = (model: (typeof models)[number]) => (
     <>
       {model.name}
+      <ModelLimit limit={limitOf(model)} />
       {model.series === current?.series && (
         <span className="text-muted-foreground flex-1 truncate text-xs">
           {[
@@ -339,6 +345,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                     key={model.series}
                     ref={rowRef(`recent:${model.series}`)}
                     value={`recent:${model.series}`}
+                    disabled={limitOf(model)?.answeredBy === null}
                     data-checked={model.series === current?.series}
                     onSelect={() => select(model.series)}
                     actions={[
@@ -377,6 +384,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                     key={model.series}
                     ref={rowRef(model.series)}
                     value={model.series}
+                    disabled={limitOf(model)?.answeredBy === null}
                     keywords={[model.name, model.provider]}
                     data-checked={model.series === current?.series}
                     onSelect={() => select(model.series)}

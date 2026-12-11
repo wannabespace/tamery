@@ -14,7 +14,9 @@ import type {
 import {
   convertToModelMessages,
   dynamicTool,
+  InvalidToolInputError,
   jsonSchema,
+  NoSuchToolError,
   smoothStream,
   streamText,
   toUIMessageStream,
@@ -38,7 +40,7 @@ import {
 } from '../../models/list'
 import { ENDPOINT_CONTEXT } from '../../models/settings'
 import { section } from '../../prompt'
-import { getProviderStatus } from '../../provider-error'
+import { getProviderStatus, getResetsAt } from '../../provider-error'
 import type { ChatDataParts } from '../../tools'
 import { chatTools } from '../../tools'
 import type { ChatProvider } from '../models/own-key'
@@ -484,6 +486,22 @@ export const streamChatStep = async (data: ChatStepInput) => {
         : undefined
     }
   })
+  const markFailed = ({ provider }: ChatCandidate, error: unknown) => {
+    const status = getProviderStatus(error)
+    const resetsAt =
+      status === 'limited' ? getResetsAt(error, Date.now()) : null
+    const isKnown = failedProviders.get(provider.id)?.status === status
+    failedProviders.set(provider.id, {
+      id: provider.id,
+      kind: provider.kind,
+      name: provider.name,
+      ...(resetsAt !== null && { resetsAt }),
+      status,
+    })
+    if (!isKnown) {
+      data.onProviderFailed(provider, error, status)
+    }
+  }
   const tools = getTools(data)
   const result = streamText({
     abortSignal: data.abortSignal,
@@ -500,19 +518,11 @@ export const streamChatStep = async (data: ChatStepInput) => {
         estimateTokens
       )
     ),
+    maxRetries: fallbacks.length > 0 ? 0 : 2,
     model: createRetryableModel({
       model: first.model,
-      onError: ({ current }) => {
-        const failed = candidateOf(current.model)
-        const status = getProviderStatus(current.error)
-        failedProviders.set(failed.provider.id, {
-          id: failed.provider.id,
-          kind: failed.provider.kind,
-          name: failed.provider.name,
-          status,
-        })
-        data.onProviderFailed(failed.provider, current.error, status)
-      },
+      onError: ({ current }) =>
+        markFailed(candidateOf(current.model), current.error),
       onRetry: ({ current }) => {
         answering = candidateOf(current.model)
       },
@@ -527,6 +537,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   })
 
   let interrupted = false
+  let isCut = false
   const answeredBy = () => ({
     failedProviders: [...failedProviders.values()].filter(
       ({ id }) => id !== answering.provider.id
@@ -575,8 +586,19 @@ export const streamChatStep = async (data: ChatStepInput) => {
     },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
-    onError: (error) =>
-      data.onError(error, [...failedProviders.values()], interrupted),
+    onError: (error) => {
+      // WARN(engine): A wrong tool call lands here too, and a failure twice: the second time as a bare Error of its own text.
+      if (interrupted && !isCut) {
+        isCut = true
+        if (
+          !InvalidToolInputError.isInstance(error) &&
+          !NoSuchToolError.isInstance(error)
+        ) {
+          markFailed(answering, error)
+        }
+      }
+      return data.onError(error, [...failedProviders.values()], interrupted)
+    },
     originalMessages: data.messages,
     stream: result.stream,
   }).pipeThrough(

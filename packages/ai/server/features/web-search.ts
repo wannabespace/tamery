@@ -26,6 +26,7 @@ export const searchWeb = (data: {
     generateText({
       abortSignal: data.signal,
       instructions: SEARCH_INSTRUCTIONS,
+      maxRetries: 0,
       model: modelsFor(data.key).search,
       prompt: data.query,
       providerOptions: {

@@ -17,6 +17,7 @@ import { resumeSubagent } from '../subagents/subagents-store'
 import { hostedTools } from '../tools/chat-tools'
 import { getUnreachableReason } from '../tools/reachability'
 import { chatInstanceHost } from './chat-instance'
+import { pinnedProviderId } from './pinned-provider'
 
 // WARN(race): Cancel the estimate before a run: the pool holds one connection.
 export const estimateKey = (toolCallId: string) => [
@@ -49,6 +50,10 @@ export const {
   logged: withActivityLog,
   prepareRead: agentDatabase.prepareRead,
   prepareWrite: agentDatabase.prepareWrite,
+  providerId: (chatId) =>
+    pinnedProviderId(
+      getCollections().chatsCollection.get(chatId)?.parentChatId ?? chatId
+    ),
   refused: recordRefusal,
   resumed: resumeSubagent,
   runtime,

@@ -35,7 +35,8 @@ const stripe = {
 
 const { db } = await import('@tamery/db')
 const { aiUsage, creditAccounts, users } = await import('@tamery/db/schema')
-const { Credits, getIncludedSince } = await import('./credits')
+const { Credits, getIncludedResetsAt, getIncludedSince } =
+  await import('./credits')
 const { Subscriptions } = await import('./subscription')
 const { Db } = await import('~/platform/db')
 const { NodeRedis } = await import('@effect/platform-node')
@@ -204,6 +205,22 @@ test('a monthly plan spends its included amount over the period Stripe bills', (
   )
 })
 
+test('the included amount resets where billing starts its next window, in UTC', () => {
+  const monthly = {
+    period: 'monthly',
+    periodEnd: new Date('2026-03-31T12:00:00Z'),
+    periodStart: new Date('2026-02-28T12:00:00Z'),
+  } as never
+  const since = new Date('2026-01-31T00:00:00Z')
+
+  expect(
+    getIncludedResetsAt(monthly, new Date('2026-02-28T12:00:00Z'))
+  ).toEqual(new Date('2026-03-31T12:00:00Z'))
+  expect(getIncludedResetsAt(null as never, since)).toEqual(
+    new Date('2026-02-28T00:00:00Z')
+  )
+})
+
 test('a monthly plan past its period end, before the renewal webhook, starts its window where the renewed period will', () => {
   const monthly = {
     period: 'monthly',
@@ -300,6 +317,7 @@ test('the included budget resets on the monthly anniversary of the period start'
 
   expect(included).toEqual({
     budget: 5,
+    resetsAt: addMonths(periodStart, 2),
     since: addMonths(periodStart, 1),
     spent: 0,
   })

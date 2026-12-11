@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "check-types": "bun check",
-    "test": "bun test"
+    "test": "bun test --isolate"
   },
   "dependencies": {
     "@ai-sdk/react": "catalog:",

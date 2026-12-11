@@ -46,7 +46,9 @@ const runtime = ManagedRuntime.make(
           fork: (effect: Effect.Effect<void>) => effect,
         } as never),
         Layer.succeed(ChatCompaction, {} as never),
-        Layer.succeed(ChatPersist, {} as never),
+        Layer.succeed(ChatPersist, {
+          isPausedAt: () => Effect.succeed(false),
+        } as never),
         Layer.succeed(ChatSession, {
           ensureChat: () => Effect.succeed({}),
         } as never),
@@ -68,6 +70,7 @@ const answerStream = (
     aiProviders = [],
     failedProviders,
     payer = anyPayer,
+    resumeOf,
     subscription = null,
   }: Record<string, unknown> = {}
 ) => {
@@ -87,6 +90,7 @@ const answerStream = (
             },
           ],
           ...(providerId && { providerId }),
+          ...(resumeOf !== undefined && { resumeOf: resumeOf as never }),
           ...(failedProviders !== undefined && {
             failedProviders: failedProviders as never,
           }),
@@ -167,6 +171,34 @@ test('when every agent failed and no server provider pays, the refusal keeps its
   expect(start).not.toHaveBeenCalled()
 })
 
+test('a provider the window moved off at its limit reaches the turn named from the user row, Tamery credits never', async () => {
+  const keyId = '0190a000-0000-7000-8000-000000000006'
+
+  await send(undefined, {
+    aiProviders: [
+      { id: keyId, kind: 'openrouter', name: null },
+      { id: pinnedId, kind: 'tamery' },
+    ],
+    failedProviders: [
+      { id: keyId, status: 'limited' },
+      { id: pinnedId, status: 'limited' },
+    ],
+  })
+
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({
+      failedProviders: [
+        {
+          id: keyId,
+          kind: 'openrouter',
+          name: 'OpenRouter',
+          status: 'limited',
+        },
+      ],
+    })
+  )
+})
+
 test('an unpinned chat answers with every provider it has', async () => {
   await send()
 
@@ -217,4 +249,15 @@ test('a client that leaves before the first chunk cancels the answer it was sent
   )
 
   expect(cancel).toHaveBeenCalledTimes(1)
+})
+
+test('a question resumed after the chat went on on another device is refused before it is stored, so nothing newer is cut', async () => {
+  start.mockImplementationOnce(
+    (data?: { persistTurn: Effect.Effect<void> }) =>
+      Effect.as(data?.persistTurn ?? Effect.void, answer()) as never
+  )
+
+  await expect(
+    send(undefined, { resumeOf: { answerIds: ['failed'], askedId: 'asked' } })
+  ).rejects.toMatchObject({ _tag: 'Conflict' })
 })

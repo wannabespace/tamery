@@ -8,6 +8,7 @@ import type { AppServices } from '../runtime'
 import { runtime } from '../runtime'
 import { capture } from './capture'
 import { phoneDatabase } from './database'
+import { getSkipped, stopWaiting, waitIfLimited } from './limit-waits'
 import { refreshAi } from './queries'
 import { getUnreachableReason } from './reachability'
 import { approvalMode, modelPick } from './stores'
@@ -16,6 +17,7 @@ export const {
   autoApprovalsStore,
   decidedElsewhereStore,
   getChatInstance,
+  toolRuns,
   useChatCore,
 } = createChatClient<AppServices>({
   approvalMode: () => approvalMode.get(),
@@ -23,7 +25,7 @@ export const {
   cachedChats: 8,
   capture,
   checkWrite: phoneDatabase.checkWrite,
-  instance: () => ({
+  instance: (data) => ({
     localTools: () => Promise.resolve(undefined),
     modelPick,
     onError: (error) => {
@@ -31,10 +33,28 @@ export const {
         void refreshAi()
       }
     },
-    onFinish: () => {
+    onFinish: (event) => {
       void refreshAi()
+      if (!data.subagent) {
+        waitIfLimited(
+          {
+            chatId: data.chatId,
+            connectionResourceId: data.connectionResourceId,
+            pick: modelPick(data.model),
+          },
+          event
+        )
+      }
     },
     providerId: () => Effect.succeed(undefined),
+    send: ({ resumeOf, stream }) => {
+      if (!resumeOf) {
+        stopWaiting(data.chatId)
+      }
+      return stream(
+        getSkipped(data.chatId).map((id) => ({ id, status: 'limited' }))
+      )
+    },
   }),
   isOwnConnection: (connectionId, connectionResourceId) =>
     getCollections().connectionsResourcesCollection.get(connectionResourceId)
@@ -42,6 +62,7 @@ export const {
   logged: (_tool, _input, run) => run,
   prepareRead: phoneDatabase.prepareRead,
   prepareWrite: phoneDatabase.prepareWrite,
+  providerId: () => Effect.succeed(undefined),
   refused: () => Effect.void,
   resumed: constVoid,
   runtime,

@@ -1,11 +1,12 @@
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import type { ResumeOf } from '@tamery/chat/instance'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
-import { isAgentSignedOut } from '@tamery/shared/ai/provider'
+import { isAgentBusy, isAgentSignedOut } from '@tamery/shared/ai/provider'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
-import { Effect, Result, Stream } from 'effect'
+import { Effect, Predicate, Result, Stream } from 'effect'
 import { toast } from 'sonner'
 
 import { posthog } from '~/core/analytics/posthog'
@@ -13,8 +14,9 @@ import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
 
 import { chatProviderPinsValue } from '../stores'
+import type { AcpEvent } from './acp-chunks'
 import { createAcpChunks } from './acp-chunks'
-import { AgentUnanswered } from './errors'
+import { AgentLimited, AgentUnanswered } from './errors'
 
 interface AgentProvider {
   agentId: string
@@ -59,32 +61,53 @@ export const saveAgentAnswer = ({
     Effect.asVoid
   )
 
-// WARN(contract): Only Claude Code's adapter reports plan limits, as of its last answer, so a limit an agent hits first reads as not answering.
-const failureStatus = Effect.fn(function* failureStatus(
-  agentId: string,
-  failure: unknown
-) {
-  if (isAgentSignedOut(failure)) {
-    return 'invalid' as const
+const LIMITS_TIME = '20 seconds'
+const RECORD_TIME = '5 seconds'
+
+// WARN(contract): Codex tells no reset with its refusal, so its own status is asked; every reached limit must reset.
+export const getResetsAt = (agentId: string) =>
+  Effect.tryPromise(
+    async () => (await window.electron?.acp.refreshLimits(agentId)) ?? []
+  ).pipe(
+    Effect.timeout(LIMITS_TIME),
+    Effect.map((limits) => {
+      const resets = limits.flatMap(({ resetsAt, used }) =>
+        used >= 100 && resetsAt !== null ? resetsAt : []
+      )
+      return resets.length > 0 ? Math.max(...resets) : null
+    }),
+    Effect.orElseSucceed(() => null)
+  )
+
+const getFailureStatus = (failure: unknown): AiProviderStatus => {
+  if (Predicate.isTagged(failure, 'AgentLimited')) {
+    return 'limited'
   }
-  const limits = yield* Effect.tryPromise(
-    async () => (await window.electron?.acp.limits(agentId)) ?? {}
-  ).pipe(Effect.orElseSucceed(() => ({})))
-  return Object.values(limits).some(({ utilization }) => utilization >= 1)
-    ? ('limited' as const)
-    : ('unavailable' as const)
-})
+  return isAgentSignedOut(failure) ? 'invalid' : 'unavailable'
+}
+
+const recordFailure = (failure: {
+  id: string
+  startedAt: number
+  status: AiProviderStatus
+}) =>
+  Effect.andThen(ApiClient, (api) => api.RecordAgentFailure(failure)).pipe(
+    Effect.timeout(RECORD_TIME),
+    Effect.ignore
+  )
 
 // WARN(race): The desktop app holds a cancelled chat until its agent acknowledges; a prompt sent sooner fails as "another window".
 const cancels = new Map<string, Promise<unknown>>()
 
-// WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
+// WARN(contract): `fallBack` only before the first word, so no answer mixes providers, and never on a plan limit: going on elsewhere may cost money.
 export const sendToAgent = Effect.fn(function* sendToAgent({
   abortSignal,
   failedProviders,
   fallBack,
   fresh,
+  history,
   message,
+  resumeOf,
   ...turn
 }: AgentTurn & {
   abortSignal: AbortSignal | undefined
@@ -94,7 +117,9 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
     failed: FailedAgent
   ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient>
   fresh: boolean
+  history: string | null
   message: AppUIMessage
+  resumeOf: ResumeOf | undefined
 }) {
   const { provider } = turn
   const answering = {
@@ -107,8 +132,10 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
     return yield* Effect.die('This window cannot start agents.')
   }
   const chunks = createAcpChunks()
+  const startedAt = Date.now()
   let live = true
   let answered = false
+  let isHeard = false
   let stopListening: (() => void) | null = null
   const stop = () => {
     if (live) {
@@ -140,18 +167,42 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           controller.enqueue(chunk)
         }
       }
-      stopListening = acp.onEvent((event) => {
-        if (event.chatId === turn.chatId) {
-          push(chunks.map(event.event))
+      let held: AcpEvent | null = null
+      const release = () => {
+        if (held) {
+          push(chunks.map(held))
+          held = null
         }
+      }
+      stopListening = acp.onEvent(({ chatId, event }) => {
+        if (chatId !== turn.chatId) {
+          return
+        }
+        isHeard = true
+        // WARN(contract): An agent may word its failure as its only text and then fail, so a first text waits for the next update or a clean end: until then the turn can still pass on.
+        if (
+          !answered &&
+          !held &&
+          event.kind === 'update' &&
+          event.update.sessionUpdate === 'agent_message_chunk'
+        ) {
+          held = event
+          return
+        }
+        release()
+        push(chunks.map(event))
       })
-      abortSignal?.addEventListener('abort', stop, { once: true })
-      const fellBack = Effect.fn(function* fellBack(failure: unknown) {
+      const onAbort = () => {
+        release()
+        stop()
+      }
+      abortSignal?.addEventListener('abort', onAbort, { once: true })
+      const fellBack = Effect.fn(function* fellBack(
+        failure: unknown,
+        status: AiProviderStatus
+      ) {
         stopListening?.()
-        const next = yield* fallBack(failure, {
-          ...answering,
-          status: yield* failureStatus(provider.agentId, failure),
-        })
+        const next = yield* fallBack(failure, { ...answering, status })
         posthog.capture('ai_provider_fell_back', { from: 'agent' })
         yield* Stream.fromReadableStream({
           evaluate: () => next,
@@ -173,10 +224,11 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
             connectionResourceId: turn.connectionResourceId,
             messages: [message],
             providerId: provider.id,
+            resumeOf,
           })
         )
         posthog.capture('acp_chat_prompt_sent')
-        yield* Effect.raceFirst(
+        const reply = yield* Effect.raceFirst(
           Effect.tryPromise({
             catch: (error) => error,
             try: () =>
@@ -184,12 +236,13 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
                 agentId: provider.agentId,
                 chatId: turn.chatId,
                 fresh,
+                history,
                 text: textFromMessage(message),
               }),
           }),
           Effect.sleep(CHAT_LIMITS.firstWordMs).pipe(
             Effect.andThen(() => {
-              if (answered) {
+              if (isHeard) {
                 return Effect.never
               }
               stopListening?.()
@@ -202,6 +255,22 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
             })
           )
         )
+        if (reply.kind === 'failed') {
+          return yield* Effect.fail(
+            new AgentUnanswered({ message: reply.message })
+          )
+        }
+        if (reply.kind === 'limited') {
+          return yield* Effect.fail(
+            new AgentLimited({
+              agentId: provider.agentId,
+              message: `${provider.name} hit its limit.`,
+              providerId: provider.id,
+              resetsAt: reply.resetsAt,
+            })
+          )
+        }
+        release()
         if (!answered) {
           return yield* Effect.fail(
             new AgentUnanswered({
@@ -212,7 +281,10 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         push([
           ...chunks.end(),
           { type: 'finish-step' },
-          { messageMetadata: { finishedAt: Date.now() }, type: 'finish' },
+          {
+            messageMetadata: { agent: reply.report, finishedAt: Date.now() },
+            type: 'finish',
+          },
         ])
         if (live) {
           controller.close()
@@ -224,9 +296,19 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           if (Result.isSuccess(spoke) || !live) {
             return
           }
-          const outcome = answered
-            ? spoke
-            : yield* Effect.result(fellBack(spoke.failure))
+          const { failure } = spoke
+          const status = getFailureStatus(failure)
+          // WARN(race): A chat answering elsewhere, or gone on since its pause, refuses the turn; the next provider would cut it too.
+          const isBusy =
+            isAgentBusy(failure) || Predicate.isTagged(failure, 'Conflict')
+          if (!isBusy) {
+            // WARN(race): Before the error, whose partial answer is saved as a success: the later status wins.
+            yield* recordFailure({ id: provider.id, startedAt, status })
+          }
+          const outcome =
+            answered || isBusy || status === 'limited'
+              ? spoke
+              : yield* Effect.result(fellBack(failure, status))
           if (Result.isFailure(outcome)) {
             controller.error(outcome.failure)
           }
@@ -235,7 +317,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
             Effect.sync(() => {
               live = false
               stopListening?.()
-              abortSignal?.removeEventListener('abort', stop)
+              abortSignal?.removeEventListener('abort', onAbort)
             })
           )
         )

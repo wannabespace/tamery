@@ -32,6 +32,7 @@ const toolRuns = createChatToolRuns({
         ]),
       }),
     prepareWrite: () => Effect.succeed({ run: Effect.succeed([]) }),
+    providerId: () => Effect.succeed(undefined),
     refused: () => Effect.void,
     resumed: () => {},
     tools: {},
