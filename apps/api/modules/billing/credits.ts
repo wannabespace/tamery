@@ -392,6 +392,14 @@ const make = Effect.gen(function* makeCredits() {
     return false
   })
 
+  const takeSlot = Effect.fn(function* takeSlot(userId: string) {
+    const callId = SecureRandom.uuidV7Unsafe()
+    if (!(yield* hold(userId, callId))) {
+      return yield* new PaidCallsBusy()
+    }
+    return callId
+  })
+
   const release = (userId: string, callId: string) =>
     Effect.promise(() => redis.zRem(paidCallsKey(userId), callId))
 
@@ -457,15 +465,13 @@ const make = Effect.gen(function* makeCredits() {
     hold,
     inPaidSlot: <A, E, R>(userId: string, run: Effect.Effect<A, E, R>) =>
       Effect.acquireUseRelease(
-        Effect.gen(function* takeSlot() {
-          const callId = SecureRandom.uuidV7Unsafe()
-          if (!(yield* hold(userId, callId))) {
-            return yield* Effect.fail(new PaidCallsBusy())
-          }
-          return callId
-        }),
+        takeSlot(userId),
         () => run,
         (callId) => release(userId, callId)
+      ),
+    paidSlot: (userId: string) =>
+      Effect.acquireRelease(takeSlot(userId), (callId) =>
+        release(userId, callId)
       ),
     release,
     reverse: (paymentIntentId: string, share: number, won = false) =>

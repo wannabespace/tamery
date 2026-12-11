@@ -3,7 +3,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
-import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { parseAttachmentRef } from '@tamery/shared/ai/attachments'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Uuid7 } from '@tamery/shared/schemas'
@@ -11,7 +11,7 @@ import { omit } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema, Stream } from 'effect'
 
-import { AiProviders } from '~/modules/billing'
+import { AiProviders, Credits } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
@@ -50,6 +50,7 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
     const chatSession = yield* ChatSession
     const chatStream = yield* ChatStream
     const chatTurn = yield* ChatTurn
+    const credits = yield* Credits
     const db = yield* Db
     const persist = yield* ChatPersist
     // WARN(security): Never a remote URL: the model provider would fetch it on the user's behalf.
@@ -172,15 +173,19 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
           if (relayed.stream) {
             return relayed.stream
           }
-          const payer = input.providerId
-            ? yield* aiProviders.payFor({ ...access, user }, input.providerId)
-            : yield* Payer
+          const payer = yield* aiProviders.payFor(
+            { ...access, user },
+            input.providerId
+          )
           if (!payer) {
             return yield* getUnpaidError(
               access,
               input.providerId,
               relayed.failed
             )
+          }
+          if (!access.aiProviders) {
+            yield* credits.paidSlot(user.id)
           }
           const startTurn = Effect.suspend(() =>
             chatTurn.start({

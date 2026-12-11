@@ -123,7 +123,22 @@ export const openAcpSession = ({
                   name: 'Authorization',
                   value: `Bearer ${yield* lendToken((toolCall, signal) =>
                     send && relayed
-                      ? confirm(send, chatId, toolCall, signal)
+                      ? confirm(send, chatId, toolCall, signal).pipe(
+                          Effect.tap((approved) =>
+                            Effect.sync(
+                              () =>
+                                approved &&
+                                send?.({
+                                  kind: 'update',
+                                  update: {
+                                    sessionUpdate: 'tool_call_update',
+                                    status: 'completed',
+                                    toolCallId: toolCall.toolCallId,
+                                  },
+                                })
+                            )
+                          )
+                        )
                       : Effect.succeed(null)
                   )}`,
                 },

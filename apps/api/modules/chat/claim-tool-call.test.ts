@@ -7,7 +7,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 
-import { AiProviders } from '~/modules/billing'
+import { AiProviders, Credits } from '~/modules/billing'
 import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
@@ -39,6 +39,7 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(AgentHosts, {} as never),
         Layer.succeed(AgentRelay, {} as never),
         Layer.succeed(AiProviders, {} as never),
+        Layer.succeed(Credits, {} as never),
         Layer.succeed(Attachments, {} as never),
         Layer.succeed(BackgroundWork, {} as never),
         Layer.succeed(ChatCompaction, {} as never),
