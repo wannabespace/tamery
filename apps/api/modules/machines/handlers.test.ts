@@ -82,6 +82,7 @@ const { CurrentSession, RequestInfo } =
   await import('@tamery/api-contract/context')
 const { MachineAttestations } = await import('./attestation')
 const { ConnectionMachines } = await import('./connection-machines')
+const { MachineLinks } = await import('./link')
 const { machinesHandlers } = await import('./handlers')
 const { Machines } = await import('./machines')
 const { MachinesRpcs } = await import('@tamery/api-contract/machines')
@@ -97,6 +98,7 @@ const runtime = ManagedRuntime.make(
         BackgroundWork.layer,
         SignInChallenges.layer,
         Layer.succeed(MachineAttestations, {} as never),
+        Layer.succeed(MachineLinks, {} as never),
         Layer.succeed(RateLimiter.RateLimiter, {} as never),
         Layer.succeed(Publisher, (() => ({
           publish: () => Effect.void,
