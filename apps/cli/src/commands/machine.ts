@@ -90,8 +90,9 @@ export const machine = Effect.fn(function* machine(options: {
         [
           `${paint.bold(name)} ${paint.dim('·')} ${account.email}`,
           `${paint.dim('Listening on')} ${url}`,
+          `${paint.dim('Reached through')} Tamery, end-to-end encrypted`,
           ...(publicUrl
-            ? [`${paint.dim('Reached at')} ${publicUrl.origin}`]
+            ? [`${paint.dim('Also reached at')} ${publicUrl.origin}`]
             : []),
         ].join('\n')
       )
