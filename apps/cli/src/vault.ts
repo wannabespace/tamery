@@ -27,15 +27,18 @@ export type VaultAccount = typeof vaultAccount.Type
 const vaultData = Schema.Struct({
   account: Schema.NullOr(vaultAccount),
   connections: Schema.Record(Schema.String, Schema.String),
-  linkKey: Schema.optional(
-    Schema.Struct({ publicKey: LinkKey, secretKey: LinkKey })
-  ),
 })
 
 type VaultData = typeof vaultData.Type
 
 const decodeVaultFile = Schema.decodeUnknownSync(
   Schema.fromJsonString(vaultData)
+)
+
+const decodeLinkKey = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ publicKey: LinkKey, secretKey: LinkKey })
+  )
 )
 
 const EMPTY: VaultData = { account: null, connections: {} }
@@ -124,20 +127,33 @@ const make = Effect.gen(function* makeVault() {
     connection: (id: string) =>
       read.pipe(Effect.map(({ connections }) => connections[id] ?? null)),
     keyInFile: readKey.pipe(Effect.map(({ keyInFile }) => keyInFile)),
-    /** WARN(security): Kept in the vault, so it is encrypted at rest and goes with `reset` on logout or another account. */
+    /** WARN(race): Its own file, encrypted with the vault key, made once and never rewritten, so a command changing the vault meanwhile cannot drop it. */
     linkKey: Effect.gen(function* linkKey() {
-      const saved = yield* read
-      if (saved.linkKey) {
-        return saved.linkKey
-      }
-      const created = machineLink.keyPair()
-      const encoded = {
-        publicKey: machineLink.encodeKey(created.publicKey),
-        secretKey: machineLink.encodeKey(created.secretKey),
-      }
-      yield* change((data) => ({ ...data, linkKey: data.linkKey ?? encoded }))
-      const kept = yield* read
-      return kept.linkKey ?? encoded
+      const key = yield* getKey
+      return yield* Effect.try({
+        catch: causedBy(VaultUnreadable),
+        try: () => {
+          if (!fs.existsSync(configFiles.linkKey)) {
+            const created = machineLink.keyPair()
+            configFiles.create(
+              configFiles.linkKey,
+              encrypt({
+                secret: key,
+                text: JSON.stringify({
+                  publicKey: machineLink.encodeKey(created.publicKey),
+                  secretKey: machineLink.encodeKey(created.secretKey),
+                }),
+              })
+            )
+          }
+          return decodeLinkKey(
+            decrypt({
+              encryptedText: fs.readFileSync(configFiles.linkKey, 'utf-8'),
+              secret: key,
+            })
+          )
+        },
+      })
     }),
     removeConnection: (id: string) =>
       change((data) => ({
@@ -146,6 +162,7 @@ const make = Effect.gen(function* makeVault() {
       })),
     reset: Effect.gen(function* reset() {
       configFiles.remove(configFiles.vault)
+      configFiles.remove(configFiles.linkKey)
       configFiles.remove(configFiles.key)
       if ((yield* Ref.get(providedKey)) === null) {
         yield* keychain.remove

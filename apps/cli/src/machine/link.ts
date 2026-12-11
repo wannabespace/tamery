@@ -41,7 +41,7 @@ export const holdLink = Effect.fn(function* holdLink({
   id,
   keys,
 }: {
-  answer: (request: Request) => Promise<Response>
+  answer: (request: Request, session: string) => Promise<Response>
   id: string
   keys: { publicKey: string; secretKey: string }
 }) {
@@ -77,6 +77,9 @@ export const holdLink = Effect.fn(function* holdLink({
             times: PUSH_RETRIES,
           })
         )
+    if (request.kind === 'later') {
+      return push([], 'version').pipe(Effect.ignore)
+    }
     // WARN(race): One push at a time, in order, and the answer is read only as fast as pushes land, so nothing piles up in memory.
     return answerLink(request).pipe(
       Stream.groupedWithin(FRAMES_PER_PUSH, BATCH_WITHIN),
@@ -101,7 +104,7 @@ export const holdLink = Effect.fn(function* holdLink({
         if (command.kind === 'cancel') {
           return FiberMap.remove(relays, command.relayId)
         }
-        return current === null
+        return command.kind === 'later' || current === null
           ? Effect.void
           : FiberMap.run(
               relays,
