@@ -92,3 +92,48 @@ export class VaultUnreadable extends Schema.TaggedError<VaultUnreadable>()(
   { message: Schema.String },
   { httpApiStatus: 500 }
 ) {}
+
+export class MachineOffline extends Schema.TaggedError<MachineOffline>()(
+  'MachineOffline',
+  withMessage(
+    'The machine is offline. Open Tamery or run `tamery machine` on that computer.'
+  ),
+  { httpApiStatus: 409 }
+) {}
+
+export const MachineRefusal = Schema.Literals([
+  'broken',
+  'session',
+  'unreadable',
+  'version',
+])
+
+const REFUSALS = {
+  broken: 'The machine’s answer was cut off. Try again.',
+  expired:
+    'The machine refused a request dated over an hour before its own clock. Check the clock on this device and on the machine.',
+  repeated: 'The machine already got this request, so it did not run it again.',
+  session: 'The machine restarted. Try again.',
+  unreadable:
+    'The machine could not read this request. If it signed out and in again since this browser connected, connect it again.',
+  unverified:
+    'Tamery could not verify that the answer came from the machine, so it dropped it. Try again.',
+  version:
+    'The machine runs another version of Tamery. Update Tamery there and here to the latest version.',
+}
+
+export class MachineRefused extends Schema.TaggedError<MachineRefused>()(
+  'MachineRefused',
+  {
+    message: Schema.String,
+    reason: Schema.Union([
+      MachineRefusal,
+      Schema.Literals(['expired', 'repeated', 'unverified']),
+    ]),
+  },
+  { httpApiStatus: 409 }
+) {
+  static of(reason: MachineRefused['reason']) {
+    return new MachineRefused({ message: REFUSALS[reason], reason })
+  }
+}

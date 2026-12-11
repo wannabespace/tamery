@@ -1,13 +1,16 @@
+import { challenge } from '@tamery/shared/auth/challenge'
 import { formatBrowserName } from '@tamery/shared/auth/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import {
+  MachineOffline,
   NeedsSecrets,
   Unconfirmed,
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
-import { machineIdSchema, machineKey } from '@tamery/shared/machine'
+import { machineKey } from '@tamery/shared/machine'
+import { machineLink } from '@tamery/shared/machine-link'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { useEffect } from 'react'
@@ -20,7 +23,12 @@ import { getCollections, useCollections } from '~/core/collections'
 import { runtime } from '~/core/runtime/runtime'
 
 import type { MachineCalls, MachineClients } from './client'
-import { machineCalls, mapCalls, parseMachineUrl } from './client'
+import {
+  machineCalls,
+  mapCalls,
+  parseMachineUrl,
+  toMachineAddress,
+} from './client'
 import type { MachineError } from './errors'
 import {
   FoundPasswordNotKept,
@@ -37,6 +45,7 @@ import {
   machineAsks,
   machinePairings,
 } from './pairing'
+import { machinePairingCodes } from './pairing-codes'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
 /** WARN(security): Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
@@ -137,7 +146,7 @@ const answerOrAsk = Effect.fn(function* answerOrAsk(
 })
 
 const getPairedClient = (pairing: MachinePairing): PairedClient =>
-  mapCalls(machineCalls({ secret: pairing.secret, url: pairing.url }), (call) =>
+  mapCalls(machineCalls(toMachineAddress(pairing, pairing.secret)), (call) =>
     answerOrAsk(pairing, call)
   )
 
@@ -149,13 +158,15 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   if (origins.length === 0) {
     return yield* new PairingFailed({
       message:
-        'Tamery pairs only with a machine on this computer or at an https:// address.',
+        urls.length === 0
+          ? new MachineOffline().message
+          : 'Tamery pairs only with a machine on this computer or at an https:// address.',
     })
   }
   const answers = yield* Effect.forEach(
     origins,
     (origin) =>
-      machineCalls({ secret: null, url: origin })
+      machineCalls({ link: null, secret: null, url: origin })
         .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
         .pipe(
           Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
@@ -178,6 +189,32 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   })
 })
 
+/** WARN(security): An address the machine lists comes first, so a machine on this computer or at its own https:// address never touches the relay. */
+const findRoute = Effect.fn(function* findRoute(
+  urls: readonly string[],
+  machineId: MachineId
+) {
+  const direct = yield* Effect.result(findMachineUrl(urls, machineId))
+  if (Result.isSuccess(direct)) {
+    return { link: null, url: direct.success }
+  }
+  const link = yield* Effect.tryPromise({
+    catch: () =>
+      new PairingFailed({
+        message:
+          'Tamery could not look up how to reach the machine. Try again.',
+      }),
+    try: () => rpc.GetMachineLink.call({ machineId }),
+  })
+  if (!link) {
+    return yield* Effect.fail(direct.failure)
+  }
+  return {
+    link: { key: link.publicKey, machineId },
+    url: machineLink.origin(machineId),
+  }
+})
+
 const revokePairing = Effect.fn(function* revokePairing(
   pairing: MachinePairing
 ) {
@@ -198,7 +235,10 @@ export const unpairRemovedMachines = (
     (changes) => {
       for (const change of changes) {
         const pairing =
-          change.type === 'delete' && machinePairings.get()[change.key]
+          change.type === 'delete' &&
+          // WARN(engine): A tab following another reloads by deleting and reinserting every row: only a row still gone was removed.
+          !machines.has(change.key) &&
+          machinePairings.get()[change.key]
         if (pairing) {
           void runtime.runPromise(revokePairing(pairing))
         }
@@ -235,13 +275,14 @@ export const machine = {
     }
     posthog.capture('machine_local_password_kept')
   }),
+  /** WARN(security): Over the link the code binds the key this pairing pins, so a key the relay swapped shows another code than the machine's. */
   pair: Effect.fn(function* pair({
-    browserNonce,
     machineId,
+    onCode,
     urls,
   }: {
-    browserNonce: string
     machineId: MachineId
+    onCode: (code: string) => void
     urls: readonly string[]
   }) {
     const user = yield* Effect.promise(() => getSessionUser())
@@ -250,25 +291,43 @@ export const machine = {
         message: 'Sign in to connect a machine.',
       })
     }
-    const origin = yield* findMachineUrl(urls, machineId)
+    const { link, url } = yield* findRoute(urls, machineId)
+    const calls = machineCalls({ link, secret: null, url })
+    const browserNonce = machineKey.nonce()
+    // WARN(security): Over the link the code takes its own nonce, which Tamery never sees, so the relay learns it only once the machine's nonce is fixed.
+    const codeNonce = machineKey.nonce()
+    const code = link
+      ? machineLink.pairingCode({
+          browserNonce: codeNonce,
+          machineId,
+          machineKey: link.key,
+          machineNonce: (yield* calls.OfferPairing({
+            commitment: machineLink.commitment(codeNonce),
+          })).machineNonce,
+        })
+      : challenge.getUserCode(browserNonce)
+    onCode(code)
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin }),
+      try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin: url }),
     })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = yield* machineCalls({
-      secret: null,
-      url: origin,
-    }).PairBrowser({
+    const { info, ...paired } = yield* calls.PairBrowser({
       browserNonce,
+      ...(link && { codeNonce }),
       label: formatBrowserName(navigator.userAgent),
       nonce,
       userId: user.id,
     })
+    if (info.id !== machineId) {
+      return yield* new PairingFailed({
+        message: 'Another machine answered than the one you picked.',
+      })
+    }
     const verified = yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin }),
+      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin: url }),
     })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!verified) {
@@ -277,11 +336,26 @@ export const machine = {
           'This machine is not signed in to your Tamery account, or answered from another address.',
       })
     }
-    const pairing = {
+    const confirmed =
+      !link ||
+      (yield* Effect.promise(() =>
+        machinePairingCodes.confirm({ code, name: info.name })
+      ))
+    if (!confirmed) {
+      yield* Effect.ignoreCause(
+        machineCalls({ link, secret: paired.secret, url }).UnpairBrowser()
+      )
+      return yield* new PairingFailed({
+        message:
+          'The machine did not show this code, so this browser did not connect: someone may be between them. Connect again and allow it only if both show the same code.',
+      })
+    }
+    const pairing: MachinePairing = {
       ...paired,
-      machineId: machineIdSchema.parse(info.id),
+      ...(link && { linkKey: link.key }),
+      machineId,
       name: info.name,
-      url: origin,
+      url,
     }
     const replaced = machinePairings.get()[info.id]
     if (replaced) {

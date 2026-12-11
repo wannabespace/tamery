@@ -1,4 +1,5 @@
 import {
+  SettingsDisclosure,
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
@@ -13,6 +14,7 @@ import {
 } from '~/core/runtime/machine/pairing'
 
 import { InstallMachine } from './install-machine'
+import { MachineAddressDocs } from './machine-address-docs'
 import type { ListedMachine } from './machine-row'
 import { MachineRow } from './machine-row'
 import { ThisComputerRow } from './this-computer'
@@ -46,12 +48,9 @@ export const MachineSettings = () => {
       </p>
       <SettingsGroup title="Your machines">
         {window.electron && (
-          <>
-            <ThisComputerRow
-              name={all.find(({ id }) => id === ownId)?.name ?? null}
-            />
-            <ThisComputerAddress />
-          </>
+          <ThisComputerRow
+            name={all.find(({ id }) => id === ownId)?.name ?? null}
+          />
         )}
         {listed.map((item) => (
           <MachineRow
@@ -66,6 +65,19 @@ export const MachineSettings = () => {
             description="Add the computer that reaches your databases."
           />
         )}
+        <SettingsDisclosure title="Advanced">
+          <SettingsRow
+            title="Direct address"
+            description={
+              <>
+                Tamery reaches your machines through an end-to-end encrypted
+                link. To skip Tamery, give a machine an https:// address your
+                devices reach. <MachineAddressDocs />
+              </>
+            }
+          />
+          {window.electron && <ThisComputerAddress />}
+        </SettingsDisclosure>
       </SettingsGroup>
       <InstallMachine />
     </>

@@ -24,6 +24,7 @@ import { useConnectionLinks } from '~/modules/connection-links/use-connection-li
 import { CopyDatabaseDialog } from '~/modules/copy-database/copy-database-dialog'
 import { GlobalBanner } from '~/modules/global-banner/global-banner'
 import { HostKeyDialog } from '~/modules/machine/host-key-dialog'
+import { PairingCodeDialog } from '~/modules/machine/pairing-code-dialog'
 import { McpHost } from '~/modules/mcp/mcp-host'
 import { SubscriptionModal } from '~/modules/subscription/subscription-modal'
 
@@ -65,6 +66,7 @@ const ProtectedLayout = () => {
         {window.electron && <McpHost />}
         {window.electron && <CopyDatabaseDialog />}
         <HostKeyDialog />
+        <PairingCodeDialog />
         <SubscriptionModal />
         <WorkspaceInvitationDialog />
         <div className="flex h-full flex-col" data-live-chrome>

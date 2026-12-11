@@ -5,11 +5,15 @@ import { AttestMachine } from './attest-machine'
 import { ConnectionMachineEvents } from './connection-machine-events'
 import { CreateConnectionMachine } from './create-connection-machine'
 import { ExchangeSignInChallenge } from './exchange-sign-in-challenge'
+import { GetMachineLink } from './get-machine-link'
 import { GetSignInDevice } from './get-sign-in-device'
+import { LinkMachine } from './link-machine'
 import { ListenSignInChallenge } from './listen-sign-in-challenge'
 import { MachineEvents } from './machine-events'
 import { PublishSignInChallenge } from './publish-sign-in-challenge'
+import { PushMachineRelay } from './push-machine-relay'
 import { RegisterMachine } from './register-machine'
+import { RelayMachine } from './relay-machine'
 import { RemoveConnectionMachine } from './remove-connection-machine'
 import { RemoveMachine } from './remove-machine'
 import { SyncConnectionMachines } from './sync-connection-machines'
@@ -32,5 +36,9 @@ export const MachinesRpcs = RpcGroup.make(
   MachineEvents,
   RegisterMachine,
   RemoveMachine,
-  SyncMachines
+  SyncMachines,
+  GetMachineLink,
+  LinkMachine,
+  PushMachineRelay,
+  RelayMachine
 ).middleware(RequestLog)

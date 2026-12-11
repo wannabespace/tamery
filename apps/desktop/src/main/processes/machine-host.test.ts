@@ -331,9 +331,16 @@ test('an approval asks on a window, answers the machine, and its box closes once
     code: 'AB12',
     id: 'answered',
     label: 'Chrome',
+    linked: false,
     type: 'approval',
   })
-  worker.reply({ code: 'CD34', id: 'expired', label: 'Arc', type: 'approval' })
+  worker.reply({
+    code: 'CD34',
+    id: 'expired',
+    label: 'Arc',
+    linked: false,
+    type: 'approval',
+  })
   await until(() => boxes.length === 2)
   expect(boxes.map(({ parent }) => parent)).toEqual([
     expect.objectContaining({ window: 1 }),
@@ -353,7 +360,13 @@ test('an approval asks on a window, answers the machine, and its box closes once
     { allowed: true, id: 'answered', type: 'answer' },
   ])
 
-  worker.reply({ code: 'EF56', id: 'open', label: 'Safari', type: 'approval' })
+  worker.reply({
+    code: 'EF56',
+    id: 'open',
+    label: 'Safari',
+    linked: false,
+    type: 'approval',
+  })
   await until(() => boxes.length === 3)
   await machineHost.turnOff()
   expect(boxes[2]?.signal.aborted).toBe(true)
@@ -369,6 +382,7 @@ test('with no window open an approval is declined without a box', async () => {
     code: 'GH78',
     id: 'windowless',
     label: 'Arc',
+    linked: false,
     type: 'approval',
   })
   await until(() => worker.requests.some(({ type }) => type === 'answer'))

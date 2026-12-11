@@ -9,6 +9,8 @@
   "dependencies": {
     "@better-auth/passkey": "catalog:",
     "@hackylabs/deep-redact": "catalog:",
+    "@noble/ciphers": "catalog:",
+    "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tamery/configs": "workspace:*",

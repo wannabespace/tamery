@@ -140,7 +140,7 @@ export const MachineRow = ({
           <Button
             variant="outline"
             size="sm"
-            disabled={connect.isPending || listed.urls.length === 0}
+            disabled={connect.isPending}
             onClick={() => connect.connect()}
           >
             <LoadingContent loading={connect.isPending}>Connect</LoadingContent>

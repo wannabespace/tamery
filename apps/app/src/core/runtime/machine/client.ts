@@ -1,4 +1,8 @@
+import { ApiClient } from '@tamery/api-contract/client'
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
+import { MachineOffline, MachineRefused } from '@tamery/shared/errors/machine'
+import type { MachineId } from '@tamery/shared/machine'
+import { machineLink, makeLinkFetch } from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Effect, Layer, pipe, RcMap, Record } from 'effect'
@@ -9,15 +13,28 @@ import { RpcClient, RpcClientError } from 'effect/rpc'
 import { getRpcFailure } from '~/core/api/errors'
 
 import { MachineUnreachable } from './errors'
+import type { MachinePairing } from './pairing'
 
 export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
 
 type MachineClient = RpcClient.RpcClient<MachineRpc, MachineUnreachable>
 
+const LINK_PROTOCOL = URL.parse(machineLink.origin('x'))?.protocol
+
 export interface MachineAddress {
   readonly url: string
   readonly secret: string | null
+  readonly link: { readonly key: string; readonly machineId: MachineId } | null
 }
+
+export const toMachineAddress = (
+  { linkKey, machineId, url }: MachinePairing,
+  secret: string | null
+): MachineAddress => ({
+  link: linkKey ? { key: linkKey, machineId } : null,
+  secret,
+  url,
+})
 
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
@@ -67,8 +84,35 @@ export const mapCalls = <T>(client: object, wrap: (call: Call) => Call): T =>
     )
   ) as T
 
+// WARN(engine): The fetch's own failure sits a few causes deep in the RPC client's error, so it is looked up there.
+const findLinkFailure = (
+  error: unknown
+): MachineOffline | MachineRefused | null => {
+  if (error instanceof MachineOffline || error instanceof MachineRefused) {
+    return error
+  }
+  return error instanceof Error ? findLinkFailure(error.cause) : null
+}
+
+/** WARN(security): Sealed here with the pinned key, so the relay, like main for an address, only ever carries what it cannot read. */
+const fetchOverLink = Effect.fn(function* fetchOverLink({
+  key,
+  machineId,
+}: NonNullable<MachineAddress['link']>) {
+  const api = yield* ApiClient
+  return yield* makeLinkFetch({
+    machineId,
+    machineKey: key,
+    relay: (request) => api.RelayMachine({ machineId, request }),
+  })
+})
+
 /** WARN(security): Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
-const makeMachineClient = ({ secret, url }: MachineAddress) => {
+const makeMachineClient = Effect.fn(function* makeMachineClient({
+  link,
+  secret,
+  url,
+}: MachineAddress) {
   const loopback = isLoopbackUrl(url)
   const machineFetch = window.electron?.machine.fetch
   // WARN(cast): Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
@@ -84,23 +128,33 @@ const makeMachineClient = ({ secret, url }: MachineAddress) => {
       init?.signal?.throwIfAborted()
       return answered
     })
-  return RpcClient.make(MachineRpcs).pipe(
+  const customFetch = link ? yield* fetchOverLink(link) : throughMain
+  const at = link ? '' : ` at ${url}`
+  const lostLinkKey = !link && URL.parse(url)?.protocol === LINK_PROTOCOL
+  const unreachable = (answered: boolean) => {
+    if (lostLinkKey) {
+      return 'This browser lost the key it keeps for this machine, as an older version of Tamery saved its pairing. Disconnect the machine and connect it again.'
+    }
+    return answered
+      ? `The machine${at} runs another version of Tamery. Update Tamery there and here to the latest version.`
+      : `Tamery can’t reach the machine${at}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`
+  }
+  return yield* RpcClient.make(MachineRpcs).pipe(
     Effect.map((client) =>
       mapCalls<MachineClient>(client, (call) =>
-        (throughMain
-          ? Effect.provideService(call, FetchHttpClient.Fetch, throughMain)
+        (customFetch
+          ? Effect.provideService(call, FetchHttpClient.Fetch, customFetch)
           : call
         ).pipe(
           Effect.mapError((failure) => {
             if (!(failure instanceof RpcClientError.RpcClientError)) {
               return failure
             }
-            const answered = getRpcFailure(failure) === 'answered'
             return new MachineUnreachable({
               cause: failure,
-              message: answered
-                ? `The machine at ${url} runs another version of Tamery. Update Tamery there and here to the latest version.`
-                : `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
+              message:
+                findLinkFailure(failure.reason)?.message ??
+                unreachable(getRpcFailure(failure) === 'answered'),
             })
           })
         )
@@ -117,7 +171,7 @@ const makeMachineClient = ({ secret, url }: MachineAddress) => {
       })
     )
   )
-}
+})
 
 export class MachineClients extends Context.Service<
   MachineClients,

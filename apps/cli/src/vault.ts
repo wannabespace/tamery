@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import process from 'node:process'
 
 import { decrypt, encrypt } from '@tamery/shared/crypto/node'
+import { LinkKey, machineLink } from '@tamery/shared/machine-link'
 import { omit } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Ref, Result, Schema } from 'effect'
 
@@ -32,6 +33,12 @@ type VaultData = typeof vaultData.Type
 
 const decodeVaultFile = Schema.decodeUnknownSync(
   Schema.fromJsonString(vaultData)
+)
+
+const decodeLinkKey = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ publicKey: LinkKey, secretKey: LinkKey })
+  )
 )
 
 const EMPTY: VaultData = { account: null, connections: {} }
@@ -120,6 +127,34 @@ const make = Effect.gen(function* makeVault() {
     connection: (id: string) =>
       read.pipe(Effect.map(({ connections }) => connections[id] ?? null)),
     keyInFile: readKey.pipe(Effect.map(({ keyInFile }) => keyInFile)),
+    /** WARN(race): Its own file, encrypted with the vault key, made once and never rewritten, so a command changing the vault meanwhile cannot drop it. */
+    linkKey: Effect.gen(function* linkKey() {
+      const key = yield* getKey
+      return yield* Effect.try({
+        catch: causedBy(VaultUnreadable),
+        try: () => {
+          if (!fs.existsSync(configFiles.linkKey)) {
+            const created = machineLink.keyPair()
+            configFiles.create(
+              configFiles.linkKey,
+              encrypt({
+                secret: key,
+                text: JSON.stringify({
+                  publicKey: machineLink.encodeKey(created.publicKey),
+                  secretKey: machineLink.encodeKey(created.secretKey),
+                }),
+              })
+            )
+          }
+          return decodeLinkKey(
+            decrypt({
+              encryptedText: fs.readFileSync(configFiles.linkKey, 'utf-8'),
+              secret: key,
+            })
+          )
+        },
+      })
+    }),
     removeConnection: (id: string) =>
       change((data) => ({
         ...data,
@@ -127,6 +162,7 @@ const make = Effect.gen(function* makeVault() {
       })),
     reset: Effect.gen(function* reset() {
       configFiles.remove(configFiles.vault)
+      configFiles.remove(configFiles.linkKey)
       configFiles.remove(configFiles.key)
       if ((yield* Ref.get(providedKey)) === null) {
         yield* keychain.remove

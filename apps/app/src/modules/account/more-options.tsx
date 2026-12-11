@@ -1,16 +1,9 @@
-import {
-  ArrowDown01Icon,
-  SecurityBlockIcon,
-  Shield01Icon,
-} from '@hugeicons/core-free-icons'
+import { SecurityBlockIcon, Shield01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@tamery/ui/components/collapsible'
-import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
-import { Item, ItemMedia } from '@tamery/ui/components/item'
+  SettingsDisclosure,
+  SettingsRow,
+} from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -53,27 +46,13 @@ export const MoreOptions = () => {
   })
 
   return (
-    <Collapsible>
+    <>
       <BackupCodesDialog
         codes={regenerated?.backupCodes ?? []}
         open={codesOpen}
         onOpenChange={setCodesOpen}
       />
-      <Item
-        size="sm"
-        variant="grouped"
-        render={<CollapsibleTrigger variant="disclosure" />}
-      >
-        <ItemMedia>
-          <HugeiconsIcon
-            icon={ArrowDown01Icon}
-            strokeWidth={2}
-            className="size-4 transition-transform duration-100 group-data-panel-open/item:rotate-180"
-          />
-        </ItemMedia>
-        More options
-      </Item>
-      <CollapsibleContent className="ease-house h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0">
+      <SettingsDisclosure title="More options">
         <SettingsRow
           icon={
             <HugeiconsIcon
@@ -112,7 +91,7 @@ export const MoreOptions = () => {
             onConfirm={(close) => disable(undefined, { onSuccess: close })}
           />
         </SettingsRow>
-      </CollapsibleContent>
-    </Collapsible>
+      </SettingsDisclosure>
+    </>
   )
 }
