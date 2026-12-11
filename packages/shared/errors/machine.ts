@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Data, Schema } from 'effect'
 
 import { ALL_SECRET_FIELDS } from '../machine'
 import { withMessage } from './http'
@@ -93,11 +93,9 @@ export class VaultUnreadable extends Schema.TaggedError<VaultUnreadable>()(
   { httpApiStatus: 500 }
 ) {}
 
-export class PairingFailed extends Schema.TaggedError<PairingFailed>()(
-  'PairingFailed',
-  { message: Schema.String },
-  { httpApiStatus: 500 }
-) {}
+export class PairingFailed extends Data.TaggedError('PairingFailed')<{
+  message: string
+}> {}
 
 export class MachineOffline extends Schema.TaggedError<MachineOffline>()(
   'MachineOffline',

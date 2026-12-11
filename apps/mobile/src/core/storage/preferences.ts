@@ -20,6 +20,13 @@ export const analyticsEnabled = persistedStore(
   true
 )
 
+/** WARN(security): True only once this sign-in synced Runs on in full: until then an empty list is not proof that a connection runs on the phone. */
+export const runsOnSynced = persistedStore(
+  'runs-on-synced',
+  Schema.Boolean,
+  false
+)
+
 export const sessionUser = persistedStore(
   'session-user',
   Schema.NullOr(SessionUser),

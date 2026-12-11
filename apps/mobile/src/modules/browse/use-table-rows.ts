@@ -1,9 +1,5 @@
 import type { PhoneDialect } from '@tamery/shared/enums/connection-type'
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-} from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
 import type { Relation } from '~/core/browse/relations'
@@ -19,6 +15,7 @@ import {
 } from '~/core/browse/rows'
 import { runQuery } from '~/core/browse/run'
 import type { Connection } from '~/core/connection/sync'
+import { getRouteKey, useRunsOn } from '~/core/machine/runs-on'
 import { queryClient } from '~/core/query-client'
 
 import type { TableView } from './table-view'
@@ -39,10 +36,12 @@ export const useTableRows = ({
   resourceName: string | null
   view: TableView
 }) => {
+  const route = getRouteKey(useRunsOn()(connection.id))
   const table = [
     'table',
     connection.id,
     connection.updatedAt.getTime(),
+    route,
     resourceName,
     relation.schema,
     relation.name,
@@ -68,7 +67,8 @@ export const useTableRows = ({
     getNextPageParam: (_last: Page, pages: Page[]) =>
       getNextPageParam(shape ?? NO_SHAPE, view.sort, pages),
     initialPageParam: { offset: 0 } as PageParam,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey.includes(route) ? previous : undefined,
     queryFn: async ({ pageParam, signal }): Promise<Page> => {
       const { result } = await runQuery(
         connection,

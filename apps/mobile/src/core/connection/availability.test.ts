@@ -3,7 +3,9 @@ import { expect, test } from 'bun:test'
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
-import { getAvailability } from './availability'
+import { canResolve, getAvailability } from './availability'
+
+const PHONE = { kind: 'phone' } as const
 
 const connection = (
   overrides: Partial<Parameters<typeof getAvailability>[0]> = {}
@@ -27,12 +29,18 @@ const string = (
 })
 
 test('a full string on a phone engine is ready', () => {
-  expect(getAvailability(connection(), string())).toEqual({ status: 'ready' })
+  expect(getAvailability(connection(), string(), PHONE)).toEqual({
+    status: 'ready',
+  })
 })
 
 test('engines the phone does not open are unsupported', () => {
   expect(
-    getAvailability(connection({ type: ConnectionType.MongoDB }), string())
+    getAvailability(
+      connection({ type: ConnectionType.MongoDB }),
+      string(),
+      PHONE
+    )
   ).toEqual({ reason: 'engine', status: 'unsupported' })
 })
 
@@ -46,58 +54,67 @@ const mongo = (
   })
 
 test('a Full connection to an engine the phone does not open goes through the cloud proxy', () => {
-  expect(getAvailability(mongo(), string())).toEqual({ status: 'ready' })
-  expect(getAvailability(mongo(), string({ isInternal: true }))).toEqual({
-    reason: 'private-host',
-    status: 'unsupported',
-  })
-  expect(getAvailability(mongo(), string({ usesSsh: true }))).toEqual({
+  expect(getAvailability(mongo(), string(), PHONE)).toEqual({ status: 'ready' })
+  expect(getAvailability(mongo(), string({ isInternal: true }), PHONE)).toEqual(
+    {
+      reason: 'private-host',
+      status: 'unsupported',
+    }
+  )
+  expect(getAvailability(mongo(), string({ usesSsh: true }), PHONE)).toEqual({
     reason: 'ssh',
     status: 'unsupported',
   })
-  expect(getAvailability(mongo(), null)).toEqual({ status: 'resolving' })
+  expect(getAvailability(mongo(), null, PHONE)).toEqual({ status: 'resolving' })
 })
 
 test('a string without a host is a file on the computer, whatever the provider says', () => {
   const sqlite = connection({ type: ConnectionType.SQLite })
-  expect(getAvailability(sqlite, string({ isFile: true }))).toEqual({
+  expect(getAvailability(sqlite, string({ isFile: true }), PHONE)).toEqual({
     reason: 'file',
     status: 'unsupported',
   })
-  expect(getAvailability(sqlite, string())).toEqual({ status: 'ready' })
+  expect(getAvailability(sqlite, string(), PHONE)).toEqual({ status: 'ready' })
   expect(
     getAvailability(
       connection({ syncType: SyncType.Cloud, type: ConnectionType.DuckDB }),
-      string({ isFile: true })
+      string({ isFile: true }),
+      PHONE
     )
   ).toEqual({ reason: 'file', status: 'unsupported' })
 })
 
 test('before its string arrives, SQLite no provider hosts is taken for a file', () => {
   expect(
-    getAvailability(connection({ type: ConnectionType.SQLite }), null)
+    getAvailability(connection({ type: ConnectionType.SQLite }), null, PHONE)
   ).toEqual({ reason: 'file', status: 'unsupported' })
   expect(
     getAvailability(
       connection({ provider: Provider.Turso, type: ConnectionType.SQLite }),
-      null
+      null,
+      PHONE
     )
   ).toEqual({ status: 'resolving' })
 })
 
 test('SSH tunnels never open on the phone', () => {
-  expect(getAvailability(connection(), string({ usesSsh: true }))).toEqual({
+  expect(
+    getAvailability(connection(), string({ usesSsh: true }), PHONE)
+  ).toEqual({
     reason: 'ssh',
     status: 'unsupported',
   })
 })
 
 test('without a local string it resolves, or asks for one when none syncs', () => {
-  expect(getAvailability(connection(), null)).toEqual({ status: 'resolving' })
+  expect(getAvailability(connection(), null, PHONE)).toEqual({
+    status: 'resolving',
+  })
   expect(
     getAvailability(
       connection({ syncType: SyncType.CloudWithoutConnectionString }),
-      null
+      null,
+      PHONE
     )
   ).toEqual({ status: 'needs-string' })
 })
@@ -106,18 +123,24 @@ test('a password that exists but is not on this phone must be entered', () => {
   expect(
     getAvailability(
       connection({ isPasswordExists: true }),
-      string({ isPasswordPopulated: false })
+      string({ isPasswordPopulated: false }),
+      PHONE
     )
   ).toEqual({ status: 'needs-password' })
 })
 
 test('a string missing secrets must be entered in full', () => {
   expect(
-    getAvailability(connection(), string({ missingSecrets: ['access_token'] }))
+    getAvailability(
+      connection(),
+      string({ missingSecrets: ['access_token'] }),
+      PHONE
+    )
   ).toEqual({ status: 'needs-string' })
 })
 
 const runsOn = (paired: boolean) => ({
+  kind: 'machine' as const,
   machineId: 'm1',
   name: 'Work laptop',
   pairing: paired
@@ -153,4 +176,24 @@ test('a connection that runs on a machine this iPhone has not connected asks to 
   expect(getAvailability(connection(), string(), runsOn(false))).toEqual({
     status: 'needs-machine',
   })
+})
+
+test('a connection whose Runs on is not known yet waits, whatever this iPhone holds', () => {
+  expect(getAvailability(connection(), string(), { kind: 'unknown' })).toEqual({
+    status: 'resolving',
+  })
+})
+
+test('only a connection that runs on this iPhone fetches its string here', () => {
+  const full = connection({ syncType: SyncType.Cloud })
+  expect(canResolve(full, PHONE)).toBe(true)
+  expect(canResolve(full, runsOn(true))).toBe(false)
+  expect(canResolve(full, runsOn(false))).toBe(false)
+  expect(canResolve(full, { kind: 'unknown' })).toBe(false)
+  expect(
+    canResolve(
+      connection({ syncType: SyncType.CloudWithoutConnectionString }),
+      PHONE
+    )
+  ).toBe(false)
 })

@@ -35,11 +35,11 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Machine (app side)
 
-- One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
+- One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out revoke the secret first (`machine.unpair`).
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
 - Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link: `info.id` checked, user confirms its code.
 - **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the same user and origin. Before that only label, user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. A machine below `MACHINE_PROTOCOL` is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
+- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. Below `MACHINE_PROTOCOL` a machine gets only a revoke; the update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
 - Never fall back: an unreachable target fails the call; a run, and a transaction (`transport.pinned`), keeps its starting target. A draft runs nowhere when **Runs on** names a machine.
 - Answer `NeedsSecrets` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`Unconfirmed`): it may be another member's edit.

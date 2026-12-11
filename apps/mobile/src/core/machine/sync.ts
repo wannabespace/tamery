@@ -8,6 +8,7 @@ import { Effect, Stream } from 'effect'
 
 import { ApiClient } from '../api/api'
 import { persistence } from '../storage/database'
+import { runsOnSynced } from '../storage/preferences'
 import type { SyncedRow } from '../storage/sync'
 import {
   PERSISTED_SCHEMA_VERSION,
@@ -16,7 +17,7 @@ import {
 
 export type Machine = SyncedRow<typeof MachineRow>
 
-/** WARN(contract): No row, or Tamery Cloud's id, means the phone's own route; the desktop's own default writes no row, so the phone never sees it. */
+/** WARN(contract): Once `runs-on.ts` knows the routes, no row or Tamery Cloud's id means the phone's own route; the desktop's This computer writes no row. */
 export type ConnectionMachine = SyncedRow<typeof ConnectionMachineRow>
 
 export const createMachinesCollection = (onUnauthorized: () => void) =>
@@ -48,6 +49,7 @@ export const createConnectionMachinesCollection = (
         ),
         getKey: (item) => item.id,
         id: 'connection-machines',
+        onCaughtUp: () => runsOnSynced.set(true),
         onUnauthorized,
         sync: (rows) =>
           Effect.andThen(ApiClient, (api) => api.SyncConnectionMachines(rows)),

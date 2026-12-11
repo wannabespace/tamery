@@ -45,7 +45,7 @@ beforeEach(() => {
 
 test('a pairing is kept in the Keychain and read back from it after a restart', async () => {
   const saved = pairing()
-  await run(savePairing(saved))
+  await run(savePairing(saved, () => true))
   expect(items.get(PAIRINGS_ITEM)).toContain('secret')
   machinePairings.set({})
   await run(restorePairings)
@@ -60,7 +60,7 @@ test('an unreadable Keychain entry reads as no pairings', async () => {
 
 test('a late answer for a replaced pairing never clears the new one', async () => {
   const fresh = pairing('new')
-  await run(savePairing(fresh))
+  await run(savePairing(fresh, () => true))
   await run(clearPairing(pairing('old')))
   expect(machinePairings.get()).toEqual({ m1: fresh })
   await run(clearPairing(fresh))
@@ -69,8 +69,14 @@ test('a late answer for a replaced pairing never clears the new one', async () =
 })
 
 test('forgetting every pairing removes the Keychain entry', async () => {
-  await run(savePairing(pairing()))
+  await run(savePairing(pairing(), () => true))
   await run(forgetPairings)
   expect(items.has(PAIRINGS_ITEM)).toBe(false)
   expect(machinePairings.get()).toEqual({})
+})
+
+test('a pairing that finishes after sign-out or its machine is removed is not stored', async () => {
+  expect(await run(savePairing(pairing(), () => false))).toBe(false)
+  expect(machinePairings.get()).toEqual({})
+  expect(items.has(PAIRINGS_ITEM)).toBe(false)
 })

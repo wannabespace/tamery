@@ -1,4 +1,5 @@
-import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
+import { machineKey } from '@tamery/shared/machine'
+import { readHello } from '@tamery/shared/machine-pairing'
 import { Effect, Result } from 'effect'
 
 import { posthog } from '../analytics/posthog'
@@ -21,14 +22,6 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
     reported.add(event)
     void posthog.capture(event)
   }
-}
-
-export const toStatus = (protocol: number): MachineStatus => {
-  if (protocol >= MACHINE_PROTOCOL) {
-    return { state: 'connected' }
-  }
-  reportOnce('machine_outdated')
-  return { state: 'outdated' }
 }
 
 const forgottenMessage = (pairing: MachinePairing) =>
@@ -55,19 +48,26 @@ export const checkMachine = Effect.fn(function* checkMachine(
       state: 'unreachable',
     } satisfies MachineStatus
   }
-  const { proof, protocol } = hello.success
-  if (proof === null) {
-    yield* forget(pairing)
-    return { state: 'forgotten' } satisfies MachineStatus
+  switch (readHello(hello.success, { nonce, secret: pairing.secret })) {
+    case 'forgotten': {
+      yield* forget(pairing)
+      return { state: 'forgotten' } satisfies MachineStatus
+    }
+    case 'unproven': {
+      return {
+        message:
+          'The machine could not prove it is the one this iPhone paired with.',
+        state: 'unreachable',
+      } satisfies MachineStatus
+    }
+    case 'outdated': {
+      reportOnce('machine_outdated')
+      return { state: 'outdated' } satisfies MachineStatus
+    }
+    default: {
+      return { state: 'connected' } satisfies MachineStatus
+    }
   }
-  if (proof !== machineKey.proof(machineKey.hash(pairing.secret), nonce)) {
-    return {
-      message:
-        'The machine could not prove it is the one this iPhone paired with.',
-      state: 'unreachable',
-    } satisfies MachineStatus
-  }
-  return toStatus(protocol)
 })
 
 export const machineStatusKey = (pairing: MachinePairing | null) =>

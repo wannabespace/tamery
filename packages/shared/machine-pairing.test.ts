@@ -4,8 +4,9 @@ import { Effect } from 'effect'
 
 import { challenge } from './auth/challenge'
 import type { MachineId } from './machine'
+import { MACHINE_PROTOCOL, machineKey } from './machine'
 import { machineLink } from './machine-link'
-import { pairMachine } from './machine-pairing'
+import { pairMachine, readHello } from './machine-pairing'
 
 const MACHINE_ID = 'm1' as MachineId
 const KEY = machineLink.encodeKey(machineLink.keyPair().publicKey)
@@ -20,7 +21,7 @@ const setup = ({
   answeredBy?: string
   confirmed?: boolean
   link?: boolean
-  verified?: boolean
+  verified?: boolean | 'fails'
 } = {}) => {
   const seen = {
     attested: [] as string[],
@@ -59,7 +60,10 @@ const setup = ({
     revoke: (secret) => Effect.sync(() => seen.revoked.push(secret)),
     url: link ? machineLink.origin(MACHINE_ID) : 'https://machine.example.com',
     userId: 'u1',
-    verify: () => Effect.succeed(verified),
+    verify: () =>
+      verified === 'fails'
+        ? Effect.fail(new Error('offline'))
+        : Effect.succeed(verified),
   })
   return { run: Effect.runPromise(Effect.result(run)), seen }
 }
@@ -99,6 +103,44 @@ test('another machine answering, or one Tamery does not vouch for, never pairs',
   const refused = await unverified.run
   expect(refused._tag).toBe('Failure')
   expect(unverified.seen.codes).toHaveLength(1)
+})
+
+test.each([
+  { answeredBy: 'm2' },
+  { verified: false },
+  { verified: 'fails' as const },
+  { link: false, verified: false },
+])(
+  'a secret the machine issued is revoked when pairing fails: %p',
+  async (options) => {
+    const { run, seen } = setup(options)
+    const result = await run
+    expect(result._tag).toBe('Failure')
+    expect(seen.revoked).toEqual(['secret'])
+  }
+)
+
+test('a pairing that succeeds keeps its secret', async () => {
+  const { run, seen } = setup()
+  const result = await run
+  expect(result._tag).toBe('Success')
+  expect(seen.revoked).toEqual([])
+})
+
+const proven = (nonce: string) =>
+  machineKey.proof(machineKey.hash('secret'), nonce)
+
+test('a hello earns the secret only with this pairing’s proof and a current protocol', () => {
+  const nonce = machineKey.nonce()
+  const read = (proof: string | null, protocol = MACHINE_PROTOCOL) =>
+    readHello({ proof, protocol }, { nonce, secret: 'secret' })
+  expect(read(proven(nonce))).toBe('connected')
+  expect(read(proven(nonce), MACHINE_PROTOCOL - 1)).toBe('outdated')
+  expect(read(null)).toBe('forgotten')
+  expect(read(proven(machineKey.nonce()))).toBe('unproven')
+  expect(read(machineKey.proof(machineKey.hash('other'), nonce))).toBe(
+    'unproven'
+  )
 })
 
 test('a direct pairing shows the attested nonce’s code and asks nothing more', async () => {

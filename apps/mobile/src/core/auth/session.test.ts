@@ -1,7 +1,8 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import type { Duration } from 'effect'
-import { Effect, Exit, Fiber, Layer, Redacted, Stream } from 'effect'
+import { Effect, Exit, Fiber, Layer, RcMap, Redacted, Stream } from 'effect'
 import { TestClock } from 'effect/testing'
 
 const kv = new Map<string, string>()
@@ -41,7 +42,9 @@ mock.module('react-native', () => ({ Alert: { alert: () => null } }))
 const user = { email: 'a@b.c', id: 'u1', name: 'A' }
 
 const { Engine } = await import('../engine/engine')
-mock.module('../engine', () => ({ Engine }))
+const engineErrors = await import('../engine/errors')
+const { diagnoseFailure } = await import('../engine/diagnose')
+mock.module('../engine', () => ({ ...engineErrors, diagnoseFailure, Engine }))
 
 const { DeviceEncryption } = await import('../storage/device-encryption')
 const { keychainFailed, LocalDataNotErased } = await import('../storage/errors')
@@ -55,7 +58,10 @@ const { SignInBrowser } = await import('./sign-in-browser')
 const { signOut } = await import('./sign-out')
 const { ApiClient } = await import('../api/api')
 const { MachineClients } = await import('../machine/client')
+type MachineClient = import('../machine/client').MachineClient
 const { bearerToken } = await import('./token')
+const { machinePairings } = await import('../machine/pairings')
+const { runsOnSynced } = await import('../storage/preferences')
 
 const stubFetch = (response: () => Response | Promise<Response>) => {
   globalThis.fetch = mock(() =>
@@ -88,12 +94,15 @@ const restore = (token: string | null | 'locked') =>
     )
   )
 
-const signingOut = (token: string | null | 'locked') =>
+const signingOut = (
+  token: string | null | 'locked',
+  machines = Layer.succeed(MachineClients, {} as never)
+) =>
   signOut('Signed out elsewhere').pipe(
     Effect.provide(keychainWith(token)),
     Effect.provide(Layer.succeed(DeviceEncryption, {} as never)),
     Effect.provide(Layer.succeed(Engine, { reset: Effect.void } as never)),
-    Effect.provide(Layer.succeed(MachineClients, {} as never))
+    Effect.provide(machines)
   )
 
 beforeEach(() => {
@@ -181,6 +190,44 @@ test('sign-out stops sync, wipes local data and lands signed out with its notice
     notice: 'Signed out elsewhere',
     status: 'signedOut',
   })
+})
+
+test('sign-out revokes each pairing on its machine, then forgets it and what Runs on was', async () => {
+  const unpaired: (string | null)[] = []
+  machinePairings.set({
+    m1: {
+      browserId: 'b1',
+      key: 'k',
+      machineId: 'm1',
+      name: 'Laptop',
+      secret: 's',
+    },
+  })
+  runsOnSynced.set(true)
+  bearerToken.set('t')
+  stubFetch(() => Response.json({}))
+  const machines = Layer.effect(
+    MachineClients,
+    RcMap.make({
+      lookup: ({ secret }) =>
+        Effect.succeed({
+          GreetMachine: ({ nonce }: { nonce: string }) =>
+            Effect.succeed({
+              proof: machineKey.proof(machineKey.hash('s'), nonce),
+              protocol: MACHINE_PROTOCOL,
+            }),
+          UnpairBrowser: () =>
+            Effect.sync(() => {
+              unpaired.push(secret)
+            }),
+          // WARN(cast): A fake answers only the calls revoking makes.
+        } as unknown as MachineClient),
+    })
+  )
+  await Effect.runPromise(signingOut('t', machines))
+  expect(unpaired).toEqual(['s'])
+  expect(machinePairings.get()).toEqual({})
+  expect(runsOnSynced.get()).toBe(false)
 })
 
 test('a locked keychain still ends signed out instead of leaving a blank app', async () => {

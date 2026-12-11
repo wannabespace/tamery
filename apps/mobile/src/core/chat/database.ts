@@ -16,10 +16,11 @@ import {
 import { Effect, Redacted } from 'effect'
 
 import { getCollections } from '../collections'
+import { AVAILABILITY_LABELS } from '../connection/availability'
 import type { Connection } from '../connection/sync'
 import type { EngineFailure, EngineTarget } from '../engine'
 import { Engine } from '../engine'
-import { getRunsOnMachine } from '../machine/runs-on'
+import { getRunsOn } from '../machine/runs-on'
 import { activeWorkspaceId } from '../storage/preferences'
 import { getUnreachableMessage } from './reachability'
 
@@ -81,13 +82,25 @@ const resolveTarget = Effect.fn(function* resolveTarget({
       message: `"${connection.name}" has no open resource "${resourceName}". ${openResources(connectionId)} The user can open another in Tamery.`,
     })
   }
-  const machine = getRunsOnMachine(connectionId)?.pairing
-  if (machine) {
+  const runsOn = getRunsOn(connectionId)
+  if (
+    runsOn.kind === 'unknown' ||
+    (runsOn.kind === 'machine' && !runsOn.pairing)
+  ) {
+    const { detail } =
+      AVAILABILITY_LABELS[
+        runsOn.kind === 'unknown' ? 'resolving' : 'needs-machine'
+      ]
+    return yield* new ToolCallRefused({
+      message: `Open "${connection.name}" on this iPhone first. ${detail}`,
+    })
+  }
+  if (runsOn.kind === 'machine' && runsOn.pairing) {
     return {
       connection,
       target: {
         connectionId,
-        machine,
+        machine: runsOn.pairing,
         resourceName,
         type: connection.type,
       } satisfies EngineTarget,

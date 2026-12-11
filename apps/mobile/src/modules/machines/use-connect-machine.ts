@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Alert } from 'react-native'
 
+import { getCollections } from '~/core/collections'
 import { machine } from '~/core/machine/machine'
 import { runtime } from '~/core/runtime'
 
@@ -16,6 +17,7 @@ export const useConnectMachine = (machineId: MachineId) => {
       runtime.runPromise(
         machine.pair({
           confirmCode: confirmPairingCode,
+          isListed: () => getCollections().machinesCollection.has(machineId),
           machineId,
           onCode: setCode,
         })

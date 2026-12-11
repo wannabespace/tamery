@@ -1,6 +1,6 @@
 import type { SyncMessage } from '@tamery/shared/sync'
 import { syncLoop } from '@tamery/shared/sync'
-import type { SyncConfig } from '@tanstack/react-db'
+import type { SyncAppliedReceipt, SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
 import { onlineManager } from '@tanstack/react-query'
 import type { Schema, Stream, Types } from 'effect'
@@ -37,7 +37,11 @@ export interface SyncCollectionConfig<T extends { updatedAt: Date }> {
     rows: { id: string; updatedAt: Date }[]
   ) => Effect.Effect<readonly SyncMessage<T>[], unknown, ApiClient>
   onUnauthorized: () => void
+  onCaughtUp?: () => void
 }
+
+const whenVisible = (receipt: SyncAppliedReceipt) =>
+  receipt === true ? Effect.void : Effect.promise(() => receipt)
 
 export const syncCollectionOptions = <T extends { updatedAt: Date }>(
   config: SyncCollectionConfig<T>
@@ -48,6 +52,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
   const sync: SyncConfig<T, string> = {
     sync: ({ begin, commit, write, collection, markReady }) => {
       let stopped = false
+      let catchUp: readonly SyncMessage<T>[] | null = null
 
       const writeItems = (items: readonly SyncMessage<T>[]) => {
         if (stopped) {
@@ -62,7 +67,23 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
             write({ type: 'update', value: item.value })
           }
         }
-        commit()
+        const receipt = commit()
+        // WARN(contract): `syncLoop` writes the very array `sync` returned right after it, so identity marks a catch-up; persisted writes show up later.
+        if (items === catchUp && config.onCaughtUp) {
+          catchUp = null
+          const { onCaughtUp } = config
+          runtime.runFork(
+            whenVisible(receipt).pipe(
+              Effect.andThen(() =>
+                Effect.sync(() => {
+                  if (!stopped) {
+                    onCaughtUp()
+                  }
+                })
+              )
+            )
+          )
+        }
       }
 
       markReady()
@@ -76,7 +97,14 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           report: (failure) => posthog.captureException(failure),
           // WARN(engine): iOS suspends sockets silently, so every return to the foreground restarts the subscription and catches up.
           restartOn: foregrounded,
-          sync: config.sync,
+          sync: (rows) =>
+            config.sync(rows).pipe(
+              Effect.tap((messages) =>
+                Effect.sync(() => {
+                  catchUp = messages
+                })
+              )
+            ),
           waitOnline: whenOnline,
           writeItems,
         }).pipe(
@@ -106,6 +134,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
     sync,
     utils: {
       abortSync: () => abortSync?.(),
+      isSynced: () => Deferred.isDoneUnsafe(firstSync),
       whenSynced: () => Effect.runPromise(Deferred.await(firstSync)),
     },
   }

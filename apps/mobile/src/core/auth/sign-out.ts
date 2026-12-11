@@ -9,7 +9,11 @@ import { forgetPairings } from '../machine/pairings'
 import { queryClient } from '../query-client'
 import { runtime } from '../runtime'
 import { Keychain } from '../storage/keychain'
-import { activeWorkspaceId, sessionUser } from '../storage/preferences'
+import {
+  activeWorkspaceId,
+  runsOnSynced,
+  sessionUser,
+} from '../storage/preferences'
 import { wipeLocalData } from '../storage/wipe'
 import { sessionStore } from './session'
 import { requestSignOut } from './session-api'
@@ -25,6 +29,7 @@ export const signOut = (notice: string | null = null) =>
     cleanCollections()
     bearerToken.set(null)
     sessionUser.set(null)
+    runsOnSynced.set(false)
     activeWorkspaceId.set(null)
     void posthog.reset()
     if (token) {

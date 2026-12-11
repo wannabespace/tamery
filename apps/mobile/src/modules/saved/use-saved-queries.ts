@@ -2,7 +2,7 @@ import { eq, useLiveQuery } from '@tanstack/react-db'
 
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
-import { useRunsOnMachines } from '~/core/machine/runs-on'
+import { useRunsOn } from '~/core/machine/runs-on'
 
 export const useSavedQueries = (workspaceId: string | null) => {
   const {
@@ -11,7 +11,7 @@ export const useSavedQueries = (workspaceId: string | null) => {
     connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
-  const getRunsOn = useRunsOnMachines()
+  const getRunsOn = useRunsOn()
   const { data } = useLiveQuery({
     query: (q) =>
       workspaceId
@@ -53,7 +53,7 @@ export const useSavedQuery = (id: string) => {
     connectionStringsCollection,
     savedQueriesCollection,
   } = getCollections()
-  const getRunsOn = useRunsOnMachines()
+  const getRunsOn = useRunsOn()
   const { data } = useLiveQuery({
     query: (q) =>
       q

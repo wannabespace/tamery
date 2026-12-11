@@ -2,12 +2,12 @@ import { eq, useLiveQuery } from '@tanstack/react-db'
 
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
-import { useRunsOnMachines } from '~/core/machine/runs-on'
+import { useRunsOn } from '~/core/machine/runs-on'
 
 export const useConnectionRows = (workspaceId: string | null) => {
   const { connectionsCollection, connectionStringsCollection } =
     getCollections()
-  const getRunsOn = useRunsOnMachines()
+  const getRunsOn = useRunsOn()
   const { data, isLoading } = useLiveQuery({
     query: (q) =>
       workspaceId

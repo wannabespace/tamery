@@ -54,7 +54,7 @@ export const ConnectionScreen = () => {
           title="Address"
           value={string?.displayUrl ?? '—'}
         />
-        {runsOn ? (
+        {runsOn.kind === 'machine' ? (
           <ListRow
             accessory={<MachineStatusPill pairing={runsOn.pairing} />}
             title="Runs on"

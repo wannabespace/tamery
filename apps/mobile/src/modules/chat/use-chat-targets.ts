@@ -4,7 +4,7 @@ import { useSubscription } from 'seitu/react'
 import { chatTarget } from '~/core/chat/stores'
 import { getCollections } from '~/core/collections'
 import { getAvailability } from '~/core/connection/availability'
-import { useRunsOnMachines } from '~/core/machine/runs-on'
+import { useRunsOn } from '~/core/machine/runs-on'
 import { getEngineLabel } from '~/modules/connections/engine-label'
 import { useWorkspaces } from '~/modules/workspace/use-workspaces'
 
@@ -12,7 +12,7 @@ export const useChatTargets = () => {
   const { connectionsCollection, connectionsResourcesCollection } =
     getCollections()
   const { active } = useWorkspaces()
-  const getRunsOn = useRunsOnMachines()
+  const getRunsOn = useRunsOn()
   const { data } = useLiveQuery({
     query: (q) =>
       q

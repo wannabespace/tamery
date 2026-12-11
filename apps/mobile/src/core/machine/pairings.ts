@@ -51,8 +51,18 @@ export const restorePairings = Effect.andThen(Keychain, (keychain) =>
   Effect.tap((all) => Effect.sync(() => machinePairings.set(all)))
 )
 
-export const savePairing = (pairing: MachinePairing) =>
-  writePairings((all) => ({ ...all, [pairing.machineId]: pairing }))
+// WARN(race): `isCurrent` is read under the write lock, so a pairing finishing after sign-out or its machine's removal is never stored.
+export const savePairing = (
+  pairing: MachinePairing,
+  isCurrent: () => boolean
+) =>
+  writePairings((all) =>
+    isCurrent() ? { ...all, [pairing.machineId]: pairing } : all
+  ).pipe(
+    Effect.map(
+      () => machinePairings.get()[pairing.machineId]?.secret === pairing.secret
+    )
+  )
 
 export const forgetPairings = writePairings(() => ({}))
 

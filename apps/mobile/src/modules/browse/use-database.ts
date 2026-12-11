@@ -1,4 +1,3 @@
-import type { ConnectionString } from '@tamery/connection/local-strings'
 import { router, useLocalSearchParams } from 'expo-router'
 import { ActionSheetIOS } from 'react-native'
 
@@ -7,11 +6,10 @@ import { getDatabaseChoices } from '~/core/browse/databases'
 import type { ConnectionResource } from '~/core/connection/sync'
 
 export const useDatabase = (
-  string: ConnectionString | null,
+  defaultName: string | null,
   resources: readonly ConnectionResource[]
 ) => {
   const { database } = useLocalSearchParams<{ database?: string }>()
-  const defaultName = string?.defaultResourceName ?? null
   const choices = getDatabaseChoices(resources, defaultName)
   const resourceName = database ?? defaultName
 

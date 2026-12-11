@@ -1,4 +1,3 @@
-import type { ConnectionString } from '@tamery/connection/local-strings'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -76,14 +75,14 @@ const NoRelations = ({ isSearching }: { isSearching: boolean }) => (
 const BrowseBody = ({
   availability,
   connection,
-  string,
+  defaultResourceName,
 }: {
   availability: Availability
   connection: Connection
-  string: ConnectionString | null
+  defaultResourceName: string | null
 }) => {
   const { id, type } = connection
-  const database = useDatabase(string, useResources(id))
+  const database = useDatabase(defaultResourceName, useResources(id))
   const [search, setSearch] = useState('')
   const sql = getListRelationsSql(getDialect(type))
   const { data, error, isFetching, isPending, refetch } = useRelations({
@@ -230,7 +229,7 @@ const BrowseBody = ({
 
 export const BrowseScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { availability, connection, string } = useConnection(id)
+  const { availability, connection, defaultResourceName } = useConnection(id)
 
   if (!connection || !availability) {
     return <ConnectionNotFound />
@@ -240,7 +239,7 @@ export const BrowseScreen = () => {
     <BrowseBody
       availability={availability}
       connection={connection}
-      string={string}
+      defaultResourceName={defaultResourceName}
     />
   )
 }

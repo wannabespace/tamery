@@ -18,7 +18,7 @@ import {
   ProxyUnreachable,
 } from '../engine'
 import { MachineFailed, MachineUnreachable } from '../machine/errors'
-import { getRunsOnMachine } from '../machine/runs-on'
+import { getRunsOn } from '../machine/runs-on'
 import { isOnline } from '../network/online'
 import { runtime } from '../runtime'
 import { RunFailed } from './errors'
@@ -99,9 +99,15 @@ export const execute = Effect.fn(function* execute(
   connection: Connection,
   { query, readOnly, resourceName, values }: RunInput
 ) {
-  const runsOn = getRunsOnMachine(connection.id)
-  if (runsOn && !runsOn.pairing) {
-    const { detail, label } = AVAILABILITY_LABELS['needs-machine']
+  const runsOn = getRunsOn(connection.id)
+  if (
+    runsOn.kind === 'unknown' ||
+    (runsOn.kind === 'machine' && !runsOn.pairing)
+  ) {
+    const { detail, label } =
+      AVAILABILITY_LABELS[
+        runsOn.kind === 'unknown' ? 'resolving' : 'needs-machine'
+      ]
     return yield* new RunFailed({
       hint: detail,
       message: detail,
@@ -109,14 +115,15 @@ export const execute = Effect.fn(function* execute(
       title: label,
     })
   }
-  const target: EngineTarget = runsOn?.pairing
-    ? {
-        connectionId: connection.id,
-        machine: runsOn.pairing,
-        resourceName,
-        type: connection.type,
-      }
-    : yield* toDeviceTarget(connection, resourceName)
+  const target: EngineTarget =
+    runsOn.kind === 'machine' && runsOn.pairing
+      ? {
+          connectionId: connection.id,
+          machine: runsOn.pairing,
+          resourceName,
+          type: connection.type,
+        }
+      : yield* toDeviceTarget(connection, resourceName)
   const engine = yield* Engine
   const queryId = crypto.randomUUID()
   return yield* engine

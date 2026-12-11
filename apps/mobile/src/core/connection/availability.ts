@@ -8,7 +8,7 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
 import type { NotOnPhone } from '../engine/errors'
-import type { RunsOnMachine } from '../machine/runs-on'
+import type { RunsOn } from '../machine/runs-on'
 import type { Connection } from './sync'
 
 const FILE_DIALECTS: ReadonlySet<Dialect> = new Set([
@@ -65,10 +65,13 @@ export const getAvailability = (
     | 'missingSecrets'
     | 'usesSsh'
   > | null,
-  runsOn: RunsOnMachine | null = null
+  runsOn: RunsOn
 ): Availability => {
+  if (runsOn.kind === 'unknown') {
+    return { status: 'resolving' }
+  }
   // WARN(security): A connection that runs on a machine goes there by id: the machine opens it with its own string, never this iPhone's.
-  if (runsOn) {
+  if (runsOn.kind === 'machine') {
     return runsOn.pairing ? { status: 'ready' } : { status: 'needs-machine' }
   }
   // WARN(security): Without a string, a file engine no provider hosts is taken for a file; a string decides by its host.
@@ -96,6 +99,15 @@ export const getAvailability = (
   }
   return { status: 'ready' }
 }
+
+/** WARN(security): A connection that runs on a machine, or whose Runs on is not known yet, never fetches its string to this iPhone. */
+export const canResolve = (
+  connection: AvailabilityConnection,
+  runsOn: RunsOn
+) =>
+  runsOn.kind === 'phone' &&
+  connection.syncType !== SyncType.CloudWithoutConnectionString &&
+  getAvailability(connection, null, runsOn).status !== 'unsupported'
 
 export const AVAILABILITY_LABELS: Record<
   Availability['status'],
