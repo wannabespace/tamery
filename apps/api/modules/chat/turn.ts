@@ -7,6 +7,7 @@ import {
   afterCompaction,
   ChatStream,
   getCandidatesContext,
+  hasReadFiles,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/server/features'
@@ -119,6 +120,7 @@ const make = Effect.gen(function* makeChatTurn() {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
       failedProviders?: FailedProvider[]
+      commandShell?: 'cmd' | 'sh'
       hasFolder?: boolean
       localTools?: Parameters<McpServers['Service']['chatTools']>[1]
       payer: AiPayer
@@ -263,10 +265,12 @@ const make = Effect.gen(function* makeChatTurn() {
           connection: data.chat.connection,
           failedProviders: continued.failedProviders,
           fast: data.settings.fast,
+          commandShell: data.commandShell,
           hasFolder: data.hasFolder,
           isSubagent: data.chat.isSubagent,
           mcpTools,
           messages: afterCompaction(sent, compacted),
+          readFiles: hasReadFiles(history),
           onFinish: Effect.fn(function* onFinish(
             message: AppUIMessage,
             hasFailed: boolean

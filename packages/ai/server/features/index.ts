@@ -1,6 +1,6 @@
 export { pickChatModel } from './auto-model'
 export type { ChatCandidate } from './auto-model'
-export { getCandidatesContext } from './chat-step'
+export { getCandidatesContext, hasReadFiles } from './chat-step'
 export { ChatStream } from './chat-stream'
 export { afterCompaction, compactMessages, needsCompaction } from './compact'
 export { completeQuery } from './complete-query'

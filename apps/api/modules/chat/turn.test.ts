@@ -13,17 +13,21 @@ const start = mock(() => Effect.succeed(null))
 let claimed = true
 let stopped = false
 let picked: unknown = null
+let compactedIds: string[] = []
 let stored: unknown[] = []
 let askedStopped = false
 const recorded: [string, unknown, Date?][] = []
 let onRecorded = () => {}
 mock.module('@tamery/ai/server/features', () => ({
-  afterCompaction: (history: unknown) => history,
+  afterCompaction: (history: { id: string }[]) =>
+    history.filter(({ id }) => !compactedIds.includes(id)),
   ChatStream: Context.Service<never, never>()('ai/ChatStream'),
   compactMessages: mock(),
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
   getCandidatesContext: () => 200_000,
+  hasReadFiles: (messages: { id: string }[]) =>
+    messages.some(({ id }) => id === 'read'),
   needsCompaction: () => false,
   pickChatModel: () => Effect.sync(() => picked),
 }))
@@ -358,4 +362,21 @@ test('an answer clears what its provider failed on earlier in the turn; a failed
   expect(recorded).toEqual([['openai-row', null, expect.any(Date)]])
   expect(Number(recorded[0]?.[2])).toBeGreaterThan(Number(failedAt))
   expect(storeSuggestion).toHaveBeenCalledTimes(1)
+})
+
+test('a file read compaction folded into the summary still keeps web search off', async () => {
+  picked = [candidate(tamery)]
+  compactedIds = ['read']
+  stored = [
+    { id: 'read', parts: [], role: 'assistant' },
+    { id: 'm1', parts: [], role: 'user' },
+  ]
+  await turn()
+  compactedIds = []
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({
+      messages: [expect.objectContaining({ id: 'm1' })],
+      readFiles: true,
+    })
+  )
 })

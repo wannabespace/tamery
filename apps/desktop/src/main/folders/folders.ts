@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 
 import { omit } from '@tamery/shared/utils'
 import { Effect, Semaphore } from 'effect'
@@ -12,15 +13,16 @@ import { createPrivateStore } from '../keys/private-store'
 import { capture } from '../windows/capture'
 import type { Access, Allow, Folder } from './files'
 import { files } from './files'
-import type { FileChange } from './judge'
+import type { LocalChange } from './judge'
 import { judgeChange } from './judge'
 
 /** WARN(security): A folder enters only through main's own dialog: a window names one by connection id and never hands main a path to it. */
 const store = createPrivateStore<{
   allowed: string[]
+  auto: boolean
   folders: Record<string, Folder>
 }>({
-  defaults: { allowed: [], folders: {} },
+  defaults: { allowed: [], auto: false, folders: {} },
   name: 'chat-folders',
 })
 
@@ -29,7 +31,7 @@ const DECISIONS = ['never', 'once', 'chat', 'always'] as const
 const chatAllowed = new Map<string, string[]>()
 const asking = Semaphore.makeUnsafe(1)
 let forgotten = 0
-/** WARN(security): Only a verdict main fetched itself lets a change skip main's confirmation, and only for the exact change judged. */
+/** WARN(security): Only a verdict main fetched itself, in Auto turned on through main's dialog, skips main's confirmation, for the exact folder, chat and change. */
 const autoRuns = new Map<string, string>()
 
 const failed = (message: string) => new FolderFailed({ message })
@@ -121,27 +123,59 @@ const allowFor =
       return decision !== 'never'
     }).pipe(Semaphore.withPermit(asking))
 
-const getChangeKey = (change: FileChange) =>
-  JSON.stringify([change.toolName, change.path, change.oldText, change.newText])
+interface InChat {
+  chatId: string
+  connectionId: string
+}
+
+interface InCall extends InChat {
+  toolCallId: string
+}
+
+const getVerdictKey = ({ chatId, connectionId }: InChat, change: LocalChange) =>
+  JSON.stringify([
+    connectionId,
+    chatId,
+    ...(change.toolName === 'run_command'
+      ? [change.toolName, change.command]
+      : [change.toolName, change.path, change.oldText, change.newText]),
+  ])
+
+const QUESTIONS = {
+  delete_file: {
+    button: 'Move to Trash',
+    declined: 'The user declined this change to a file.',
+    message: 'Move this file to the Trash for the AI chat?',
+  },
+  edit_file: {
+    button: 'Save',
+    declined: 'The user declined this change to a file.',
+    message: "Save the AI chat's change to this file?",
+  },
+  run_command: {
+    button: 'Run',
+    declined: 'The user declined to run this command.',
+    message: 'Run this command for the AI chat?',
+  },
+}
 
 const confirmFor =
-  (toolCallId: string, change: FileChange, event?: IpcMainInvokeEvent) =>
-  (file: string) =>
+  (call: InCall, change: LocalChange, event?: IpcMainInvokeEvent) =>
+  (detail: string) =>
     Effect.gen(function* confirm() {
-      if (autoRuns.get(toolCallId) === getChangeKey(change)) {
-        autoRuns.delete(toolCallId)
+      const judged = autoRuns.get(call.toolCallId)
+      autoRuns.delete(call.toolCallId)
+      if (store.get('auto') && judged === getVerdictKey(call, change)) {
         return
       }
-      const isDelete = change.toolName === 'delete_file'
+      const { button, declined, message } = QUESTIONS[change.toolName]
       const { response } = yield* showBox(
         {
-          buttons: ['Cancel', isDelete ? 'Move to Trash' : 'Save'],
+          buttons: ['Cancel', button],
           cancelId: 0,
           defaultId: 0,
-          detail: file,
-          message: isDelete
-            ? 'Move this file to the Trash for the AI chat?'
-            : "Save the AI chat's change to this file?",
+          detail,
+          message,
           type: 'question',
         },
         event
@@ -151,7 +185,7 @@ const confirmFor =
         properties: { confirmed: response === 1, tool: change.toolName },
       })
       if (response !== 1) {
-        return yield* failed('The user declined this change to a file.')
+        return yield* failed(declined)
       }
     })
 
@@ -168,6 +202,8 @@ const getFolder = (connectionId: string) => {
         allowed: store.get('allowed'),
         name: path.basename(folder.path) || folder.path,
         path: folder.path,
+        shell:
+          process.platform === 'win32' ? ('cmd' as const) : ('sh' as const),
       }
     : null
 }
@@ -176,14 +212,17 @@ const NO_FOLDER = failed(
   'No folder is picked for this connection on this computer.'
 )
 
-interface InChat {
-  chatId: string
-  connectionId: string
-}
+const SHOWABLE = /^[\P{C}\n\t]{1,2000}$/u
+const COMMAND_LINES = 20
 
-interface InChange extends InChat {
+/** WARN(security): A hidden character, a line separator or a gap of lines or spaces could show the user another command than the one that runs, or hide its end. */
+const isShowable = (command: string) =>
+  SHOWABLE.test(command) &&
+  !/[\p{Zl}\p{Zp}]|\n[ \t]*\n|[ \t]{40}/u.test(command) &&
+  command.split('\n').length <= COMMAND_LINES
+
+interface InChange extends InCall {
   path: string
-  toolCallId: string
 }
 
 const openFolder = (connectionId: string) => {
@@ -206,8 +245,8 @@ const inFolder =
 
 const change = (
   input: InChange & { newText?: string; oldText?: string | null },
-  toolName: FileChange['toolName']
-): FileChange => ({
+  toolName: 'delete_file' | 'edit_file'
+): LocalChange => ({
   newText: input.newText ?? null,
   oldText: input.oldText ?? null,
   path: input.path,
@@ -216,13 +255,39 @@ const change = (
 
 const accessFor = (
   input: InChange,
-  fileChange: FileChange,
+  localChange: LocalChange,
   event?: IpcMainInvokeEvent
 ): Access => ({
   allow: allowFor(input.chatId, event),
-  confirm: confirmFor(input.toolCallId, fileChange, event),
+  confirm: confirmFor(input, localChange, event),
   trash,
 })
+
+/** WARN(security): Gives the folder to run a command in only once main confirmed that exact command or fetched its verdict. */
+export const confirmCommand = Effect.fn(function* confirmCommand(
+  call: InCall & { command: string },
+  event?: IpcMainInvokeEvent
+) {
+  const root = yield* Effect.flatMap(openFolder(call.connectionId), files.open)
+  if (!isShowable(call.command)) {
+    return yield* failed(
+      'A command is up to 2,000 plain characters on 20 lines, with no blank lines or long runs of spaces. Put a longer one in a script file.'
+    )
+  }
+  const confirm = confirmFor(
+    call,
+    { command: call.command, toolName: 'run_command' },
+    event
+  )
+  yield* confirm(
+    `It runs in ${root} as you, with your files and credentials:\n\n${call.command}`
+  )
+  return root
+})
+
+export const forgetVerdict = (toolCallId: string) => {
+  autoRuns.delete(toolCallId)
+}
 
 export const folders = {
   clear: (connectionId: string) => {
@@ -254,19 +319,16 @@ export const folders = {
     chatAllowed.clear()
   },
   get: getFolder,
+  isAuto: () => store.get('auto'),
   judge: Effect.fn(function* judge(
-    input: InChat & {
-      change: FileChange
-      token: string | null
-      toolCallId: string
-    }
+    input: InCall & { change: LocalChange; token: string | null }
   ) {
-    if (!getFolder(input.connectionId) || !input.token) {
+    if (!store.get('auto') || !getFolder(input.connectionId) || !input.token) {
       return null
     }
     const verdict = yield* judgeChange({ ...input, token: input.token })
-    if (verdict?.autoRun) {
-      autoRuns.set(input.toolCallId, getChangeKey(input.change))
+    if (verdict?.autoRun && store.get('auto')) {
+      autoRuns.set(input.toolCallId, getVerdictKey(input, input.change))
     }
     return verdict
   }),
@@ -289,4 +351,35 @@ export const folders = {
   }),
   read: inFolder(files.read),
   search: inFolder(files.search),
+  setAuto: Effect.fn(function* setAuto(
+    auto: boolean,
+    event?: IpcMainInvokeEvent
+  ) {
+    if (!auto) {
+      autoRuns.clear()
+    }
+    if (auto && !store.get('auto')) {
+      const { response } = yield* showBox(
+        {
+          buttons: ['Cancel', 'Turn On Auto'],
+          cancelId: 0,
+          defaultId: 0,
+          detail:
+            "The AI chat then changes files in your folders and runs commands there without asking when Tamery's check rates them safe, as you, with your files and credentials. Risky ones still wait for your Run.",
+          message: 'Let Auto mode change files and run commands on its own?',
+          type: 'warning',
+        },
+        event
+      )
+      capture.now({
+        event: 'ai_chat_auto_mode_confirmed',
+        properties: { confirmed: response === 1 },
+      })
+      if (response !== 1) {
+        return false
+      }
+    }
+    store.set('auto', auto)
+    return auto
+  }),
 }

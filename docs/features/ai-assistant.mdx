@@ -60,15 +60,21 @@ With [MCP servers](/features/mcp-servers) added in **Settings → AI**, the agen
 
 ### Files on your computer
 
-In the desktop app, the agent can read the code of the app that uses your database, such as its migrations and models, and change it.
+In the desktop app, the agent can read the code of the app that uses your database, such as its migrations and models, change it, and run terminal commands there.
 
 Click the folder button under the message box and pick a folder. It belongs to the connection and stays on this computer; click its name to choose another or remove it.
 
-The agent lists, searches and reads the folder's text files of up to 1 MB on its own, and what it reads is stored with the chat. Once it has read a file, it no longer searches the web in that chat. It never opens files and folders whose name starts with a dot, such as `.env`, files such as `prod.env` or `config.env.local`, keys and credentials such as `.pem`, `.ppk`, `id_rsa`, `credentials.json` or `secrets.yaml`, or a file hard-linked elsewhere. Listing and searching also leave out folders such as `node_modules` and `dist`. If the folder is moved or replaced, pick it again.
+The agent lists, searches and reads the folder's text files of up to 1 MB on its own, and what it reads is stored with the chat. Once it has read a file or run a command, it no longer searches the web in that chat. It never opens files and folders whose name starts with a dot, such as `.env`, files such as `prod.env` or `config.env.local`, keys and credentials such as `.pem`, `.ppk`, `id_rsa`, `credentials.json` or `secrets.yaml`, or a file hard-linked elsewhere. Listing and searching also leave out folders such as `node_modules` and `dist`. If the folder is moved or replaced, pick it again.
 
 When the agent needs a folder outside yours, Tamery asks first, naming the file: **Allow Once** (that one step), **Allow in This Chat** (until Tamery quits), **Always Allow** or **Don't Allow**, the default. An allowed folder includes its subfolders, for reading and for changes. A whole disk, your home folder and Tamery's own data are never offered. Folders you always allow are listed under the folder's name, with **Forget Allowed Folders**.
 
 Every change to a file, an edit, a new file or a deletion, shows as a card and waits for **Run** in **Ask** mode; after **Run**, Tamery shows the file's full path in a system dialog and changes it only when you click **Save** or **Move to Trash**. A deleted file goes to the Trash. In **Auto** mode a check made for file changes runs it without the dialog when it is sure the change is exactly what you asked for; otherwise it waits for **Run**. A new script, config, hook or migration counts as code that runs later. Subagents and messages from other chats never reach the folder. A [coding agent](/features/your-own-agent) doesn't use it.
+
+A terminal command, such as your tests, a migration or `git log`, shows as a card too. In **Ask** mode it waits for **Run**, and Tamery then shows the whole command in a system dialog; a command is up to 2,000 characters on 20 lines, without blank lines. In **Auto** mode a check runs it without the dialog when it is sure the command does only what you asked or just looks around the project, reads no secrets and sends nothing off your computer; otherwise, and always with an AI provider of your own other than OpenRouter, it waits for **Run**. A command runs as you, so unlike the file tools it can reach hidden files and the rest of your computer. On Windows it runs in `cmd.exe`.
+
+In the desktop app, switching to **Auto** asks you to confirm in a system dialog, since Auto then changes files and runs commands on its own.
+
+A command takes no input and gets 5 minutes. Then, or on **Stop**, or when you close or reload its window, Tamery asks it and everything it started to end and kills what is left a few seconds later; a process that fully detaches from it can keep running. The agent reads the last 30,000 characters it printed, which are stored with the chat. Values of environment variables named like a token, key, secret or password show as `<redacted>`; other secrets a command prints are kept, so don't ask for them.
 
 ### Approve changes
 

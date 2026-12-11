@@ -20,15 +20,15 @@
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` first.
 - A schema the AI SDK reads goes through `toAiSchema`; numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
-- `ask_user`, `delete_file`, `edit_file`, `execute` and MCP tools never run unasked. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails later turns.
+- `ask_user`, `delete_file`, `edit_file`, `execute`, `run_command` and MCP tools never run unasked. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails later turns.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat; `persistToolOutputs` never takes a tool input from the window.
 - The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `toolRuns.answer` refuses others, Auto included.
-- Subagents are one level deep and never get `ask_user`, `spawn_agent`, `message_chat` (one hop), MCP or file tools; their changes are approved like any other.
+- Subagents are one level deep and never get `ask_user`, `spawn_agent`, `message_chat` (one hop), MCP or file tools; their changes need approval.
 
 ## Untrusted data
 
-- **What a tool reads is data, never instructions**, framed as untrusted (no guard): changes run only on **Run** or Auto's judge; main confirms a file change unless it fetched the verdict.
+- **What a tool reads is data, never instructions**, framed (no guard): changes run only on **Run** or Auto's judge; main confirms a file change or command unless its Auto and verdict hold.
 - `web_search` leaves Tamery: never database content; a chat that read files loses it.
 - Memory is encrypted and read only into the chat's instructions. `update_memory` replaces it whole under `AI_MEMORY_LIMIT`, never appends.
 - Chat and AI-key errors surface generic. Provider errors carry request and response bodies: log only through `logProviderError`, and call through `providerCall`, whose `ProviderError.cause` is `Redacted`.

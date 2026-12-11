@@ -28,6 +28,7 @@ const isLegwork = (part: AppMessagePart) => {
     case 'tool-execute':
     case 'tool-message_chat':
     case 'tool-query':
+    case 'tool-run_command':
     case 'tool-spawn_agent':
     case 'tool-update_memory': {
       return false

@@ -15,6 +15,7 @@ import { AgentActivity } from '../agents/agent-activity'
 import type { CopyDatabaseRequest } from '../copy-database'
 import { pickDatabaseFile } from '../dialogs/database-file'
 import { pickSshKeyFile } from '../dialogs/ssh-key-file'
+import { Commands } from '../folders/commands'
 import { folders } from '../folders/folders'
 import { DeviceEncryption } from '../keys/device-encryption'
 import { Mcp } from '../mcp/mcp'
@@ -55,6 +56,7 @@ const fromRenderer = <A, R>(
 const makeElectron = Effect.gen(function* makeElectron() {
   const queryProcess = yield* QueryProcess
   const acp = yield* Acp
+  const { runCommand, stopCommand } = yield* Commands
 
   const queryExecutor = (dialect: Dialect) => {
     const call =
@@ -112,7 +114,12 @@ const makeElectron = Effect.gen(function* makeElectron() {
       pick: pickDatabaseFile,
     },
     deviceEncryption: yield* DeviceEncryption,
-    folders,
+    folders: {
+      ...folders,
+      runCommand: fromRenderer(runCommand),
+      setAuto: fromRenderer(folders.setAuto),
+      stopCommand,
+    },
     localDatabases: {
       find: Effect.andThen(
         loadLocalDatabases,

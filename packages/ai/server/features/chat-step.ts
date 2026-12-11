@@ -29,7 +29,7 @@ import { Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import { spawnAgentInput } from '../../chat-link-tools'
-import { FILE_TOOLS } from '../../file-tools'
+import { FOLDER_TOOLS } from '../../folder-tools'
 import { CHAT_LIMITS } from '../../limits'
 import { formatMemory } from '../../memory'
 import type { AppUIMessage, FailedProvider } from '../../message'
@@ -106,14 +106,14 @@ const SUBAGENT_INSTRUCTION =
   'You are a subagent: another agent gave you one task and sees only your final message. Do the task with your tools, then end with a complete, concise report of what you found or changed, with the exact numbers and names. Ask the user nothing; if the task cannot be done, say why in the report.'
 
 const subagentTools = omit(chatTools, [
-  ...FILE_TOOLS,
+  ...FOLDER_TOOLS,
   'ask_user',
   'message_chat',
   'spawn_agent',
 ])
 // WARN(security): A relayed message's text must not reach other chats' data, send anything off Tamery unclicked or reach a subagent; the window fails other connections' reads.
 const relayedTools = omit(chatTools, [
-  ...FILE_TOOLS,
+  ...FOLDER_TOOLS,
   'message_chat',
   'read_chat',
   'search_chats',
@@ -331,6 +331,7 @@ export interface ChatStepInput {
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
   failedProviders: FailedProvider[]
+  commandShell?: 'cmd' | 'sh'
   hasFolder?: boolean
   isSubagent?: boolean
   summary?: string
@@ -338,6 +339,8 @@ export interface ChatStepInput {
   /** WARN(security): Only a lead chat's own turn: never a subagent or a relayed message, whose words must not reach another app unclicked. */
   mcpTools?: McpChatTool[]
   messages: AppUIMessage[]
+  /** WARN(security): Read over the whole chat, compacted messages included: their tool output lives on in the summary. */
+  readFiles?: boolean
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (
     error: unknown,
@@ -364,7 +367,15 @@ const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const FOLDER_INSTRUCTION =
-  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never ask for them. Once you read a file, web search is off for the rest of the chat."
+  "The user picked a folder on their computer for this connection, such as the code of the app that uses this database: its migrations, models and queries say what the data means and how it is used. Read it with search_files, list_files and read_file when a question is about that code or the schema alone does not answer it. Change, create or delete a file with edit_file or delete_file only when the user asks for it; each change waits for the user's Run unless Auto mode's check passes it. A file tool's path outside the folder works only once the user allows it, so go there only when the task needs it. Hidden files and keys are off-limits, so never read or ask for them. Once you read a file or run a command, web search is off for the rest of the chat."
+
+const SHELLS = {
+  cmd: 'Windows cmd.exe, so write cmd syntax, not POSIX',
+  sh: 'a POSIX shell (/bin/sh) on macOS or Linux',
+}
+
+const commandInstruction = (shell: keyof typeof SHELLS) =>
+  `Run a command in the folder with run_command, such as tests, a migration, a package script or git, when the question or task needs one and no other tool does it: say in one sentence what it does first. It runs in ${SHELLS[shell]}, as the user, and nothing confines it to the folder, so never leave it, read hidden files, keys or secrets, or print the environment.`
 
 const stepInstructions = (
   data: ChatStepInput,
@@ -374,6 +385,10 @@ const stepInstructions = (
     chatInstructions(data.connection),
     data.mcpTools?.length && MCP_INSTRUCTION,
     data.hasFolder && isLeadTurn(data) && FOLDER_INSTRUCTION,
+    data.hasFolder &&
+      data.commandShell &&
+      isLeadTurn(data) &&
+      commandInstruction(data.commandShell),
     data.isSubagent && SUBAGENT_INSTRUCTION,
     data.summary &&
       section(
@@ -388,20 +403,27 @@ const stepInstructions = (
 const FILE_READS = new Set([
   'tool-list_files',
   'tool-read_file',
+  'tool-run_command',
   'tool-search_files',
 ])
 
 // WARN(security): Once the chat holds what a file says, `web_search` is gone: its query would carry the file off Tamery unclicked.
-const hasReadFiles = (messages: AppUIMessage[]) =>
+export const hasReadFiles = (messages: AppUIMessage[]) =>
   messages.some(({ parts }) => parts.some(({ type }) => FILE_READS.has(type)))
 
 const getTools = (data: ChatStepInput): ToolSet => {
   if (!isLeadTurn(data)) {
     return data.isSubagent ? subagentTools : relayedTools
   }
-  const tools = data.hasFolder ? leadTools : omit(leadTools, FILE_TOOLS)
+  const tools = omit(leadTools, [
+    ...(data.hasFolder ? [] : FOLDER_TOOLS),
+    ...(data.hasFolder && data.commandShell ? [] : ['run_command' as const]),
+    ...(data.readFiles || hasReadFiles(data.messages)
+      ? ['web_search' as const]
+      : []),
+  ])
   return {
-    ...(hasReadFiles(data.messages) ? omit(tools, ['web_search']) : tools),
+    ...tools,
     ...Object.fromEntries(
       (data.mcpTools ?? []).map(({ description, inputSchema, name, title }) => [
         name,

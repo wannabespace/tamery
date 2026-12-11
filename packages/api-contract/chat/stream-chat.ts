@@ -27,6 +27,8 @@ export const StreamChat = makeRpc('StreamChat', {
     effort: Schema.optional(chatEffort),
     failedProviders: Schema.optional(FailedAgents),
     fast: Schema.optional(Schema.Boolean),
+    /** WARN(contract): Only a build that runs commands sends its shell; without it the turn offers no `run_command`. */
+    commandShell: Schema.optional(Schema.Literals(['cmd', 'sh'])),
     hasFolder: Schema.optional(Schema.Boolean),
     localTools: LocalTools,
     messages: jsonEncoded(Schema.Array(Schema.ObjectKeyword)),

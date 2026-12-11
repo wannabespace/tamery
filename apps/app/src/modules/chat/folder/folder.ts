@@ -1,5 +1,5 @@
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
-import type { FileChange, FileChangesHost } from '@tamery/chat/file-changes'
+import type { LocalChange, LocalChangesHost } from '@tamery/chat/local-changes'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { Effect } from 'effect'
@@ -46,14 +46,17 @@ export const getFolder = (connectionResourceId: string) =>
     folders.get(connectionId)
   ).pipe(Effect.orElseSucceed(() => null))
 
-const getChange = ({ input, toolName }: FileChange) => ({
-  newText: toolName === 'edit_file' ? input.newText : null,
-  oldText: toolName === 'edit_file' ? input.oldText : null,
-  path: input.path,
-  toolName,
-})
+const getChange = ({ input, toolName }: LocalChange) =>
+  toolName === 'run_command'
+    ? { command: input.command, toolName }
+    : {
+        newText: toolName === 'edit_file' ? input.newText : null,
+        oldText: toolName === 'edit_file' ? input.oldText : null,
+        path: input.path,
+        toolName,
+      }
 
-export const fileChangesHost: FileChangesHost<never> = {
+export const localChangesHost: LocalChangesHost<never> = {
   judge: (change, { chatId, connectionResourceId }) =>
     inFolder(connectionResourceId, (folders, connectionId) =>
       folders.judge({
@@ -67,8 +70,15 @@ export const fileChangesHost: FileChangesHost<never> = {
   run: (change, { chatId, connectionResourceId }) =>
     inFolder<unknown>(connectionResourceId, (folders, connectionId) => {
       const input = { chatId, connectionId, toolCallId: change.toolCallId }
+      if (change.toolName === 'run_command') {
+        return folders.runCommand({ ...change.input, ...input })
+      }
       return change.toolName === 'delete_file'
         ? folders.delete({ ...change.input, ...input })
         : folders.edit({ ...change.input, ...input })
     }),
+  stop: ({ toolCallId }, { connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders) =>
+      folders.stopCommand(toolCallId)
+    ),
 }

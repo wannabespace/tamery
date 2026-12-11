@@ -3,6 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { ProviderFailure } from '@tamery/ai/errors'
 import * as features from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
+import type { Api } from '@tamery/api-contract/client'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 import { Headers } from 'effect/http'
@@ -112,19 +113,14 @@ const transcript = (statement: string, connectionId: string) => [
     role: 'assistant',
   },
 ]
-const judged = (change?: {
-  newText: string | null
-  oldText: string | null
-  path: string
-  toolName: 'delete_file' | 'edit_file'
-}) =>
+const judged = (change?: Parameters<Api['JudgeStatement']>[0]['change']) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('JudgeStatement'), (handler) =>
       handler({ change, chatId, toolCallId: 'call-1' }, call)
     ).pipe(Effect.provideService(Payer, payer as never))
   )
 const fileTranscript = (
-  type: 'tool-delete_file' | 'tool-edit_file',
+  type: 'tool-delete_file' | 'tool-edit_file' | 'tool-run_command',
   input: Record<string, unknown>
 ) =>
   transcript('', 'connection').map((message) =>
@@ -344,5 +340,18 @@ test("the agent's questions join its proposal, and only the user's answers are t
       proposal: 'Delete every user?',
       request: 'Add an index on users.email\nYes',
     },
+  ] as never)
+})
+
+test('a command is judged by its own text, and for desktop main only as the one stored', async () => {
+  messages = fileTranscript('tool-run_command', { command: 'npm test' })
+  const toolName = 'run_command' as const
+
+  expect(await judged({ command: 'rm -rf .', toolName })).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+  await judged({ command: 'npm test', toolName })
+
+  expect(judge.mock.calls).toMatchObject([
+    [{ additive: false, statement: 'npm test', subject: 'command' }],
   ] as never)
 })

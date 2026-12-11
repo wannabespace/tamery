@@ -63,6 +63,7 @@ export const attachChatStreamHandler = ChatRpcs.toLayerHandler(
                 chat.compactPercent ?? user.chatCompactPercent ?? null,
             },
             chatId: input.chatId,
+            commandShell: input.commandShell,
             hasFolder: input.hasFolder,
             localTools: input.localTools,
             payer,

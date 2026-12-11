@@ -32,6 +32,7 @@ const LOGGED_TOOLS = {
   query: 'query',
   read_chat: null,
   read_file: null,
+  run_command: null,
   search_chats: null,
   search_files: null,
   search_saved_queries: 'search_saved_queries',

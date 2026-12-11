@@ -25,6 +25,7 @@ mock.module('../models/own-key', () => ({
   TAMERY_ACCOUNT: 'tamery',
 }))
 mock.module('../env', () => ({ env: {} }))
+mock.module('./jev', () => ({ askJev: () => Effect.fail(new Error('down')) }))
 const { judgeStatement } = await import('./judge-statement')
 
 test('a judge out of its limit fails at once, so the next provider judges', async () => {
@@ -47,3 +48,28 @@ test('a judge out of its limit fails at once, so the next provider judges', asyn
   expect(failure).toMatchObject({ _tag: 'ProviderRefused', status: 429 })
   expect(calls).toBe(1)
 })
+
+test.each([
+  { key: { key: 'key', provider: 'claude' } },
+  { key: 'tamery' },
+] as const)(
+  'a command no Jev verdict rates waits for Run, never the fallback model: $key',
+  async ({ key }) => {
+    calls = 0
+    const verdict = await Effect.runPromise(
+      judgeStatement({
+        additive: false,
+        dialect: 'shell command',
+        key,
+        onJevUsage: () => Effect.void,
+        proposal: '',
+        request: 'Run the tests',
+        statement: 'npm test',
+        subject: 'command',
+        telemetry: {},
+      })
+    )
+    expect(verdict).toBeNull()
+    expect(calls).toBe(0)
+  }
+)

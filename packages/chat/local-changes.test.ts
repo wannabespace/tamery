@@ -6,8 +6,8 @@ import { ApiClient } from '@tamery/api-contract/client'
 import { Effect } from 'effect'
 
 import type { ToolCallClaims } from './claims'
-import type { FileChange } from './file-changes'
-import { createFileChanges, DECLINED_EDIT } from './file-changes'
+import type { LocalChange } from './local-changes'
+import { createLocalChanges, DECLINED_CHANGES } from './local-changes'
 import type { ChatToolRuns } from './tool-runs'
 
 let mode: 'ask' | 'auto' = 'ask'
@@ -15,7 +15,7 @@ let lost = new Set<string>()
 const decided = new Set<string>()
 const judged: string[] = []
 const run = mock(() => Effect.succeed({ saved: true }))
-let judge = (_change: FileChange) =>
+let judge = (_change: LocalChange) =>
   Effect.succeed({ autoRun: true, judge: 'fallback' as const })
 
 const claims = {
@@ -25,12 +25,14 @@ const claims = {
     !decided.has(toolCallId) && !!decided.add(toolCallId),
   isDecided: (toolCallId: string) => decided.has(toolCallId),
 } as unknown as ToolCallClaims
+let turn = new AbortController()
+const stopped: string[] = []
 const toolRuns = {
   isStopped: () => false,
-  signal: () => new AbortController().signal,
+  signal: () => turn.signal,
 } as unknown as ChatToolRuns<never>
 
-const fileChanges = createFileChanges({
+const localChanges = createLocalChanges({
   approvalMode: () => mode,
   capture: () => {},
   claims,
@@ -41,6 +43,10 @@ const fileChanges = createFileChanges({
         return judge(change)
       }),
     run,
+    stop: (change) =>
+      Effect.sync(() => {
+        stopped.push(change.toolCallId)
+      }),
   },
   toolRuns,
 })
@@ -59,7 +65,7 @@ const open = (toolCallId: string) => {
       input: { newText: 'b', oldText: 'a', path: 'a.sql' },
       toolCallId,
       toolName: 'edit_file',
-    } satisfies FileChange,
+    } as LocalChange,
     chat,
     connectionResourceId: 'resource',
     transcript: [],
@@ -73,7 +79,7 @@ const runEffect = <A>(effect: Effect.Effect<A, never, ApiClient>) =>
 const decide = (
   decision: ReturnType<typeof open>['decision'],
   approved: boolean
-) => runEffect(fileChanges.decide({ ...decision, approved }))
+) => runEffect(localChanges.decide({ ...decision, approved }))
 
 test('a declined change runs nothing, and a later Run on it neither', async () => {
   run.mockClear()
@@ -83,7 +89,7 @@ test('a declined change runs nothing, and a later Run on it neither', async () =
   expect(run).not.toHaveBeenCalled()
   expect(answers).toEqual([
     {
-      errorText: DECLINED_EDIT,
+      errorText: DECLINED_CHANGES.edit_file,
       state: 'output-error',
       tool: 'edit_file',
       toolCallId: 'declined',
@@ -115,13 +121,13 @@ test('Auto runs a change only on a passing verdict, once', async () => {
   run.mockClear()
   mode = 'auto'
   judge = () => Effect.succeed({ autoRun: false, judge: 'fallback' })
-  await runEffect(fileChanges.autoApprove(open('unsure').decision))
+  await runEffect(localChanges.autoApprove(open('unsure').decision))
   expect(run).not.toHaveBeenCalled()
   judge = () => Effect.succeed({ autoRun: true, judge: 'fallback' })
   const { decision } = open('wanted')
   await Promise.all([
-    runEffect(fileChanges.autoApprove(decision)),
-    runEffect(fileChanges.autoApprove(decision)),
+    runEffect(localChanges.autoApprove(decision)),
+    runEffect(localChanges.autoApprove(decision)),
   ])
   expect(run).toHaveBeenCalledTimes(1)
   mode = 'ask'
@@ -135,13 +141,55 @@ test('a verdict landing after a switch to Ask waits for Run', async () => {
       mode = 'ask'
       return { autoRun: true, judge: 'fallback' as const }
     })
-  await runEffect(fileChanges.autoApprove(open('switched').decision))
+  await runEffect(localChanges.autoApprove(open('switched').decision))
   expect(run).not.toHaveBeenCalled()
   expect(decided.has('switched')).toBe(false)
+  expect(stopped).toContain('switched')
+})
+
+test('Stop ends a running command in main and answers with what it printed', async () => {
+  const printed = Promise.withResolvers<unknown>()
+  run.mockImplementationOnce((() =>
+    Effect.promise(() => printed.promise)) as never)
+  const { answers, decision } = open('command')
+  const deciding = decide(
+    {
+      ...decision,
+      change: {
+        input: { command: 'npm test' },
+        toolCallId: 'command',
+        toolName: 'run_command',
+      },
+    },
+    true
+  )
+  await Bun.sleep(5)
+  turn.abort()
+  turn = new AbortController()
+  expect(stopped).toContain('command')
+  printed.resolve({
+    exitCode: null,
+    output: 'ran 3 tests',
+    stoppedBy: 'user',
+    truncated: false,
+  })
+  await deciding
+  expect(answers).toEqual([
+    {
+      output: {
+        exitCode: null,
+        output: 'ran 3 tests',
+        stoppedBy: 'user',
+        truncated: false,
+      },
+      tool: 'run_command',
+      toolCallId: 'command',
+    },
+  ])
 })
 
 test('Ask mode never asks the judge', async () => {
   judged.length = 0
-  await runEffect(fileChanges.autoApprove(open('asked').decision))
+  await runEffect(localChanges.autoApprove(open('asked').decision))
   expect(judged).toEqual([])
 })

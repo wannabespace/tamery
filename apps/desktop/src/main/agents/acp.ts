@@ -23,13 +23,13 @@ import type { IpcMainInvokeEvent } from 'electron'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import { Mcp } from '../mcp/mcp'
+import { readShellEnv } from '../shell-env'
 import type { AcpAgent } from './acp-agents'
 import {
   confirmNewAgent,
   findAgent,
   listAgents,
   presetAgent,
-  readShellEnv,
   rememberPresets,
   removeAgent,
   saveAgent,

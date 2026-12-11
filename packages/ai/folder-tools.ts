@@ -1,13 +1,20 @@
-import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/ai/mcp'
+import {
+  UNTRUSTED_COMMAND_NOTE,
+  UNTRUSTED_FILE_NOTE,
+} from '@tamery/shared/ai/mcp'
 import { tool } from 'ai'
 import { Schema } from 'effect'
 
 import { toAiSchema } from './ai-schema'
 
-const asFileData = ({ output }: { output: unknown }) => ({
-  type: 'text' as const,
-  value: `${UNTRUSTED_FILE_NOTE}\n${JSON.stringify(output)}`,
-})
+const asData =
+  (note: string) =>
+  ({ output }: { output: unknown }) => ({
+    type: 'text' as const,
+    value: `${note}\n${JSON.stringify(output)}`,
+  })
+
+const asFileData = asData(UNTRUSTED_FILE_NOTE)
 
 const path = Schema.String.annotate({
   description:
@@ -25,7 +32,7 @@ const contains = Schema.NullOr(Schema.String).annotate({
 })
 
 /** WARN(security): Offered only to a lead turn of a window with a folder: a subagent or another chat's message never reads the user's files. */
-export const fileTools = {
+export const folderTools = {
   delete_file: tool({
     description:
       "Delete a file, never a folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. Only when the user asks for it.",
@@ -72,6 +79,20 @@ export const fileTools = {
     ),
     toModelOutput: asFileData,
   }),
+  run_command: tool({
+    description:
+      "Run one shell command on the user's computer, in their folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. It is up to 2,000 characters on 20 lines, gets no input and is stopped after 5 minutes (stoppedBy timeout), so never start a server, a watcher, a background job or anything that asks a question. Only the last 30,000 characters it prints come back, with secrets from the environment redacted.",
+    inputSchema: toAiSchema(Schema.Struct({ command: Schema.String })),
+    outputSchema: toAiSchema(
+      Schema.Struct({
+        exitCode: Schema.NullOr(Schema.Finite),
+        output: Schema.String,
+        stoppedBy: Schema.NullOr(Schema.Literals(['timeout', 'user'])),
+        truncated: Schema.Boolean,
+      })
+    ),
+    toModelOutput: asData(UNTRUSTED_COMMAND_NOTE),
+  }),
   search_files: tool({
     description:
       'Find the lines that contain a text, in any letter case, across a folder: a table or column name, a function. At most 200, marked truncated when there are more.',
@@ -96,16 +117,19 @@ export const fileTools = {
   }),
 }
 
-export const FILE_TOOLS = [
+export const FOLDER_TOOLS = [
   'delete_file',
   'edit_file',
   'list_files',
   'read_file',
+  'run_command',
   'search_files',
-] as const satisfies (keyof typeof fileTools)[]
+] as const satisfies (keyof typeof folderTools)[]
 
-export const isFileTool = (toolName: string) =>
-  Object.hasOwn(fileTools, toolName)
+export const isFolderTool = (toolName: string) =>
+  Object.hasOwn(folderTools, toolName)
 
-export const isFileChange = (toolName: string) =>
-  toolName === 'delete_file' || toolName === 'edit_file'
+export const isLocalChange = (toolName: string) =>
+  toolName === 'delete_file' ||
+  toolName === 'edit_file' ||
+  toolName === 'run_command'

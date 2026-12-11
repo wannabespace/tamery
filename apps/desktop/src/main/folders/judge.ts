@@ -1,3 +1,4 @@
+import type { Api } from '@tamery/api-contract/client'
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { env } from '@tamery/cli/src/env'
 import { RPC_PATH } from '@tamery/shared/net/ports'
@@ -6,17 +7,14 @@ import { Effect } from 'effect'
 import { RpcClient } from 'effect/rpc'
 import { app } from 'electron'
 
-export interface FileChange {
-  newText: string | null
-  oldText: string | null
-  path: string
-  toolName: 'delete_file' | 'edit_file'
-}
+export type LocalChange = NonNullable<
+  Parameters<Api['JudgeStatement']>[0]['change']
+>
 
 /** WARN(security): Main asks the api at its own build's address and binds the change, so a window can neither fake a verdict nor swap the change. */
 export const judgeChange = Effect.fn(
   function* judgeChange(input: {
-    change: FileChange
+    change: LocalChange
     chatId: string
     token: string
     toolCallId: string

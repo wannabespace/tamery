@@ -4,7 +4,14 @@ import Store from 'electron-store'
 export type DesktopCapture =
   | {
       event: 'ai_chat_file_change_confirmed'
-      properties: { confirmed: boolean; tool: 'delete_file' | 'edit_file' }
+      properties: {
+        confirmed: boolean
+        tool: 'delete_file' | 'edit_file' | 'run_command'
+      }
+    }
+  | {
+      event: 'ai_chat_auto_mode_confirmed'
+      properties: { confirmed: boolean }
     }
   | {
       event: 'ai_chat_folder_outside_decided'

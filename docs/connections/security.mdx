@@ -54,7 +54,7 @@ Query history, the query logger, and your Navigator, tab and table layout stay i
 
 AI requests go through our servers to external model providers, except a coding agent's. Tamery does not train AI models on your data. What each feature sends:
 
-- **[AI chat](/features/ai-assistant):** your messages, schema and [memory](/features/ai-assistant#memory), and the rows of read-only queries it runs on its own (at most 200 rows and about 60 KB per query, also stored encrypted with the chat). Depending on your request, also saved query SQL, connection names and engines, other chats, a column's most frequent values, query plans, results of changes you run, rows from your other connections, a local skill's instructions and, with a [folder](/features/ai-assistant#files-on-your-computer) picked, the text and names of its files and of folders outside it you allow. A long chat is summarized, resending earlier messages. It sees only the names of [safe storage](/account/safe-storage) entries, never their values.
+- **[AI chat](/features/ai-assistant):** your messages, schema and [memory](/features/ai-assistant#memory), and the rows of read-only queries it runs on its own (at most 200 rows and about 60 KB per query, also stored encrypted with the chat). Depending on your request, also saved query SQL, connection names and engines, other chats, a column's most frequent values, query plans, results of changes you run, rows from your other connections, a local skill's instructions and, with a [folder](/features/ai-assistant#files-on-your-computer) picked, the text and names of its files and of folders outside it you allow, and the output of commands it runs. A long chat is summarized, resending earlier messages. It sees only the names of [safe storage](/account/safe-storage) entries, never their values.
 - **Edit with AI**, **Fix with AI** and completions: the editor's text, your request, attached screenshots and the schema. **Fix with AI** also sends the database's error, which can contain row values.
 - **AI filters:** the table's columns.
 
@@ -73,6 +73,8 @@ All files of your latest message are sent, plus those of the two before it while
 The chat changes data or schema only after you click **Run**.
 
 In **Auto** approval mode, an AI model on your providers (never a custom endpoint) checks the statement against your request and the agent's previous message, and runs it only if it does just what you asked; it can be wrong. Statements using safe storage or longer than 4,000 characters always wait for **Run**.
+
+The same check covers file changes and [terminal commands](/features/ai-assistant#files-on-your-computer); in the desktop app Auto for them turns on only after you confirm it in a system dialog, and a command runs unreviewed only when Tamery's own check is sure, never on a fallback model. A command runs as you, with your files and credentials, so one you approve isn't confined to the folder. Values of environment variables named like a token, key, secret or password are replaced by `<redacted>` in its output before the agent sees it.
 
 Coding agents connected through [MCP](/mcp/overview#connection-access) read and change data within the access you grant, and the results enter the agent's context.
 

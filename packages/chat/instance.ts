@@ -13,7 +13,7 @@ import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Stream } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
-import type { FileChange } from './file-changes'
+import type { LocalChange } from './local-changes'
 import type { ChatToolRuns } from './tool-runs'
 
 type StreamChatPayload = Parameters<Api['StreamChat']>[0]
@@ -50,7 +50,9 @@ export interface ChatSend {
 }
 
 export interface ChatInstanceHost<R> {
-  local: () => Promise<Pick<StreamChatPayload, 'hasFolder' | 'localTools'>>
+  local: () => Promise<
+    Pick<StreamChatPayload, 'commandShell' | 'hasFolder' | 'localTools'>
+  >
   modelPick: (model?: string) => ChatSend['pick']
   onError?: ChatOnErrorCallback
   onFinish?: ChatOnFinishCallback<AppUIMessage>
@@ -79,7 +81,7 @@ export const createChatInstance = <R>({
     transcript: AppUIMessage[]
   }) => Effect.Effect<void, unknown, R | ApiClient>
   autoApproveFile: (input: {
-    change: FileChange
+    change: LocalChange
     chat: Chat<AppUIMessage>
     connectionResourceId: string
     transcript: AppUIMessage[]
@@ -113,7 +115,8 @@ export const createChatInstance = <R>({
       if (
         !toolCall.dynamic &&
         (toolCall.toolName === 'delete_file' ||
-          toolCall.toolName === 'edit_file')
+          toolCall.toolName === 'edit_file' ||
+          toolCall.toolName === 'run_command')
       ) {
         void host.runtime.runPromise(
           autoApproveFile({

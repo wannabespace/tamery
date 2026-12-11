@@ -1,7 +1,4 @@
-import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
-import process from 'node:process'
-import { promisify } from 'node:util'
 
 import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
 import { spawn } from 'cross-spawn'
@@ -124,49 +121,10 @@ export const removeAgent = (agentId: string) =>
     listAgents().filter(({ id }) => id !== agentId)
   )
 
-const SHELL_ENV_MS = 10_000
-const ENV_MARK = '_TAMERY_SHELL_ENV_'
-
-// WARN(engine): A Dock-opened app has no shell PATH and version managers set it in `.zshrc`; rc files print anything, so only text between the marks counts, one line per value.
-export const readShellEnv = Effect.fn(function* readShellEnv() {
-  if (process.platform === 'win32') {
-    return process.env
-  }
-  const output = yield* Effect.tryPromise(() =>
-    promisify(execFile)(
-      process.env.SHELL || '/bin/sh',
-      [
-        '-ilc',
-        `command printf %s ${ENV_MARK}; command env; command printf %s ${ENV_MARK}`,
-      ],
-      {
-        env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' },
-        timeout: SHELL_ENV_MS,
-      }
-    )
-  ).pipe(
-    Effect.map(({ stdout }) => stdout),
-    Effect.orElseSucceed(() => '')
-  )
-  const [, printed] = output.split(ENV_MARK)
-  if (!printed) {
-    return process.env
-  }
-  return Object.fromEntries(
-    printed.split('\n').flatMap((line) => {
-      const at = line.indexOf('=')
-      return at > 0 ? [[line.slice(0, at), line.slice(at + 1)]] : []
-    })
-  )
-})
-
 // WARN(engine): cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
 export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
   spawn(agent.command, agent.args, {
     cwd: homedir(),
-    // WARN(security): The agent gets the login shell's env minus `ELECTRON_*`: never add a Tamery secret to it.
-    env: Object.fromEntries(
-      Object.entries(env).filter(([key]) => !key.startsWith('ELECTRON_'))
-    ),
+    env,
     stdio: 'pipe',
   })

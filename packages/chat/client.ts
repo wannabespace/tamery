@@ -6,10 +6,10 @@ import type { ChatApprovalHost } from './auto-approval'
 import { createAutoApproval } from './auto-approval'
 import type { UnreachableReason } from './claims'
 import { createToolCallClaims } from './claims'
-import type { FileChangesHost } from './file-changes'
-import { createFileChanges } from './file-changes'
 import type { ChatInstanceData, ChatInstanceHost } from './instance'
 import { createChatInstance } from './instance'
+import type { LocalChangesHost } from './local-changes'
+import { createLocalChanges } from './local-changes'
 import { createChatSession } from './session'
 import type { ChatToolHost } from './tool-runs'
 import { createChatToolRuns } from './tool-runs'
@@ -20,7 +20,7 @@ export type ChatHost<R> = ChatToolHost<R> &
     cachedChats?: number
     instance: (data: ChatInstanceData) => Omit<ChatInstanceHost<R>, 'runtime'>
     runtime: ChatInstanceHost<R>['runtime']
-    files: FileChangesHost<R> | null
+    files: LocalChangesHost<R> | null
     unreachableReason: UnreachableReason
   }
 
@@ -42,7 +42,7 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
   const toolRuns = createChatToolRuns({ claims: toolCallClaims, host })
   const { autoApprovalsStore, autoApprove, getJudgedVerdict } =
     createAutoApproval({ claims: toolCallClaims, host, toolRuns })
-  const fileChanges = createFileChanges({
+  const localChanges = createLocalChanges({
     approvalMode: host.approvalMode,
     capture: host.capture,
     claims: toolCallClaims,
@@ -75,7 +75,7 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
     }
     const created = createChatInstance({
       autoApprove,
-      autoApproveFile: fileChanges.autoApprove,
+      autoApproveFile: localChanges.autoApprove,
       data,
       host: { ...host.instance(data), runtime: host.runtime },
       toolRuns,
@@ -98,7 +98,7 @@ export const createChatClient = <R>(host: ChatHost<R>) => {
   return {
     autoApprovalsStore,
     decidedElsewhereStore,
-    fileChanges,
+    localChanges,
     getChatInstance,
     getJudgedVerdict,
     heldToolCallsStore,

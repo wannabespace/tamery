@@ -367,6 +367,7 @@ const changeText = Effect.fn(function* changeText(
 })
 
 export const files = {
+  open: openFolder,
   delete: Effect.fn(function* deleteFile(
     folder: Folder,
     input: { path: string },

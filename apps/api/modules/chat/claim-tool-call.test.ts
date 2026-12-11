@@ -63,7 +63,8 @@ const claim = (
   toolName: string,
   byUser: boolean,
   windowId = '0190a000-0000-7000-8000-000000000002',
-  files?: boolean
+  files?: boolean,
+  commands?: boolean
 ) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('ClaimToolCall'), (handler) =>
@@ -71,6 +72,7 @@ const claim = (
         {
           byUser,
           chatId: '0190a000-0000-7000-8000-000000000001',
+          commands,
           files,
           toolCallId: 'call-1',
           toolName,
@@ -95,6 +97,15 @@ test('a window too old for file tools never takes a file call, so it cannot refu
     await Promise.all(tools.map((tool) => claim(tool, true, undefined, true)))
   ).toEqual([true, true, true])
   expect(claims).toHaveLength(3)
+})
+
+test('a window too old for commands never takes a command, even one with file tools', async () => {
+  stopped = false
+  claims.length = 0
+
+  expect(await claim('run_command', true, undefined, true)).toBe(false)
+  expect(await claim('run_command', true, undefined, true, true)).toBe(true)
+  expect(claims).toHaveLength(1)
 })
 
 test('after Stop only the user takes a change or a question, while a read is still claimed', async () => {

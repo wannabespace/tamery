@@ -1,5 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
-import type { FileChange } from '@tamery/chat/file-changes'
+import type { LocalChange } from '@tamery/chat/local-changes'
 import type { FileUIPart } from 'ai'
 import { Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
@@ -18,7 +18,7 @@ import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
 import type { WaitingCall } from '../tools/waiting-calls'
-import { fileChanges, useChatCore } from './chat-client'
+import { localChanges, useChatCore } from './chat-client'
 import { deliverMessage } from './deliver'
 import { mentionPart } from './message-parts'
 
@@ -116,18 +116,18 @@ export const useChatSession = ({
     compaction: chat?.compaction ?? null,
     decide: {
       ...coreDecide,
-      file: (data: { approved: boolean; change: FileChange }) =>
+      file: (data: { approved: boolean; change: LocalChange }) =>
         runtime.runPromise(
-          fileChanges.decide({
+          localChanges.decide({
             ...data,
             chat: instance,
             connectionResourceId,
             transcript: proceed(),
           })
         ),
-      fileAuto: (change: FileChange) =>
+      fileAuto: (change: LocalChange) =>
         runtime.runPromise(
-          fileChanges.autoApprove({
+          localChanges.autoApprove({
             change,
             chat: instance,
             connectionResourceId,

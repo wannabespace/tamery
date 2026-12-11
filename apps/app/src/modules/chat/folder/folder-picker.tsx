@@ -69,7 +69,7 @@ const ChatFolder = ({ connectionId }: { connectionId: string }) => {
           <HugeiconsIcon icon={Folder01Icon} strokeWidth={2} />
         </TooltipTrigger>
         <TooltipContent side="top">
-          Choose a folder the agent can read
+          Choose a folder the agent can work in
         </TooltipContent>
       </Tooltip>
     )
