@@ -6,10 +6,11 @@ import { toError } from '@tamery/shared/utils'
 import { Effect, Result, Schedule } from 'effect'
 
 import { Api } from '../api'
+import { Vault } from '../vault'
 import type { Approver } from './handlers'
 import { hostKeys } from './host-keys'
 import { machineIdentity } from './identity'
-import { holdLink, linkKeys } from './link'
+import { holdLink } from './link'
 import { serveMachine } from './server'
 
 const REGISTER_INTERVAL_MS = 5 * 60 * 1000
@@ -35,16 +36,20 @@ export const startMachine = Effect.fn(function* startMachine({
   userId,
 }: MachineOptions) {
   const api = yield* Api
+  const vault = yield* Vault
   yield* installSshTunnels(hostKeys.confirm)
   confineDuckdbFiles()
   confineSqliteFiles()
   const id = machineIdentity.get()
-  const keys = linkKeys.get()
+  // WARN(engine): An unreadable link key turns off only the link; this computer and \`--public-url\` still reach the machine.
+  const linkKeys = yield* Effect.result(vault.linkKey)
+  const keys = Result.isSuccess(linkKeys) ? linkKeys.success : null
   yield* Effect.addFinalizer(() =>
     Effect.andThen(Transactions, (transactions) => transactions.reset)
   )
   const server = yield* serveMachine({
-    machine: { approver, id, linkKey: keys.publicKey, name, userId },
+    linkKey: keys?.publicKey ?? null,
+    machine: { approver, id, name, userId },
     port,
     publicUrl,
   })
@@ -72,9 +77,14 @@ export const startMachine = Effect.fn(function* startMachine({
     )
   )
   // WARN(race): After the first registration, since the API links only a machine registered to this account.
-  yield* Effect.forkScoped(holdLink({ answer: server.answerRpc, id, keys }))
+  if (keys && server.answerLink) {
+    yield* Effect.forkScoped(holdLink({ answer: server.answerLink, id, keys }))
+  }
   return {
     id,
+    linkError: Result.isFailure(linkKeys)
+      ? toError(linkKeys.failure).message
+      : null,
     registerError,
     url,
   }

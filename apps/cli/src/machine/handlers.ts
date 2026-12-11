@@ -13,10 +13,10 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
-import { MACHINE_LINK_HOST, machineLink } from '@tamery/shared/machine-link'
+import { machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
-import { Context, Effect, Result } from 'effect'
+import { Clock, Context, Effect, Result } from 'effect'
 
 import { Analytics } from '../analytics'
 import { Api } from '../api'
@@ -41,7 +41,8 @@ export class ThisMachine extends Context.Service<
   {
     readonly approver: Approver
     readonly id: string
-    readonly linkKey: Uint8Array
+    /** WARN(security): Set only for requests the link carries, never from anything in the request. */
+    readonly linkKey: string | null
     readonly name: string
     /** WARN(security): Never built from the Host header's port, which a relay on another loopback port picks. */
     readonly origin: (host: string | null) => string
@@ -50,6 +51,8 @@ export class ThisMachine extends Context.Service<
 >()('cli/ThisMachine') {}
 
 const UNNAMED_BROWSER = 'A browser'
+const OFFER_MS = 2 * 60 * 1000
+const MAX_OFFERS = 16
 
 const loadLocalDatabases = () =>
   import('@tamery/connection/local-databases/find')
@@ -63,6 +66,28 @@ export const machineHandlers = MachineRpcs.toLayer(
     const connections = yield* Connections
     const machine = yield* ThisMachine
     const updates = yield* Updates
+    const offers = new Map<string, { expires: number; machineNonce: string }>()
+
+    const getPairingCode = Effect.fn(function* getPairingCode(
+      browserNonce: string
+    ) {
+      if (!machine.linkKey) {
+        return challenge.getUserCode(browserNonce)
+      }
+      const now = yield* Clock.currentTimeMillis
+      const commitment = machineLink.commitment(browserNonce)
+      const offer = offers.get(commitment)
+      offers.delete(commitment)
+      if (!offer || offer.expires <= now) {
+        return yield* new PairingDeclined()
+      }
+      return machineLink.pairingCode({
+        browserNonce,
+        machineId: machine.id,
+        machineKey: machine.linkKey,
+        machineNonce: offer.machineNonce,
+      })
+    })
 
     const getInfo = Effect.gen(function* getInfo() {
       return {
@@ -139,6 +164,24 @@ export const machineHandlers = MachineRpcs.toLayer(
           )
         }),
       ListLocalSkills: () => Effect.promise(() => localSkills.list()),
+      OfferPairing: (input) =>
+        Effect.gen(function* offerPairing() {
+          const now = yield* Clock.currentTimeMillis
+          for (const [commitment, { expires }] of offers) {
+            if (expires <= now) {
+              offers.delete(commitment)
+            }
+          }
+          if (offers.size >= MAX_OFFERS || machine.approver.isFull()) {
+            return yield* new PairingDeclined()
+          }
+          const machineNonce = machineKey.nonce()
+          offers.set(input.commitment, {
+            expires: now + OFFER_MS,
+            machineNonce,
+          })
+          return { machineNonce }
+        }),
       PairBrowser: (input) =>
         Effect.gen(function* pairBrowser() {
           if (input.userId !== machine.userId) {
@@ -171,13 +214,8 @@ export const machineHandlers = MachineRpcs.toLayer(
             return yield* new OtherAccount()
           }
           const label = input.label || UNNAMED_BROWSER
-          const allowed = yield* machine.approver.ask({
-            code:
-              headers.get('host') === MACHINE_LINK_HOST
-                ? machineLink.code(input.browserNonce, machine.linkKey)
-                : challenge.getUserCode(input.browserNonce),
-            label,
-          })
+          const code = yield* getPairingCode(input.browserNonce)
+          const allowed = yield* machine.approver.ask({ code, label })
           yield* analytics.capture('machine_pair_answered', { allowed })
           if (!allowed) {
             log.info(`Did not allow ${paint.bold(label)}.`)

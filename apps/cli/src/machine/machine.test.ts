@@ -15,6 +15,7 @@ import process from 'node:process'
 
 import { createORPCClient, isDefinedError, safe } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
+import type { LinkCommand } from '@tamery/api-contract/machines/schemas'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
@@ -27,11 +28,9 @@ import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
 import type { LinkFrame, LinkRequest } from '@tamery/shared/machine-link'
 import {
-  createLinkAnswerer,
-  createLinkFetch,
-  MACHINE_LINK_HOST,
   machineLink,
-  machineLinkOrigin,
+  makeLinkAnswerer,
+  makeLinkFetch,
 } from '@tamery/shared/machine-link'
 import { RPC_PATH } from '@tamery/shared/net/ports'
 import { SafeURL } from '@tamery/shared/net/safe-url'
@@ -42,6 +41,7 @@ import {
 } from '@tamery/shared/rpc'
 import type { RpcProtocolOptions } from '@tamery/shared/rpc/client'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
+import type { Cause } from 'effect'
 import {
   Deferred,
   Effect,
@@ -61,7 +61,8 @@ import { MachineRpcs } from './rpcs'
 const WEB_URL = 'https://app.tamery.test'
 const USER_ID = 'user-1'
 const MACHINE_ID = '0190a1b2-0000-7000-8000-0000000000ff'
-const pairedLinkKeys = machineLink.keyPair()
+const linkKeys = machineLink.keyPair()
+const LINK_KEY = machineLink.encodeKey(linkKeys.publicKey)
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tamery-machine-'))
 // WARN(engine): The key file keeps the tests off the real keychain, and HOME would not, since the test runner fixes `os.homedir()`.
 Object.assign(process.env, {
@@ -214,7 +215,7 @@ const { Connections } = await import('./connections')
 const { Duckdb } = await import('./duckdb')
 const { Analytics } = await import('../analytics')
 const { Api } = await import('../api')
-const { holdLink, linkKeys } = await import('./link')
+const { holdLink } = await import('./link')
 const { Keychain } = await import('../keychain')
 const { LocalAccount } = await import('../local-account')
 const { Updates } = await import('../update-check')
@@ -261,10 +262,10 @@ confineSqliteFiles()
 const scope = Scope.makeUnsafe()
 const server = await runtime.runPromise(
   serveMachine({
+    linkKey: LINK_KEY,
     machine: {
       approver: approvals,
       id: MACHINE_ID,
-      linkKey: pairedLinkKeys.publicKey,
       name: 'test-box',
       userId: USER_ID,
     },
@@ -370,6 +371,57 @@ const expectError = async (call: Promise<unknown>, tag: string) => {
   return error
 }
 
+const answerLink = (request: Request) => {
+  if (!server.answerLink) {
+    throw new Error('The machine has no link')
+  }
+  return server.answerLink(request)
+}
+
+const answerMachine = () =>
+  makeLinkAnswerer({
+    answer: answerLink,
+    keyPair: linkKeys,
+    machineId: MACHINE_ID,
+  })
+
+const linkFetch = (
+  key: string,
+  answerer: ReturnType<typeof makeLinkAnswerer>
+) =>
+  Effect.runSync(
+    makeLinkFetch({ machineId: MACHINE_ID, machineKey: key, relay: answerer })
+  )
+
+const linkClient = (fetch: ReturnType<typeof linkFetch>) => {
+  const client = machineClient({ headers: Effect.succeed({ origin: WEB_URL }) })
+  return {
+    OfferPairing: (input: { commitment: string }) =>
+      client
+        .OfferPairing(input)
+        .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+    PairBrowser: (input: Parameters<typeof client.PairBrowser>[0]) =>
+      client
+        .PairBrowser(input)
+        .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+  }
+}
+
+const pairOverLink = (
+  client: ReturnType<typeof linkClient>,
+  browserNonce: string
+) => {
+  browserNonces.add(`${machineLink.origin(MACHINE_ID)} ${browserNonce}`)
+  return Effect.runPromise(
+    client.PairBrowser({
+      browserNonce,
+      label: 'Linked browser',
+      nonce: machineKey.nonce(),
+      userId: USER_ID,
+    })
+  )
+}
+
 let paired: Awaited<ReturnType<typeof pair>>
 
 beforeAll(async () => {
@@ -397,10 +449,20 @@ describe('requests', () => {
 
   test('a direct request cannot pass as one from the link', async () => {
     const response = await fetch(`${machineUrl}/rpc`, {
-      headers: { host: MACHINE_LINK_HOST },
+      headers: { host: 'link.tamery.invalid' },
       method: 'POST',
     })
     expect(response.status).toBe(421)
+  })
+
+  test('the link serves only the machine RPC, never legacy oRPC', async () => {
+    const response = await answerLink(
+      new Request('http://link.tamery.invalid/rpc/greetMachine', {
+        body: '{}',
+        method: 'POST',
+      })
+    )
+    expect(response.status).toBe(404)
   })
 
   test('a defect answers a constant message, never its own text', async () => {
@@ -598,45 +660,80 @@ describe('pairing', () => {
     expect(request?.question).toContain(challenge.getUserCode(browserNonce))
   })
 
-  test('a browser pairing over the link sees the code bound to the machine key', async () => {
+  test('over the link both sides show a code bound to both nonces and the machine key', async () => {
     const browserNonce = machineKey.nonce()
-    browserNonces.add(`${machineLinkOrigin(MACHINE_ID)} ${browserNonce}`)
-    const answerer = createLinkAnswerer({
-      answer: server.answerRpc,
-      keyPair: pairedLinkKeys,
-    })
-    const linkFetch = createLinkFetch({
-      machineKey: pairedLinkKeys.publicKey,
-      relay: async function* relay(request, signal) {
-        const frames: LinkFrame[] = []
-        await answerer(
-          request,
-          (frame) => {
-            frames.push(frame)
-            return Promise.resolve()
-          },
-          signal
-        )
-        yield* frames
-      },
-    })
+    const client = linkClient(linkFetch(LINK_KEY, answerMachine()))
+    const { machineNonce } = await Effect.runPromise(
+      client.OfferPairing({ commitment: machineLink.commitment(browserNonce) })
+    )
     const [pairing, request] = await Promise.all([
-      Effect.runPromise(
-        machineClient({ headers: Effect.succeed({ origin: WEB_URL }) })
-          .PairBrowser({
-            browserNonce,
-            label: 'Linked browser',
-            nonce: machineKey.nonce(),
-            userId: USER_ID,
-          })
-          .pipe(Effect.provideService(FetchHttpClient.Fetch, linkFetch))
-      ),
+      pairOverLink(client, browserNonce),
       answer(true),
     ])
-    expect(pairing.info).toMatchObject({ name: 'test-box' })
+    expect(pairing.info).toMatchObject({ id: MACHINE_ID, name: 'test-box' })
     expect(request?.question).toContain(
-      machineLink.code(browserNonce, pairedLinkKeys.publicKey)
+      machineLink.pairingCode({
+        browserNonce,
+        machineId: MACHINE_ID,
+        machineKey: LINK_KEY,
+        machineNonce,
+      })
     )
+  })
+
+  test('a relay that swaps the machine key shows the browser another code', async () => {
+    const relayKeys = machineLink.keyPair()
+    const relayKey = machineLink.encodeKey(relayKeys.publicKey)
+    const toMachine = linkFetch(LINK_KEY, answerMachine())
+    const relayAsMachine = makeLinkAnswerer({
+      answer: (forwarded) => toMachine(forwarded),
+      keyPair: relayKeys,
+      machineId: MACHINE_ID,
+    })
+    const client = linkClient(linkFetch(relayKey, relayAsMachine))
+    const browserNonce = machineKey.nonce()
+    const { machineNonce } = await Effect.runPromise(
+      client.OfferPairing({ commitment: machineLink.commitment(browserNonce) })
+    )
+    const browserCode = machineLink.pairingCode({
+      browserNonce,
+      machineId: MACHINE_ID,
+      machineKey: relayKey,
+      machineNonce,
+    })
+    const [declined, request] = await Promise.all([
+      expectError(pairOverLink(client, browserNonce), 'PairingDeclined'),
+      answer(false),
+    ])
+    expect(declined).toBeDefined()
+    expect(request?.question).toContain(
+      machineLink.pairingCode({
+        browserNonce,
+        machineId: MACHINE_ID,
+        machineKey: LINK_KEY,
+        machineNonce,
+      })
+    )
+    expect(request?.question).not.toContain(browserCode)
+  })
+
+  test('over the link a pairing needs the nonce committed first, and only once', async () => {
+    const client = linkClient(linkFetch(LINK_KEY, answerMachine()))
+    await expectError(
+      pairOverLink(client, machineKey.nonce()),
+      'PairingDeclined'
+    )
+    const browserNonce = machineKey.nonce()
+    await Effect.runPromise(
+      client.OfferPairing({ commitment: machineLink.commitment(browserNonce) })
+    )
+    await expectError(
+      pairOverLink(client, machineKey.nonce()),
+      'PairingDeclined'
+    )
+    await Promise.all([pairOverLink(client, browserNonce), answer(true)])
+    await expectError(pairOverLink(client, browserNonce), 'PairingDeclined')
+    expect(approvals.waiting()).toHaveLength(0)
   })
 
   test('a browser signed in to another account is refused before anyone is asked', async () => {
@@ -1303,80 +1400,82 @@ describe('vault', () => {
   })
 })
 
-type Command =
-  | { kind: 'cancel'; relayId: string }
-  | { kind: 'request'; request: LinkRequest }
-
 const startLinkWith = (respond: (request: Request) => Promise<Response>) =>
   Effect.gen(function* startLink() {
-    const linkCommands = yield* Queue.unbounded<Command>()
+    const linkCommands = yield* Queue.unbounded<
+      typeof LinkCommand.Type,
+      Cause.Done
+    >()
     const pushes = yield* Queue.unbounded<{
-      frames: readonly LinkFrame[]
-      refused: boolean
+      frames: readonly (typeof LinkFrame.Type)[]
+      linkId: string
+      refused: string | null
       relayId: string
     }>()
     const linkApi = {
       rpc: {
         LinkMachine: () => Stream.fromQueue(linkCommands),
         PushMachineRelay: (push: {
-          frames: readonly LinkFrame[]
-          refused: boolean
+          frames: readonly (typeof LinkFrame.Type)[]
+          linkId: string
+          refused: string | null
           relayId: string
         }) => Queue.offer(pushes, push),
       },
     }
-    const keys = linkKeys.get()
-    yield* Effect.forkScoped(
-      holdLink({ answer: respond, id: 'machine', keys }).pipe(
-        Effect.provide(Layer.succeed(Api, linkApi as never))
-      )
+    yield* Queue.offer(linkCommands, { kind: 'linked', linkId: LINK_ID })
+    const link = yield* Effect.forkScoped(
+      holdLink({
+        answer: respond,
+        id: MACHINE_ID,
+        keys: {
+          publicKey: LINK_KEY,
+          secretKey: machineLink.encodeKey(linkKeys.secretKey),
+        },
+      }).pipe(Effect.provide(Layer.succeed(Api, linkApi as never)))
     )
-    return { keys, linkCommands, pushes }
+    const relay = (request: typeof LinkRequest.Type) =>
+      Stream.unwrap(
+        Effect.gen(function* relayed() {
+          yield* Queue.offer(linkCommands, { kind: 'request', request })
+          return Stream.fromQueue(pushes).pipe(
+            Stream.filter(
+              (push) =>
+                push.relayId === request.relayId && push.linkId === LINK_ID
+            ),
+            Stream.flatMap((push) =>
+              push.refused
+                ? Stream.fail(new Error(`refused: ${push.refused}`))
+                : Stream.fromIterable(push.frames)
+            )
+          )
+        })
+      )
+    return { linkCommands, link, pushes, relay }
   })
 
-const relayThrough = (
-  linkCommands: Queue.Queue<Command>,
-  pushes: Queue.Queue<{
-    frames: readonly LinkFrame[]
-    refused: boolean
-    relayId: string
-  }>
-) =>
-  async function* relay(request: LinkRequest) {
-    Queue.offerUnsafe(linkCommands, { kind: 'request', request })
-    for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- frames arrive one push at a time
-      const push = await Effect.runPromise(Queue.take(pushes))
-      if (push.refused) {
-        throw new Error('refused')
-      }
-      yield* push.frames
-      if (push.frames.some(({ end }) => end)) {
-        return
-      }
-    }
-  }
+const LINK_ID = '0190a1b2-0000-7000-8000-0000000000aa'
+
+const fetchThroughLink = (
+  relay: (
+    request: typeof LinkRequest.Type
+  ) => Stream.Stream<typeof LinkFrame.Type, unknown>
+) => makeLinkFetch({ machineId: MACHINE_ID, machineKey: LINK_KEY, relay })
 
 describe('link', () => {
-  test('the key pair is made once and kept', () => {
-    const first = linkKeys.get()
-    expect(machineLink.encodeKey(linkKeys.get().publicKey)).toBe(
-      machineLink.encodeKey(first.publicKey)
-    )
-  })
-
-  test('a linked machine answers a sealed request and pushes its answer', async () => {
+  test('a linked machine answers a sealed request and pushes its answer with the link id', async () => {
     const text = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* answered() {
-          const { keys, linkCommands, pushes } = yield* startLinkWith(
+          const { relay } = yield* startLinkWith(
             async (request) => new Response(`hello ${await request.text()}`)
           )
+          const fetchLink = yield* fetchThroughLink(relay)
           const response = yield* Effect.promise(() =>
-            createLinkFetch({
-              machineKey: keys.publicKey,
-              relay: relayThrough(linkCommands, pushes),
-            })('https://machine/rpc', { body: 'there', method: 'POST' })
+            fetchLink('tamery-link://machine/rpc', {
+              body: 'there',
+              method: 'POST',
+            })
           )
           return yield* Effect.promise(() => response.text())
         })
@@ -1385,7 +1484,7 @@ describe('link', () => {
     expect(text).toBe('hello there')
   })
 
-  test('a request the machine cannot open is refused', async () => {
+  test('a request the machine cannot open is refused with its reason', async () => {
     const push = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* refused() {
@@ -1395,53 +1494,142 @@ describe('link', () => {
           yield* Queue.offer(linkCommands, {
             kind: 'request',
             request: {
-              ephemeralKey: machineLink.encodeKey(
-                machineLink.keyPair().publicKey
-              ),
-              relayId: 'relay',
+              kind: 'call',
+              relayId: '0190a1b2-0000-7000-8000-0000000000bb',
               sealed: 'AAAA',
+              session: LINK_KEY,
+              v: 1,
             },
           })
           return yield* Queue.take(pushes)
         })
       )
     )
-    expect(push).toMatchObject({ frames: [], refused: true, relayId: 'relay' })
+    expect(push).toMatchObject({
+      frames: [],
+      linkId: LINK_ID,
+      refused: 'session',
+    })
   })
 
-  test('a cancel stops the request on the machine', async () => {
+  test('a cancel stops the request on the machine, and a repeated relay id never restarts it', async () => {
     const aborted = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* cancelled() {
           const signalled = yield* Deferred.make<true>()
-          const sent = yield* Deferred.make<string>()
-          const { keys, linkCommands } = yield* startLinkWith((request) => {
+          let started = 0
+          const sent = yield* Deferred.make<typeof LinkRequest.Type>()
+          const { linkCommands, relay } = yield* startLinkWith((request) => {
+            started += 1
             request.signal.addEventListener('abort', () =>
               Deferred.doneUnsafe(signalled, Exit.succeed(true))
             )
             return Effect.runPromise(Effect.never)
           })
-          // oxlint-disable-next-line require-yield -- the answer never comes
-          const relay = async function* relay(request: LinkRequest) {
-            Queue.offerUnsafe(linkCommands, { kind: 'request', request })
-            Deferred.doneUnsafe(sent, Exit.succeed(request.relayId))
-            await Effect.runPromise(Effect.never)
-          }
+          const fetchLink = yield* fetchThroughLink((request) =>
+            request.kind === 'call'
+              ? Stream.unwrap(
+                  Effect.as(
+                    Effect.andThen(
+                      Queue.offer(linkCommands, { kind: 'request', request }),
+                      Deferred.succeed(sent, request)
+                    ),
+                    Stream.never
+                  )
+                )
+              : relay(request)
+          )
           yield* Effect.forkScoped(
             Effect.promise(() =>
-              createLinkFetch({ machineKey: keys.publicKey, relay })(
-                'https://machine/rpc',
-                { method: 'POST' }
-              )
+              fetchLink('tamery-link://machine/rpc', { method: 'POST' })
             )
           )
-          const relayId = yield* Deferred.await(sent)
+          const request = yield* Deferred.await(sent)
           yield* Effect.sleep('20 millis')
-          yield* Queue.offer(linkCommands, { kind: 'cancel', relayId })
+          yield* Queue.offer(linkCommands, { kind: 'request', request })
+          yield* Effect.sleep('20 millis')
+          expect(started).toBe(1)
+          yield* Queue.offer(linkCommands, {
+            kind: 'cancel',
+            relayId: request.relayId,
+          })
           return yield* Deferred.await(signalled)
         })
       )
     )
     expect(aborted).toBe(true)
+  })
+
+  test('a link that ends stops the requests it carried', async () => {
+    const aborted = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* ended() {
+          const signalled = yield* Deferred.make<true>()
+          const sent = yield* Deferred.make<true>()
+          const { linkCommands, relay } = yield* startLinkWith((request) => {
+            request.signal.addEventListener('abort', () =>
+              Deferred.doneUnsafe(signalled, Exit.succeed(true))
+            )
+            return Effect.runPromise(Effect.never)
+          })
+          const fetchLink = yield* fetchThroughLink((request) =>
+            request.kind === 'call'
+              ? Stream.unwrap(
+                  Effect.as(
+                    Effect.andThen(
+                      Queue.offer(linkCommands, { kind: 'request', request }),
+                      Deferred.succeed(sent, true)
+                    ),
+                    Stream.never
+                  )
+                )
+              : relay(request)
+          )
+          yield* Effect.forkScoped(
+            Effect.promise(() =>
+              fetchLink('tamery-link://machine/rpc', { method: 'POST' })
+            )
+          )
+          yield* Deferred.await(sent)
+          yield* Effect.sleep('20 millis')
+          yield* Queue.end(linkCommands)
+          return yield* Deferred.await(signalled)
+        })
+      )
+    )
+    expect(aborted).toBe(true)
+  })
+})
+
+const linkKey = () =>
+  runtime.runPromise(Effect.andThen(Vault, (it) => it.linkKey))
+
+describe('link key', () => {
+  test('is made once, kept in the encrypted vault, and replaced after logout', async () => {
+    await runtime.runPromise(
+      Effect.andThen(Vault, (it) =>
+        it.setAccount({ email: 'me@tamery.test', id: USER_ID, token: 't' })
+      )
+    )
+    const first = await linkKey()
+    expect(await linkKey()).toEqual(first)
+    expect(fs.readFileSync(configFiles.vault, 'utf-8')).not.toContain(
+      first.secretKey
+    )
+    const keychain = spyOn(Bun.secrets, 'delete').mockResolvedValue(true)
+    try {
+      await logout()
+    } finally {
+      keychain.mockRestore()
+      fs.writeFileSync(configFiles.key, 'test-key')
+    }
+    await runtime.runPromise(
+      Effect.andThen(Vault, (it) =>
+        it.setAccount({ email: 'me@tamery.test', id: USER_ID, token: 't' })
+      )
+    )
+    const replaced = await linkKey()
+    expect(replaced.publicKey).not.toBe(first.publicKey)
+    configFiles.remove(configFiles.vault)
   })
 })

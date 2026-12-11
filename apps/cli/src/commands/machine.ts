@@ -61,7 +61,7 @@ export const machine = Effect.fn(function* machine(options: {
   approvals.clear()
   const running = Effect.scoped(
     Effect.gen(function* runningMachine() {
-      const { registerError, url } = yield* startMachine({
+      const { linkError, registerError, url } = yield* startMachine({
         approver: approvals,
         name,
         port,
@@ -86,11 +86,18 @@ export const machine = Effect.fn(function* machine(options: {
           `Could not list this machine in your account: ${registerError} No connection runs on it until it is listed; it tries again every 5 minutes.`
         )
       }
+      if (linkError) {
+        log.warn(
+          `Your other computers cannot reach this machine through Tamery: ${linkError}`
+        )
+      }
       log.info(
         [
           `${paint.bold(name)} ${paint.dim('·')} ${account.email}`,
           `${paint.dim('Listening on')} ${url}`,
-          `${paint.dim('Reached through')} Tamery, end-to-end encrypted`,
+          ...(linkError
+            ? []
+            : [`${paint.dim('Reached through')} Tamery, end-to-end encrypted`]),
           ...(publicUrl
             ? [`${paint.dim('Also reached at')} ${publicUrl.origin}`]
             : []),
