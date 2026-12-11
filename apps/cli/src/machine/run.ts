@@ -9,6 +9,7 @@ import { Api } from '../api'
 import type { Approver } from './handlers'
 import { hostKeys } from './host-keys'
 import { machineIdentity } from './identity'
+import { holdLink, linkKeys } from './link'
 import { serveMachine } from './server'
 
 const REGISTER_INTERVAL_MS = 5 * 60 * 1000
@@ -38,11 +39,12 @@ export const startMachine = Effect.fn(function* startMachine({
   confineDuckdbFiles()
   confineSqliteFiles()
   const id = machineIdentity.get()
+  const keys = linkKeys.get()
   yield* Effect.addFinalizer(() =>
     Effect.andThen(Transactions, (transactions) => transactions.reset)
   )
   const server = yield* serveMachine({
-    machine: { approver, id, name, userId },
+    machine: { approver, id, linkKey: keys.publicKey, name, userId },
     port,
     publicUrl,
   })
@@ -69,6 +71,8 @@ export const startMachine = Effect.fn(function* startMachine({
       Schedule.fixed(REGISTER_INTERVAL_MS)
     )
   )
+  // WARN(race): After the first registration, since the API links only a machine registered to this account.
+  yield* Effect.forkScoped(holdLink({ answer: server.answerRpc, id, keys }))
   return {
     id,
     registerError,

@@ -13,6 +13,7 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
+import { MACHINE_LINK_HOST, machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
 import { Context, Effect, Result } from 'effect'
@@ -40,6 +41,7 @@ export class ThisMachine extends Context.Service<
   {
     readonly approver: Approver
     readonly id: string
+    readonly linkKey: Uint8Array
     readonly name: string
     /** WARN(security): Never built from the Host header's port, which a relay on another loopback port picks. */
     readonly origin: (host: string | null) => string
@@ -170,7 +172,10 @@ export const machineHandlers = MachineRpcs.toLayer(
           }
           const label = input.label || UNNAMED_BROWSER
           const allowed = yield* machine.approver.ask({
-            code: challenge.getUserCode(input.browserNonce),
+            code:
+              headers.get('host') === MACHINE_LINK_HOST
+                ? machineLink.code(input.browserNonce, machine.linkKey)
+                : challenge.getUserCode(input.browserNonce),
             label,
           })
           yield* analytics.capture('machine_pair_answered', { allowed })
