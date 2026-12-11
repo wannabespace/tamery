@@ -33,7 +33,12 @@ export const getTurnEnd = ({
   if (message?.parts.some(awaitsUser)) {
     return 'waiting'
   }
-  return message && lastStep(message).some(isToolUIPart) ? null : 'done'
+  return message &&
+    lastStep(message).some(
+      (part) => isToolUIPart(part) && !part.providerExecuted
+    )
+    ? null
+    : 'done'
 }
 
 export const getChatStatus = ({

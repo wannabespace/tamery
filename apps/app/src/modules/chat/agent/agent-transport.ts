@@ -144,7 +144,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
       stopListening = acp.onEvent((event) => {
         if (event.chatId === turn.chatId) {
           if (event.event.kind === 'permission') {
-            playChatSound('warning')
+            Effect.runFork(playChatSound('warning'))
           }
           push(chunks.map(event.event))
         }

@@ -22,8 +22,10 @@ import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { chatModelsQuery } from '../model/chat-models'
-import { playTurnSound } from '../sounds/sounds'
+import { playChatSound } from '../sounds/sounds'
+import { getTurnSound } from '../sounds/turn-sound'
 import {
+  approvalModeValue,
   chatModelOptionsValue,
   chatModelValue,
   chatProviderPinsValue,
@@ -173,8 +175,13 @@ export const chatInstanceHost = (
     if (!data.subagent && !event.isAbort) {
       unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
     }
-    if (!data.subagent) {
-      playTurnSound(event)
+    const sound = getTurnSound({
+      ...event,
+      approvalMode: approvalModeValue.get(),
+      isSubagent: !!data.subagent,
+    })
+    if (sound) {
+      Effect.runFork(playChatSound(sound))
     }
     for (const listener of finishListeners.get(data.chatId) ?? []) {
       listener(event)

@@ -6,6 +6,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { createAutoApproval } from './auto-approval'
 
+const awaitsRun = mock()
 const claim = mock(() => Effect.succeed(false))
 const judge = mock()
 const prepareWrite = mock(() =>
@@ -27,6 +28,7 @@ const { autoApprovalsStore, autoApprove } = createAutoApproval({
   claims: { claim, isDecided: () => false } as never,
   host: {
     approvalMode: () => 'auto',
+    awaitsRun,
     beforeRun: () => Effect.void,
     capture: () => {},
     prepareWrite,
@@ -78,6 +80,7 @@ test('a statement the judge declines to rate waits for Run unclaimed and is neve
   expect(judge).toHaveBeenCalledTimes(1)
   expect(claim).not.toHaveBeenCalled()
   expect(skip).not.toHaveBeenCalled()
+  expect(awaitsRun).toHaveBeenCalledTimes(1)
   expect(autoApprovalsStore.get()).not.toHaveProperty('unrated')
 })
 

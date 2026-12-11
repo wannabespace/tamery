@@ -18,7 +18,10 @@ mock.module('../stores', () => ({
 mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => {} },
 }))
-mock.module('../sounds/sounds', () => ({ playChatSound: () => {} }))
+const played: string[] = []
+mock.module('../sounds/sounds', () => ({
+  playChatSound: (sound: string) => Effect.sync(() => played.push(sound)),
+}))
 mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
 mock.module('~/core/api/urls', () => ({
@@ -125,6 +128,7 @@ const say = (text: string) =>
   })
 
 beforeEach(() => {
+  played.length = 0
   saved.length = 0
   prompts.length = 0
   toasts.length = 0
@@ -330,4 +334,22 @@ test('a message sent right after Stop waits until the agent takes the cancel', a
   await next
   expect(prompts).toHaveLength(2)
   cancelled = Promise.resolve()
+})
+
+test('a permission request from the agent plays the Allow sound', async () => {
+  answer = () => {
+    listener?.({
+      chatId: 'chat',
+      event: {
+        id: 'ask-1',
+        kind: 'permission',
+        toolCall: { kind: 'execute', title: 'rm -rf build', toolCallId: 'c' },
+      },
+    })
+    return Promise.resolve('end_turn')
+  }
+
+  await Array.fromAsync(await send())
+
+  expect(played).toEqual(['warning'])
 })

@@ -45,7 +45,7 @@ export const ChatSettings = () => {
       <SettingsRow
         htmlFor="chat-sounds"
         title="Sounds"
-        description="Plays a sound when an answer is ready, fails, or waits for your reply, Run or Allow."
+        description="While Tamery is in the background, plays a sound when an answer is ready, fails, or waits for your reply, Run or Allow."
       >
         <Switch
           id="chat-sounds"

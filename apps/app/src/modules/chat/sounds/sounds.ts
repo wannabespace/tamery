@@ -1,16 +1,11 @@
-import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
-import { awaitsUser } from '@tamery/ai/message'
-import { safeStorage } from '@tamery/shared/ai/safe-storage'
-import { noop } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { getTurnEnd } from '../chat-links/chat-status'
-import { approvalModeValue } from '../stores'
-import error from './error.wav'
-import notification from './notification.wav'
-import success from './success.wav'
-import warning from './warning.wav'
+import error from './error.mp3'
+import notification from './notification.mp3'
+import success from './success.mp3'
+import warning from './warning.mp3'
 
 const SOUNDS = { error, notification, success, warning }
 
@@ -21,41 +16,86 @@ export const chatSoundsValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-export const playChatSound = (sound: keyof typeof SOUNDS) => {
-  if (chatSoundsValue.get()) {
-    new Audio(SOUNDS[sound]).play().catch(noop)
+const isUserLooking = () => document.hasFocus()
+
+// WARN(race): A focused window claims the speaker first, so its silence wins over a background window ending the same turn.
+const LOOKING_WINDOW_HEAD_START = '150 millis'
+
+// WARN(race): Held past the sound, so another window ending the same turn a beat later finds it taken and stays silent.
+const SPEAKER_HOLD = '1500 millis'
+
+let audioContext: AudioContext | null = null
+
+const getAudioContext = () => {
+  audioContext ??= new AudioContext()
+  return audioContext
+}
+
+const UNLOCK_EVENTS = ['pointerdown', 'keydown'] as const
+
+// WARN(engine): WebKit and Chromium start an AudioContext only inside a user gesture; once running it plays from stream callbacks.
+const unlockAudio = () => {
+  void getAudioContext().resume()
+}
+
+export const unlockChatSoundsOnGesture = () => {
+  for (const type of UNLOCK_EVENTS) {
+    window.addEventListener(type, unlockAudio, true)
   }
 }
 
-// WARN(contract): In Auto the judge settles a change, so a plain `execute` stays silent, even one the judge cannot rate that then waits for Run.
-const waitsForRun = (part: AppMessagePart) =>
-  part.type !== 'tool-execute' ||
-  approvalModeValue.get() === 'ask' ||
-  safeStorage.names(part.input?.statement ?? '').length > 0
+const claimSpeaker = Effect.acquireRelease(
+  Effect.callback<(() => void) | null>((resume) => {
+    void navigator.locks.request(
+      'chat-sound',
+      { ifAvailable: true },
+      (lock) => {
+        if (!lock) {
+          resume(Effect.succeed(null))
+          return
+        }
+        const held = Promise.withResolvers<null>()
+        resume(Effect.succeed(() => held.resolve(null)))
+        return held.promise
+      }
+    )
+  }),
+  (release) => Effect.sync(() => release?.())
+)
 
-const turnSound = (turn: {
-  isAbort: boolean
-  isError: boolean
-  message: AppUIMessage
-}) => {
-  const ended = getTurnEnd(turn)
-  if (ended === 'done') {
-    return 'success'
+const sound = Effect.fn(function* sound(name: keyof typeof SOUNDS) {
+  const context = getAudioContext()
+  if (context.state !== 'running') {
+    return yield* Effect.logWarning(
+      'Chat sounds start after the first click or key press in this tab'
+    )
   }
-  if (ended === 'failed') {
-    return 'error'
-  }
-  const waiting =
-    ended === 'waiting' ? turn.message.parts.filter(awaitsUser) : []
-  if (waiting.some(({ type }) => type === 'tool-ask_user')) {
-    return 'notification'
-  }
-  return waiting.some(waitsForRun) ? 'warning' : null
-}
+  const data = yield* Effect.tryPromise(() =>
+    fetch(SOUNDS[name]).then((response) => response.arrayBuffer())
+  )
+  const source = context.createBufferSource()
+  source.buffer = yield* Effect.tryPromise(() => context.decodeAudioData(data))
+  source.connect(context.destination)
+  source.start()
+})
 
-export const playTurnSound = (turn: Parameters<typeof turnSound>[0]) => {
-  const sound = turnSound(turn)
-  if (sound) {
-    playChatSound(sound)
-  }
-}
+export const playChatSound = Effect.fn(
+  function* playChatSound(name: keyof typeof SOUNDS) {
+    if (!chatSoundsValue.get()) {
+      return
+    }
+    const isLooking = isUserLooking()
+    if (!isLooking) {
+      yield* Effect.sleep(LOOKING_WINDOW_HEAD_START)
+    }
+    if (!(yield* claimSpeaker)) {
+      return
+    }
+    if (!isLooking) {
+      yield* sound(name)
+    }
+    yield* Effect.sleep(SPEAKER_HOLD)
+  },
+  Effect.scoped,
+  Effect.catchCause((cause) => Effect.logWarning('Chat sound failed', cause))
+)
