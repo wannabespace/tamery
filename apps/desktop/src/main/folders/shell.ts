@@ -60,15 +60,17 @@ const endAll = Effect.fn(function* endAll(child: {
   if (!pid) {
     return
   }
+  const isRunning = child.exitCode === null && child.signalCode === null
   if (process.platform === 'win32') {
-    if (child.exitCode === null && child.signalCode === null) {
+    if (isRunning) {
       yield* Effect.tryPromise(() =>
         once(spawn('taskkill', ['/pid', String(pid), '/t', '/f']), 'close')
       ).pipe(Effect.ignore)
     }
     return
   }
-  const tree = yield* findTree(pid)
+  // WARN(race): Once the shell has exited its pid may be another process's, so only its group, which outlives it, is signalled.
+  const tree = isRunning ? yield* findTree(pid) : [-pid]
   yield* signal(tree, 'SIGTERM')
   yield* Effect.sleep('100 millis').pipe(
     Effect.repeat({
@@ -80,7 +82,7 @@ const endAll = Effect.fn(function* endAll(child: {
         ),
     })
   )
-  yield* signal([...new Set([...tree, ...(yield* findTree(pid))])], 'SIGKILL')
+  yield* signal(tree, 'SIGKILL')
 })
 
 const getSecrets = (env: NodeJS.ProcessEnv) =>
