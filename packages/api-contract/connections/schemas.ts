@@ -15,6 +15,7 @@ export const Connection = Schema.Struct({
   type: Schema.Enum(ConnectionType),
   userId: Schema.NullOr(Schema.String),
   workspaceId: Schema.String,
+  workspaceMachineId: Schema.NullOr(Schema.String),
 })
 
 export const ConnectionResource = Schema.Struct({

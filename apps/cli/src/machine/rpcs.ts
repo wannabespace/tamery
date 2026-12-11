@@ -120,6 +120,23 @@ export const ListLocalSkills = makeRpc('ListLocalSkills', {
   ),
 }).middleware(Paired)
 
+const QueryRpcs = makeQueryRpcs(
+  Schema.Union([
+    BadRequest,
+    NeedsSecrets,
+    NotFound,
+    Unconfirmed,
+    UnknownHostKey,
+    ...VaultErrors,
+  ])
+).middleware(Paired)
+
+/** WARN(security): All a teammate's browser may call; which connections it runs is checked per call. */
+export const TEAMMATE_RPCS: ReadonlySet<string> = new Set([
+  ...QueryRpcs.requests.keys(),
+  UnpairBrowser._tag,
+])
+
 export const MachineRpcs = RpcGroup.make(
   GreetMachine,
   PairBrowser,
@@ -130,16 +147,5 @@ export const MachineRpcs = RpcGroup.make(
   KeepFoundPassword,
   ListLocalSkills
 )
-  .merge(
-    makeQueryRpcs(
-      Schema.Union([
-        BadRequest,
-        NeedsSecrets,
-        NotFound,
-        Unconfirmed,
-        UnknownHostKey,
-        ...VaultErrors,
-      ])
-    ).middleware(Paired)
-  )
+  .merge(QueryRpcs)
   .middleware(Unexpected)

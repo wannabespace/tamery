@@ -22,7 +22,7 @@ export class MachineNotPairedError extends Data.TaggedError(
   'MachineNotPairedError'
 )<{ route: MachineRoute }> {
   override get message() {
-    return getNotPairedMessage(this.route.name)
+    return getNotPairedMessage(this.route)
   }
 }
 

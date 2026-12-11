@@ -24,11 +24,13 @@ mock.module('~/core/auth/auth', () => ({
   getSessionUser: () => Promise.resolve(account),
 }))
 const attest = mock((_input: object) => Promise.resolve(null))
-const verify = mock((_input: object) => Promise.resolve(true))
+const identify = mock((_input: object) =>
+  Promise.resolve<{ id: string } | null>({ id: account.id })
+)
 mock.module('~/core/api/rpc', () => ({
   rpc: {
     AttestMachine: { call: attest },
-    VerifyMachineAttestation: { call: verify },
+    IdentifyMachineAttestation: { call: identify },
   },
 }))
 mock.module('~/core/analytics/posthog', () => ({
@@ -204,6 +206,7 @@ test('pairing over the link attests the link origin and pins the key the code ca
       browserNonce: 'nonce-a',
       linkKey: 'pinned-key',
       machineId,
+      owner: null,
       urls: ['https://mac.example.com'],
     })
   )
@@ -215,7 +218,7 @@ test('pairing over the link attests the link origin and pins the key the code ca
     url: origin,
   })
   expect(attest).toHaveBeenCalledWith({ nonce: 'nonce-a', origin })
-  expect(verify).toHaveBeenCalledWith({ nonce: expect.any(String), origin })
+  expect(identify).toHaveBeenCalledWith({ nonce: expect.any(String), origin })
   expect(pairing_).toMatchObject({ linkKey: 'pinned-key', url: origin })
   expect(stored[machineId]).toEqual(pairing_)
 })
@@ -226,10 +229,51 @@ test('pairing at an address stores no link key', async () => {
       browserNonce: 'nonce-b',
       linkKey: null,
       machineId,
+      owner: null,
       urls: ['https://mac.example.com'],
     })
   )
 
   expect(pairing_).not.toHaveProperty('linkKey')
   expect(pairing_.url).toBe('https://mac.example.com')
+})
+
+test('a teammate pairs only over the link, with the computer its owner signed in on', async () => {
+  const owner = { id: 'user-owner', name: 'Valerii' }
+  await expect(
+    runPaired(
+      machine.pair({
+        browserNonce: 'nonce-c',
+        linkKey: null,
+        machineId,
+        owner,
+        urls: [],
+      })
+    )
+  ).rejects.toThrow('Valerii’s computer is offline')
+  await expect(
+    runPaired(
+      machine.pair({
+        browserNonce: 'nonce-d',
+        linkKey: 'pinned-key',
+        machineId,
+        owner,
+        urls: [],
+      })
+    )
+  ).rejects.toThrow('not signed in to Valerii’s')
+  identify.mockResolvedValueOnce({ id: owner.id })
+  const pairing_ = await runPaired(
+    machine.pair({
+      browserNonce: 'nonce-e',
+      linkKey: 'pinned-key',
+      machineId,
+      owner,
+      urls: [],
+    })
+  )
+  expect(pairing_).toMatchObject({
+    name: 'Valerii’s computer',
+    teammateOf: 'Valerii',
+  })
 })

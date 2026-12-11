@@ -30,7 +30,7 @@ import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy-deprecated'
 import { BrowserId, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
-import { MachineRpcs } from './rpcs'
+import { MachineRpcs, TEAMMATE_RPCS } from './rpcs'
 
 export type MachineServices =
   | Analytics
@@ -59,16 +59,25 @@ const refuse = (status: number, reason: string) => {
   return new Response(reason, { status })
 }
 
-const pairedLayer = Layer.succeed(Paired, (effect) =>
+const pairedLayer = Layer.succeed(Paired, (effect, { rpc }) =>
   Effect.gen(function* checkPairing() {
     const headers = yield* httpRequestHeaders
-    const browserId = pairings.authenticate(headers.get('authorization'))
-    if (!browserId) {
+    const browser = pairings.authenticate(headers.get('authorization'))
+    if (!browser) {
       return yield* new Unauthorized({
         message: 'This browser is not paired with the machine.',
       })
     }
-    return yield* Effect.provideService(effect, BrowserId, browserId)
+    if (
+      browser.teammate &&
+      (!TEAMMATE_RPCS.has(rpc._tag) ||
+        headers.get('host') !== MACHINE_LINK_HOST)
+    ) {
+      return yield* new Unauthorized({
+        message: 'A teammate can only run queries through this computer.',
+      })
+    }
+    return yield* Effect.provideService(effect, BrowserId, browser.id)
   })
 )
 

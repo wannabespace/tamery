@@ -82,7 +82,15 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   return key
 })
 
-const askApproval = ({ code, label }: { code: string; label: string }) =>
+const askApproval = ({
+  code,
+  label,
+  teammate,
+}: {
+  code: string
+  label: string
+  teammate: string | null
+}) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -97,8 +105,12 @@ const askApproval = ({ code, label }: { code: string; label: string }) =>
         buttons: ['Don’t Allow', 'Allow'],
         cancelId: 0,
         defaultId: 0,
-        detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
-        message: 'Allow a browser to use this computer?',
+        detail: teammate
+          ? `Allow ${teammate} to run queries through this computer on the connections you let teammates use? Only if their Tamery shows ${code}.`
+          : `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
+        message: teammate
+          ? 'Allow a teammate to use this computer?'
+          : 'Allow a browser to use this computer?',
         signal,
         type: 'question',
       } satisfies MessageBoxOptions)

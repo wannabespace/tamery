@@ -70,6 +70,7 @@ const handlersFor = (connectionString: string) =>
     connection: () =>
       Effect.map(Effect.service(User), (ownerId) => ({
         connectionString,
+        guardWrite: null,
         ownerId,
       })),
     owner: Effect.service(User),
@@ -341,3 +342,42 @@ test('an explicit cancel still stops a statement in a transaction', async () => 
     )
   }
 }, 20_000)
+
+test('a read-only connection checks every statement and never writes', async () => {
+  const readOnly = queryHandlers({
+    connection: () =>
+      Effect.map(Effect.service(User), (ownerId) => ({
+        connectionString: DATABASE_URL,
+        guardWrite: (query: string) =>
+          query.startsWith('select')
+            ? Effect.void
+            : Effect.fail(new Error('Only reads')),
+        ownerId,
+      })),
+    owner: Effect.service(User),
+  })
+  const owner = as('owner')
+  const input = { connectionId: 'shared', dialect: Dialect.Postgres }
+  const { result } = await owner(
+    readOnly.ExecuteQuery({
+      ...input,
+      query: "select current_setting('transaction_read_only')",
+    })
+  )
+  expect(result[0]?.rows).toStrictEqual([['on']])
+  await expect(
+    owner(readOnly.ExecuteQuery({ ...input, query: 'drop table x' }))
+  ).rejects.toThrow('Only reads')
+  const { txId } = await owner(readOnly.OpenSession(input))
+  await expect(
+    owner(
+      readOnly.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
+        query: 'commit',
+        txId,
+        values: [],
+      })
+    )
+  ).rejects.toThrow('Only reads')
+  await owner(readOnly.RollbackTransaction({ dialect: Dialect.Postgres, txId }))
+})

@@ -22,6 +22,7 @@ import { login } from './commands/login'
 import { logout } from './commands/logout'
 import { machine } from './commands/machine'
 import { FORMATS, query } from './commands/query'
+import { teammates } from './commands/teammates'
 import { update } from './commands/update'
 import { whoami } from './commands/whoami'
 import { env } from './env'
@@ -109,6 +110,14 @@ const machineCommand = defineCommand({
       run: exitingWhenDone(({ args }) =>
         machine({ port: args.port, publicUrl: args['public-url'] })
       ),
+    }),
+    teammates: defineCommand({
+      meta: {
+        description:
+          'See and remove the teammates who run queries through this computer',
+        name: 'tamery machine teammates',
+      },
+      run: reportingErrors(() => teammates),
     }),
     'unpair-all': defineCommand({
       meta: {

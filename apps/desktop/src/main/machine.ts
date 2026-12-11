@@ -32,7 +32,13 @@ export type MachineProcessReply =
   | { type: 'started'; registerError: string | null; url: string }
   | { type: 'registered'; registerError: string | null }
   | { type: 'failed'; message: string }
-  | { type: 'approval'; id: string; label: string; code: string }
+  | {
+      type: 'approval'
+      id: string
+      label: string
+      code: string
+      teammate: string | null
+    }
   | { type: 'settled'; id: string }
 
 const ANSWER_TIMEOUT_MS = 2 * 60 * 1000

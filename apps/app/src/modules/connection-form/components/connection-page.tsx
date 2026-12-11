@@ -240,7 +240,12 @@ export const ConnectionPage = ({
                         <LabelField form={form} />
                         <ColorField form={form} />
                         {mode.kind === 'create' && <SyncField form={form} />}
-                        <RunsOnField form={form} />
+                        <RunsOnField
+                          connectionId={
+                            mode.kind === 'edit' ? mode.connectionId : null
+                          }
+                          form={form}
+                        />
                       </FieldGroup>
                     </motion.div>
                   )}

@@ -68,6 +68,9 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(Publisher, publisher as never),
         Layer.succeed(Machines, {
           canRunOn: (userId: string) => Effect.succeed(userId === OWNER),
+          getOwner: () => Effect.succeed({ id: OWNER, name: 'Owner' }),
+          getTeammateRole: ({ userId }: { userId: string }) =>
+            Effect.succeed(userId === TEAMMATE ? 'viewer' : null),
         } as never)
       )
     )
@@ -76,6 +79,7 @@ const runtime = ManagedRuntime.make(
 const links = await runtime.runPromise(MachineLinks)
 
 const OWNER = 'owner'
+const TEAMMATE = 'teammate'
 const MACHINE = '0190a000-0000-7000-8000-000000000001'
 const RELAY = '0190a000-0000-7000-8000-000000000002'
 const request = { ephemeralKey: 'key', relayId: RELAY, sealed: 'sealed' }
@@ -190,10 +194,40 @@ test('the link announces its key while it lives and forgets it after', async () 
     Effect.scoped(
       Effect.andThen(linkMachine, () =>
         Effect.map(links.key(OWNER, MACHINE), (key) =>
-          expect(key).toEqual({ publicKey: 'public' })
+          expect(key).toEqual({
+            ownerId: OWNER,
+            ownerName: 'Owner',
+            publicKey: 'public',
+          })
         )
       )
     )
   )
-  expect(await Effect.runPromise(links.key(OWNER, MACHINE))).toBeNull()
+  expect(await Effect.runPromise(links.key(OWNER, MACHINE))).toEqual({
+    ownerId: OWNER,
+    ownerName: 'Owner',
+    publicKey: null,
+  })
+})
+
+test('a teammate reaches the machine, and its answer comes from the owner', async () => {
+  const frames = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* relayed() {
+        const commands = yield* linkMachine
+        expect((yield* links.key(TEAMMATE, MACHINE))?.publicKey).toBe('public')
+        const answer = yield* Effect.forkScoped(
+          Stream.runCollect(links.relay(TEAMMATE, MACHINE, request))
+        )
+        yield* Queue.take(commands)
+        yield* links.push(TEAMMATE, RELAY, { frames: [], refused: true })
+        yield* links.push(OWNER, RELAY, {
+          frames: [frame(0, true)],
+          refused: false,
+        })
+        return yield* Fiber.join(answer)
+      })
+    )
+  )
+  expect(frames.map(({ seq }) => seq)).toEqual([0])
 })

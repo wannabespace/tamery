@@ -138,8 +138,9 @@ const authed = base
     UNAUTHORIZED: { message: 'This browser is not paired with the machine.' },
   })
   .use(({ context, errors, next }) => {
-    const browserId = pairings.authenticate(context.authorization)
-    if (!browserId) {
+    const browser = pairings.authenticate(context.authorization)
+    // WARN(security): A teammate's browser never reaches the old calls, which skip the teammate checks.
+    if (!browser || browser.teammate) {
       throw errors.UNAUTHORIZED()
     }
     return next({
@@ -147,7 +148,7 @@ const authed = base
         'effect/context': EffectContext.add(
           context['effect/context'],
           BrowserId,
-          browserId
+          browser.id
         ),
       },
     })

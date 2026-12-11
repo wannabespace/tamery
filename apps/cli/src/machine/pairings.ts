@@ -7,9 +7,15 @@ import { Schema } from 'effect'
 
 import { configFiles } from '../config-files'
 
+const Teammate = Schema.Struct({ id: Schema.String, label: Schema.String })
+
 const decodeBrowserFile = Schema.decodeUnknownSync(
   Schema.fromJsonString(
-    Schema.Struct({ hash: Schema.String, label: Schema.String })
+    Schema.Struct({
+      hash: Schema.String,
+      label: Schema.String,
+      teammate: Schema.optionalKey(Schema.NullOr(Teammate)),
+    })
   )
 )
 
@@ -24,12 +30,12 @@ const readBrowsers = () =>
 
 export const pairings = {
   /** WARN(security): Call only after an approval (`approvals`). */
-  add: (label: string) => {
+  add: (label: string, teammate: typeof Teammate.Type | null) => {
     const secret = randomBytes(32).toString('base64url')
     const browserId = randomUUID()
     configFiles.write(
       getFile(browserId),
-      JSON.stringify({ hash: machineKey.hash(secret), label })
+      JSON.stringify({ hash: machineKey.hash(secret), label, teammate })
     )
     return { browserId, secret }
   },
@@ -38,17 +44,23 @@ export const pairings = {
       return null
     }
     const hash = machineKey.hash(authorization.slice(BEARER_PREFIX.length))
-    return (
-      readBrowsers().find(
-        (browser) =>
-          browser.hash.length === hash.length &&
-          timingSafeEqual(Buffer.from(browser.hash), Buffer.from(hash))
-      )?.id ?? null
+    const browser = readBrowsers().find(
+      (paired) =>
+        paired.hash.length === hash.length &&
+        timingSafeEqual(Buffer.from(paired.hash), Buffer.from(hash))
     )
+    return browser
+      ? { id: browser.id, teammate: browser.teammate ?? null }
+      : null
   },
   find: (browserId: string) =>
     readBrowsers().find((browser) => browser.id === browserId) ?? null,
-  labels: () => readBrowsers().map((browser) => browser.label),
+  teammates: () =>
+    readBrowsers().flatMap(({ id, teammate }) =>
+      teammate ? [{ browserId: id, ...teammate }] : []
+    ),
+  labels: () =>
+    readBrowsers().flatMap(({ label, teammate }) => (teammate ? [] : [label])),
   remove: (browserId: string) => configFiles.remove(getFile(browserId)),
   reset: () => configFiles.remove(configFiles.browsers),
 }

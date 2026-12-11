@@ -239,7 +239,8 @@ export const machine = {
     connectionString: string
     found: string
   }) {
-    const pairing = getMachineRoute(input.connectionId)?.pairing
+    const route = getMachineRoute(input.connectionId)
+    const pairing = route?.isTeammate ? null : route?.pairing
     const kept =
       !!pairing && (yield* getPairedClient(pairing).KeepFoundPassword(input))
     if (!kept) {
@@ -247,9 +248,8 @@ export const machine = {
     }
     posthog.capture('machine_local_password_kept')
   }),
-  findLinkKey: (machineId: MachineId) =>
+  findLink: (machineId: MachineId) =>
     Effect.tryPromise(() => rpc.GetMachineLink.call({ machineId })).pipe(
-      Effect.map((link) => link?.publicKey ?? null),
       Effect.orElseSucceed(() => null)
     ),
   /** WARN(security): `linkKey` is the key the user's code was made from; the pairing pins it, never a key the API returns later. */
@@ -257,17 +257,25 @@ export const machine = {
     browserNonce,
     linkKey,
     machineId,
+    owner,
     urls,
   }: {
     browserNonce: string
     linkKey: string | null
     machineId: MachineId
+    owner: { id: string; name: string } | null
     urls: readonly string[]
   }) {
     const user = yield* Effect.promise(() => getSessionUser())
     if (!user) {
       return yield* new PairingFailed({
         message: 'Sign in to connect a machine.',
+      })
+    }
+    const teammateOf = owner?.name ?? null
+    if (teammateOf && !linkKey) {
+      return yield* new PairingFailed({
+        message: `${teammateOf}’s computer is offline.`,
       })
     }
     const link = linkKey ? { key: linkKey, machineId } : null
@@ -290,22 +298,24 @@ export const machine = {
       nonce,
       userId: user.id,
     })
-    const verified = yield* Effect.tryPromise({
+    const attester = yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin }),
+      try: () => rpc.IdentifyMachineAttestation.call({ nonce, origin }),
     })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
-    if (!verified) {
+    if (attester?.id !== (owner?.id ?? user.id)) {
       return yield* new PairingFailed({
-        message:
-          'This machine is not signed in to your Tamery account, or answered from another address.',
+        message: teammateOf
+          ? `This computer is not signed in to ${teammateOf}’s Tamery account.`
+          : 'This machine is not signed in to your Tamery account, or answered from another address.',
       })
     }
     const pairing: MachinePairing = {
       ...paired,
       ...(linkKey && { linkKey }),
+      ...(teammateOf && { teammateOf }),
       machineId: machineIdSchema.parse(info.id),
-      name: info.name,
+      name: teammateOf ? `${teammateOf}’s computer` : info.name,
       url: origin,
     }
     const replaced = machinePairings.get()[info.id]
@@ -328,7 +338,8 @@ export const machine = {
     return pairing
   }),
   saveSecrets: Effect.fn(function* saveSecrets(connectionId: string) {
-    const pairing = getMachineRoute(connectionId)?.pairing
+    const route = getMachineRoute(connectionId)
+    const pairing = route?.isTeammate ? null : route?.pairing
     const connectionString =
       pairing && (yield* getCompleteString(connectionId, true))
     if (!(pairing && connectionString)) {

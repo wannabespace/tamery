@@ -46,7 +46,10 @@ mock.module('~/auth/auth', () => ({
   sendNewSignInEmail,
 }))
 mock.module('~/modules/workspaces', () => ({
+  EncryptionKeys: {},
+  inEditableWorkspace: () => () => null,
   inMemberWorkspace: () => () => null,
+  Workspaces: {},
 }))
 
 let stored: unknown[] = []
@@ -75,6 +78,7 @@ const query = {
   }),
 }
 
+const { Connections } = await import('~/modules/connections')
 const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const { Publisher } = await import('~/platform/publisher')
@@ -98,6 +102,7 @@ const runtime = ManagedRuntime.make(
         BackgroundWork.layer,
         SignInChallenges.layer,
         Layer.succeed(MachineAttestations, {} as never),
+        Layer.succeed(Connections, {} as never),
         Layer.succeed(MachineLinks, {} as never),
         Layer.succeed(RateLimiter.RateLimiter, {} as never),
         Layer.succeed(Publisher, (() => ({

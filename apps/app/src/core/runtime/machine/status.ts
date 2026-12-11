@@ -34,7 +34,10 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
 }
 
 /** WARN(security): Never include the machine's name: the UI shows it masked beside this. */
-export const getMachineStatusMessage = (status: MachineStatus) => {
+export const getMachineStatusMessage = (
+  status: MachineStatus,
+  isTeammate = false
+) => {
   if (status.state === 'connected') {
     return 'Connected.'
   }
@@ -44,7 +47,9 @@ export const getMachineStatusMessage = (status: MachineStatus) => {
   if (status.reason === 'denied') {
     return 'This browser blocks Tamery from reaching it. Allow local network access for this site in the browser’s settings.'
   }
-  return 'Not running. Start `tamery machine` or the desktop app there.'
+  return isTeammate
+    ? 'Offline.'
+    : 'Not running. Start `tamery machine` or the desktop app there.'
 }
 
 export const toStatus = (info: MachineInfo): MachineStatus => {
@@ -79,7 +84,9 @@ const toUnreachable = Effect.fn(function* toUnreachable(
 })
 
 export const forget = (pairing: MachinePairing) => {
-  const message = `The machine on ${pairing.name} no longer knows this app. Connect again from Settings → Machines.`
+  const message = pairing.teammateOf
+    ? `${pairing.name} no longer lets this app in. Open the connection to ask again.`
+    : `The machine on ${pairing.name} no longer knows this app. Connect again from Settings → Machines.`
   // WARN(race): A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)
@@ -138,7 +145,10 @@ export const ensureConnected = Effect.fn(function* ensureConnected(
   if (status.state !== 'connected') {
     return yield* new MachineError({
       machineName: pairing.name,
-      message: `${pairing.name}: ${getMachineStatusMessage(status)}`,
+      message:
+        pairing.teammateOf && status.state === 'unreachable'
+          ? `${pairing.name} is offline.`
+          : `${pairing.name}: ${getMachineStatusMessage(status)}`,
       status,
     })
   }

@@ -4,10 +4,12 @@ import {
   ConnectionNotFound,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
+import { machineIdSchema } from '@tamery/shared/machine'
 import type { SQL } from 'drizzle-orm'
 import { and, eq, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { Machines } from '~/modules/machines/machines'
 import {
   EncryptionKeys,
   inEditableWorkspace,
@@ -34,6 +36,7 @@ const make = Effect.gen(function* makeConnections() {
   const connectionEvents = yield* connectionsPublisher
   const resourceEvents = yield* resourcesPublisher
   const keys = yield* EncryptionKeys
+  const machines = yield* Machines
   const workspaces = yield* Workspaces
 
   const publishToWorkspace = (
@@ -162,6 +165,7 @@ const make = Effect.gen(function* makeConnections() {
                   }),
                 }),
               workspaceId: input.workspaceId,
+              workspaceMachineId: null,
             })
             .where(where)
           return found.workspaceId
@@ -289,6 +293,24 @@ const make = Effect.gen(function* makeConnections() {
         ...missingIds.map((key) => ({ key, type: 'delete' as const })),
       ]
     }),
+    clearWorkspaceMachine: Effect.fn(function* clearWorkspaceMachine(
+      machineId: string
+    ) {
+      const cleared = yield* db
+        .update(connections)
+        .set({ workspaceMachineId: null })
+        .where(eq(connections.workspaceMachineId, machineId))
+        .returning(syncedColumns)
+      yield* Effect.forEach(
+        cleared,
+        (connection) =>
+          publishToWorkspace(connection.workspaceId, {
+            type: 'update',
+            value: connection,
+          }),
+        { discard: true }
+      )
+    }),
     update: Effect.fn(function* update(
       userId: string,
       input: Partial<
@@ -299,6 +321,18 @@ const make = Effect.gen(function* makeConnections() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
+      // WARN(security): Only a machine's owner routes teammates through it; anyone who can edit may stop it.
+      if (
+        changes.workspaceMachineId &&
+        !(yield* machines.canRunOn(
+          userId,
+          machineIdSchema.parse(changes.workspaceMachineId)
+        ))
+      ) {
+        return yield* new NotWorkspaceEditor({
+          message: 'Only its owner can let teammates use a computer.',
+        })
+      }
       const [connection] = yield* db.transaction(() =>
         Effect.gen(function* write() {
           // WARN(race): Locked until the write lands, or a racing move leaves this string under the old workspace's key.
@@ -350,5 +384,7 @@ export class Connections extends Context.Service<
   Connections,
   Effect.Success<typeof make>
 >()('connections/Connections') {
-  static readonly layer = Layer.effect(this, make)
+  static readonly layer = Layer.effect(this, make).pipe(
+    Layer.provide(Machines.layer)
+  )
 }

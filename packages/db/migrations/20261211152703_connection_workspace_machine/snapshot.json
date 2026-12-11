@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1aa70131-c4f4-4792-bdf3-78c95c91454b",
+  "prevIds": [
+    "3f6e6554-e5b6-4a46-991e-0cf006cca99b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "workspace_machine_id"
+      ],
+      "writes": [
+        "s|col|public.connections.workspace_machine_id",
+        "n|col|public.connections.workspace_machine_id",
+        "e|col|public.connections.workspace_machine_id"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_workspace_machine_id_index"
+      ],
+      "writes": [
+        "s|idx|public.connections_workspace_machine_id_index",
+        "n|idx|public.connections_workspace_machine_id_index",
+        "e|idx|public.connections_workspace_machine_id_index",
+        "n|rel|public.connections_workspace_machine_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.workspace_machine_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "workspace_machine_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_workspace_machine_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "workspace_machine_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

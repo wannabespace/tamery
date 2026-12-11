@@ -86,6 +86,7 @@ const ids = {
   found: '0190a1b2-0000-7000-8000-00000000000b',
   foundElsewhere: '0190a1b2-0000-7000-8000-00000000000c',
   legacy: '0190a1b2-0000-7000-8000-00000000000d',
+  unsaved: '0190a1b2-0000-7000-8000-00000000000e',
 }
 
 const databaseFile = path.join(home, 'test.db')
@@ -123,12 +124,15 @@ const serverCopies: Record<string, unknown> = {
   [ids.found]: modified('postgresql://me@localhost:5433/orders', true),
   [ids.foundElsewhere]: modified('postgresql://me@evil.example:5433/app', true),
   [ids.legacy]: modified(sqliteString),
+  [ids.unsaved]: { status: 'no-connection-string' },
 }
 let apiDown = false
 let signedOut = false
 let attestDown = false
 const attested: string[] = []
-const browserNonces = new Set<string>()
+const attesters = new Map<string, string>()
+
+const teammateAccess = new Map<string, 'read' | 'write'>()
 
 interface Attestation {
   nonce: string
@@ -143,11 +147,22 @@ const api = {
     attested.push(`${origin} ${nonce}`)
     return Promise.resolve()
   },
-  VerifyMachineAttestation: ({ nonce, origin }: Attestation) => {
+  GetTeammateAccess: ({
+    connectionId,
+    userId,
+  }: {
+    connectionId: string
+    userId: string
+  }) =>
+    Promise.resolve(teammateAccess.get(`${userId} ${connectionId}`) ?? null),
+  IdentifyMachineAttestation: ({ nonce, origin }: Attestation) => {
     if (attestDown) {
       return Promise.reject(new Error('fetch failed'))
     }
-    return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
+    const key = `${origin} ${nonce}`
+    const id = attesters.get(key) ?? null
+    attesters.delete(key)
+    return Promise.resolve(id && { email: `${id}@example.com`, id, name: id })
   },
   ResolveConnection: ({ id }: { id: string }) => {
     if (signedOut) {
@@ -349,13 +364,64 @@ const requestAccess = (
     browserNonce = machineKey.nonce(),
     ...input
   } = overrides
-  browserNonces.add(`${attestedFor} ${browserNonce}`)
+  attesters.set(`${attestedFor} ${browserNonce}`, USER_ID)
   return createClient(null).PairBrowser({
     browserNonce,
     label: 'Test browser',
     nonce: machineKey.nonce(),
     userId: USER_ID,
     ...input,
+  })
+}
+
+const linkAnswerer = createLinkAnswerer({
+  answer: (request) => server.answerRpc(request),
+  keyPair: pairedLinkKeys,
+})
+
+const linkFetch = createLinkFetch({
+  machineKey: pairedLinkKeys.publicKey,
+  relay: async function* relay(request, signal) {
+    const frames: LinkFrame[] = []
+    await linkAnswerer(
+      request,
+      (frame) => {
+        frames.push(frame)
+        return Promise.resolve()
+      },
+      signal
+    )
+    yield* frames
+  },
+})
+
+const createLinkedClient = (secret: string | null) => {
+  const client = machineClient({
+    headers: Effect.succeed({
+      ...(secret && { authorization: `Bearer ${secret}` }),
+      origin: WEB_URL,
+    }),
+  })
+  return promised(
+    Object.fromEntries(
+      Object.entries(client).map(([tag, call]) => [
+        tag,
+        (input: unknown) =>
+          (call as (input: unknown) => Effect.Effect<unknown, unknown>)(
+            input
+          ).pipe(Effect.provideService(FetchHttpClient.Fetch, linkFetch)),
+      ])
+    ) as typeof client
+  )
+}
+
+const pairOverLink = (attester: string, browserNonce = machineKey.nonce()) => {
+  attesters.set(`${machineLinkOrigin(MACHINE_ID)} ${browserNonce}`, attester)
+  return createLinkedClient(null).PairBrowser({
+    browserNonce,
+    label: 'Linked browser',
+    nonce: machineKey.nonce(),
+    userId: attester,
   })
 }
 
@@ -600,37 +666,8 @@ describe('pairing', () => {
 
   test('a browser pairing over the link sees the code bound to the machine key', async () => {
     const browserNonce = machineKey.nonce()
-    browserNonces.add(`${machineLinkOrigin(MACHINE_ID)} ${browserNonce}`)
-    const answerer = createLinkAnswerer({
-      answer: server.answerRpc,
-      keyPair: pairedLinkKeys,
-    })
-    const linkFetch = createLinkFetch({
-      machineKey: pairedLinkKeys.publicKey,
-      relay: async function* relay(request, signal) {
-        const frames: LinkFrame[] = []
-        await answerer(
-          request,
-          (frame) => {
-            frames.push(frame)
-            return Promise.resolve()
-          },
-          signal
-        )
-        yield* frames
-      },
-    })
     const [pairing, request] = await Promise.all([
-      Effect.runPromise(
-        machineClient({ headers: Effect.succeed({ origin: WEB_URL }) })
-          .PairBrowser({
-            browserNonce,
-            label: 'Linked browser',
-            nonce: machineKey.nonce(),
-            userId: USER_ID,
-          })
-          .pipe(Effect.provideService(FetchHttpClient.Fetch, linkFetch))
-      ),
+      pairOverLink(USER_ID, browserNonce),
       answer(true),
     ])
     expect(pairing.info).toMatchObject({ name: 'test-box' })
@@ -657,7 +694,7 @@ describe('pairing', () => {
   test('a host in the RPC envelope never changes the attested origin', async () => {
     const publicHost = 'db-box.tail1234.ts.net'
     const browserNonce = machineKey.nonce()
-    browserNonces.add(`https://${publicHost} ${browserNonce}`)
+    attesters.set(`https://${publicHost} ${browserNonce}`, USER_ID)
     const client = machineClient({
       headers: Effect.succeed({ host: publicHost, origin: WEB_URL }),
     })
@@ -1116,6 +1153,107 @@ describe('connections', () => {
       } as never)
       .catch((error_: unknown) => error_)
     expect(error).toMatchObject({ _tag: 'BadRequest' })
+  })
+})
+
+const onFull = (query: string) => ({
+  connectionId: ids.full,
+  dialect: Dialect.SQLite,
+  query,
+})
+
+describe('teammates', () => {
+  const TEAMMATE_ID = 'teammate-1'
+  const pairTeammate = async () => {
+    const [pairing, request] = await Promise.all([
+      pairOverLink(TEAMMATE_ID),
+      answer(true),
+    ])
+    return { pairing, request }
+  }
+
+  afterEach(() => teammateAccess.clear())
+
+  test('a teammate pairs only over the link, and the machine asks about them by name', async () => {
+    attesters.set(`${machineUrl} ${machineKey.nonce()}`, TEAMMATE_ID)
+    await expectError(requestAccess({ userId: TEAMMATE_ID }), 'OtherAccount')
+    const { request } = await pairTeammate()
+    expect(request?.question).toContain(
+      `teammate ${TEAMMATE_ID} (${TEAMMATE_ID}@example.com)`
+    )
+    expect(pairings.teammates()).toContainEqual(
+      expect.objectContaining({ id: TEAMMATE_ID })
+    )
+  })
+
+  test('a teammate runs queries only on connections shared with them, and reads only with a read role', async () => {
+    const { pairing } = await pairTeammate()
+    const client = createLinkedClient(pairing.secret)
+    await expectError(
+      client.ExecuteQuery(onFull('select 1 as one')),
+      'NotFound'
+    )
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    const { result } = await client.ExecuteQuery(onFull('select 1 as one'))
+    expect(JSON.stringify(result)).toContain('one')
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'read')
+    await expectError(
+      client.ExecuteQuery(onFull('create table written (a)')),
+      'BadRequest'
+    )
+    await expectError(
+      client.ExecuteQuery({
+        ...onFull('select 1'),
+        connectionId: ids.noPassword,
+      }),
+      'NotFound'
+    )
+    teammateAccess.clear()
+    await expectError(client.ExecuteQuery(onFull('select 1')), 'NotFound')
+  })
+
+  test('a teammate reaches no other call, nor the machine outside the link', async () => {
+    const { pairing } = await pairTeammate()
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    const client = createLinkedClient(pairing.secret)
+    await expectError(client.FindLocalDatabases(), 'Unauthorized')
+    await expectError(client.ListLocalSkills(), 'Unauthorized')
+    await expectError(
+      client.SaveSecrets({
+        connectionId: ids.full,
+        connectionString: sqliteString,
+      }),
+      'Unauthorized'
+    )
+    await expectError(
+      createClient(pairing.secret).ExecuteQuery(onFull('select 1')),
+      'Unauthorized'
+    )
+    await expect(
+      createLegacyClient(pairing.secret).localSkills.list()
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  test('a teammate never answers what only the owner can', async () => {
+    const { pairing } = await pairTeammate()
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.unsaved}`, 'write')
+    await expectError(
+      createLinkedClient(pairing.secret).ExecuteQuery({
+        ...onFull('select 1'),
+        connectionId: ids.unsaved,
+      }),
+      'BadRequest'
+    )
+  })
+
+  test('a teammate removed on the machine is refused from then on', async () => {
+    const { pairing } = await pairTeammate()
+    teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'write')
+    pairings.remove(pairing.browserId)
+    await expectError(
+      createLinkedClient(pairing.secret).ExecuteQuery(onFull('select 1')),
+      'Unauthorized'
+    )
   })
 })
 

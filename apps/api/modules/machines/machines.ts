@@ -1,9 +1,13 @@
-import { machines } from '@tamery/db/schema'
+import { connections, machines, members, users } from '@tamery/db/schema'
 import type { MachineId } from '@tamery/shared/machine'
-import { and, eq } from 'drizzle-orm'
+import { EDITOR_ROLES } from '@tamery/shared/workspace'
+import { and, eq, inArray } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { Context, Effect, Layer } from 'effect'
 
 import { Db } from '~/platform/db'
+
+const owners = alias(members, 'owners')
 
 const make = Effect.gen(function* makeMachines() {
   const db = yield* Db
@@ -15,6 +19,58 @@ const make = Effect.gen(function* makeMachines() {
         .from(machines)
         .where(and(eq(machines.id, machineId), eq(machines.userId, userId)))
         .pipe(Effect.map(([machine]) => !!machine)),
+    getOwner: (machineId: string) =>
+      db
+        .select({ id: users.id, name: users.name })
+        .from(machines)
+        .innerJoin(users, eq(users.id, machines.userId))
+        .where(eq(machines.id, machineId))
+        .pipe(Effect.map(([owner]) => owner ?? null)),
+    /** WARN(security): Only while the owner can still edit the connection's workspace and the teammate is still in it. */
+    getTeammateRole: ({
+      connectionId,
+      machineId,
+      ownerId,
+      userId,
+    }: {
+      connectionId: string | null
+      machineId: string
+      ownerId: string
+      userId: string
+    }) =>
+      db
+        .select({ role: members.role })
+        .from(connections)
+        .innerJoin(
+          machines,
+          and(
+            eq(machines.id, connections.workspaceMachineId),
+            eq(machines.userId, ownerId)
+          )
+        )
+        .innerJoin(
+          owners,
+          and(
+            eq(owners.workspaceId, connections.workspaceId),
+            eq(owners.userId, ownerId),
+            inArray(owners.role, EDITOR_ROLES)
+          )
+        )
+        .innerJoin(
+          members,
+          and(
+            eq(members.workspaceId, connections.workspaceId),
+            eq(members.userId, userId)
+          )
+        )
+        .where(
+          and(
+            eq(connections.workspaceMachineId, machineId),
+            connectionId === null ? undefined : eq(connections.id, connectionId)
+          )
+        )
+        .limit(1)
+        .pipe(Effect.map(([row]) => row?.role ?? null)),
     register: (
       userId: string,
       machine: { id: string; name: string; urls: readonly string[] }

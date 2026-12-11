@@ -3,9 +3,11 @@ import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { forwarding } from '@tamery/connection/forwarding'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { queryHandlers, toDriverFailed } from '@tamery/query-proxy'
+import type { ConnectionInput } from '@tamery/query-proxy'
 import { localSkills } from '@tamery/shared/ai/local-skills-node'
 import { challenge } from '@tamery/shared/auth/challenge'
-import { BadRequest } from '@tamery/shared/errors/http'
+import type { Dialect } from '@tamery/shared/enums/connection-type'
+import { BadRequest, NotFound } from '@tamery/shared/errors/http'
 import {
   NotAttested,
   OtherAccount,
@@ -29,10 +31,15 @@ import { Connections } from './connections'
 import { hostKeys } from './host-keys'
 import { BrowserId } from './middleware'
 import { pairings } from './pairings'
+import { readsOnly } from './reads-only'
 import { MachineRpcs } from './rpcs'
 
 export interface Approver {
-  ask: (request: { code: string; label: string }) => Effect.Effect<boolean>
+  ask: (request: {
+    code: string
+    label: string
+    teammate: string | null
+  }) => Effect.Effect<boolean>
   isFull: () => boolean
 }
 
@@ -56,6 +63,12 @@ const loadLocalDatabases = () =>
 
 const allowAll = () => Effect.succeed(true)
 
+const refuseTeammate = () =>
+  new BadRequest({
+    message:
+      'Its owner has to run this connection once on their computer before teammates can use it.',
+  })
+
 export const machineHandlers = MachineRpcs.toLayer(
   Effect.gen(function* makeMachineHandlers() {
     const analytics = yield* Analytics
@@ -75,10 +88,48 @@ export const machineHandlers = MachineRpcs.toLayer(
       }
     })
 
+    // WARN(security): Asked of Tamery on every call, so leaving the workspace, a role change or unsharing stops a teammate at once.
+    const getTeammateAccess = Effect.fn(function* getTeammateAccess(
+      teammateId: string,
+      input: ConnectionInput
+    ) {
+      const access =
+        'connectionId' in input
+          ? yield* api.rpc
+              .GetTeammateAccess({
+                connectionId: input.connectionId,
+                machineId: machine.id,
+                userId: teammateId,
+              })
+              .pipe(Effect.orElseSucceed(() => null))
+          : null
+      if (!access) {
+        return yield* new NotFound({
+          message: 'This connection does not run on this computer for you.',
+        })
+      }
+      return access
+    })
+
+    const resolveForTeammate = (input: ConnectionInput, dialect: Dialect) =>
+      connections.resolve(input, dialect).pipe(
+        Effect.catchTags({
+          NeedsSecrets: refuseTeammate,
+          Unconfirmed: refuseTeammate,
+        })
+      )
+
     return MachineRpcs.of({
       ...queryHandlers({
         connection: Effect.fn(function* resolveConnection(input, dialect) {
-          const resolved = yield* connections.resolve(input, dialect)
+          const browserId = yield* BrowserId
+          const teammate = pairings.find(browserId)?.teammate ?? null
+          const access = teammate
+            ? yield* getTeammateAccess(teammate.id, input)
+            : 'write'
+          const resolved = yield* teammate
+            ? resolveForTeammate(input, dialect)
+            : connections.resolve(input, dialect)
           const refusal = confinement.getRefusal(resolved)
           if (refusal) {
             return yield* new BadRequest({ message: refusal })
@@ -87,13 +138,31 @@ export const machineHandlers = MachineRpcs.toLayer(
           const opened = yield* Effect.result(forwarding.of(resolved))
           if (Result.isFailure(opened)) {
             const hostKey = hostKeys.getRefused(resolved, opened.failure)
+            if (hostKey && teammate) {
+              return yield* refuseTeammate()
+            }
             return yield* hostKey
               ? Effect.fail(new UnknownHostKey({ hostKey }))
               : Effect.fail(
                   toDriverFailed(toDriverError(dialect, opened.failure))
                 )
           }
-          return { connectionString: resolved, ownerId: yield* BrowserId }
+          return {
+            connectionString: resolved,
+            guardWrite:
+              access === 'read'
+                ? (query: string) =>
+                    readsOnly(dialect, query)
+                      ? Effect.void
+                      : Effect.fail(
+                          new BadRequest({
+                            message:
+                              'Your workspace role lets you only read through this computer: one read-only statement at a time.',
+                          })
+                        )
+                : null,
+            ownerId: browserId,
+          }
         }),
         owner: Effect.service(BrowserId),
       }),
@@ -141,50 +210,59 @@ export const machineHandlers = MachineRpcs.toLayer(
       ListLocalSkills: () => Effect.promise(() => localSkills.list()),
       PairBrowser: (input) =>
         Effect.gen(function* pairBrowser() {
-          if (input.userId !== machine.userId) {
+          const headers = yield* httpRequestHeaders
+          const isLinked = headers.get('host') === MACHINE_LINK_HOST
+          if (input.userId !== machine.userId && !isLinked) {
             return yield* new OtherAccount()
           }
           // WARN(race): Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
           if (machine.approver.isFull()) {
             return yield* new PairingDeclined()
           }
-          const headers = yield* httpRequestHeaders
           const origin = machine.origin(headers.get('host'))
-          const isUsersBrowser = yield* Effect.result(
-            api.rpc
-              .VerifyMachineAttestation({ nonce: input.browserNonce, origin })
-              .pipe(
-                Effect.tap((verified) =>
-                  verified
-                    ? api.rpc.AttestMachine({
-                        nonce: input.nonce,
-                        origin,
-                      })
-                    : Effect.void
-                )
-              )
+          const attested = yield* Effect.result(
+            api.rpc.IdentifyMachineAttestation({
+              nonce: input.browserNonce,
+              origin,
+            })
           )
-          if (Result.isFailure(isUsersBrowser)) {
+          if (Result.isFailure(attested)) {
             return yield* new NotAttested()
           }
-          if (!isUsersBrowser.success) {
+          const user = attested.success
+          // WARN(security): Teammates pair only over the link, where Tamery lets through only members a connection here is shared with.
+          if (!user || (user.id !== machine.userId && !isLinked)) {
             return yield* new OtherAccount()
+          }
+          const teammate =
+            user.id === machine.userId
+              ? null
+              : { id: user.id, label: `${user.name} (${user.email})` }
+          const attestedHere = yield* Effect.result(
+            api.rpc.AttestMachine({ nonce: input.nonce, origin })
+          )
+          if (Result.isFailure(attestedHere)) {
+            return yield* new NotAttested()
           }
           const label = input.label || UNNAMED_BROWSER
           const allowed = yield* machine.approver.ask({
-            code:
-              headers.get('host') === MACHINE_LINK_HOST
-                ? machineLink.code(input.browserNonce, machine.linkKey)
-                : challenge.getUserCode(input.browserNonce),
+            code: isLinked
+              ? machineLink.code(input.browserNonce, machine.linkKey)
+              : challenge.getUserCode(input.browserNonce),
             label,
+            teammate: teammate?.label ?? null,
           })
-          yield* analytics.capture('machine_pair_answered', { allowed })
+          yield* analytics.capture('machine_pair_answered', {
+            allowed,
+            teammate: !!teammate,
+          })
+          const who = paint.bold(teammate?.label ?? label)
           if (!allowed) {
-            log.info(`Did not allow ${paint.bold(label)}.`)
+            log.info(`Did not allow ${who}.`)
             return yield* new PairingDeclined()
           }
-          log.success(`Allowed ${paint.bold(label)}.`)
-          return { ...pairings.add(label), info: yield* getInfo }
+          log.success(`Allowed ${who}.`)
+          return { ...pairings.add(label, teammate), info: yield* getInfo }
         }),
       SaveSecrets: (input) =>
         connections.save(input, allowAll).pipe(Effect.asVoid),

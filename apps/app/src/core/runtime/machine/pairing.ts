@@ -1,7 +1,7 @@
 import type { MachineId, machineNeedsSecrets } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { omit } from '@tamery/shared/utils'
-import { useLiveQuery } from '@tanstack/react-db'
+import { eq, useLiveQuery } from '@tanstack/react-db'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { SecureRandom } from 'effect/crypto'
 import { useEffect } from 'react'
@@ -28,6 +28,7 @@ const pairingSchema = z.object({
   machineId: machineIdSchema,
   name: z.string(),
   secret: z.string(),
+  teammateOf: z.string().optional(),
   url: z.string(),
 })
 
@@ -63,23 +64,25 @@ export const machineAsks = createStore<
 
 const toRoute = ({
   asks,
+  isTeammate,
   machine,
   machineId,
   pairing,
-}: {
-  asks: MachineRoute['asks']
-  machine: Machine | null
-  machineId: MachineId
-  pairing: MachinePairing | null
-}) => ({
+}: Omit<MachineRoute, 'name'> & { machine: Machine | null }) => ({
   asks,
+  isTeammate,
   machineId,
-  name: machine?.name ?? pairing?.name ?? 'another machine',
+  name:
+    machine?.name ??
+    pairing?.name ??
+    (isTeammate ? 'a teammate’s computer' : 'another machine'),
   pairing,
 })
 
 export interface MachineRoute {
   asks: z.infer<typeof machineNeedsSecrets>['fields'] | null
+  /** WARN(security): Another member's machine, from the connection's own route: this user can neither change it nor fall back. */
+  isTeammate: boolean
   machineId: MachineId
   name: string
   pairing: MachinePairing | null
@@ -111,12 +114,30 @@ const toRunsOn = (
   return !row || row.machineId === ownId ? defaultRunsOn() : row.machineId
 }
 
+/** WARN(security): Only the owner's machines keep a per-user choice; on any other member's device the connection's route wins. */
+const toTeammateMachine = (
+  workspaceMachineId: string | null,
+  isOwn: (machineId: string) => boolean
+) =>
+  workspaceMachineId && !isOwn(workspaceMachineId)
+    ? machineIdSchema.parse(workspaceMachineId)
+    : null
+
+export const getTeammateMachine = (connectionId: string) => {
+  const { connectionsCollection, machinesCollection } = getCollections()
+  return toTeammateMachine(
+    connectionsCollection.get(connectionId)?.workspaceMachineId ?? null,
+    (id) => id === getThisMachineId() || machinesCollection.has(id)
+  )
+}
+
 const findRow = (connectionId: string) =>
   getCollections().connectionMachinesCollection.toArray.find(
     (row) => row.connectionId === connectionId
   ) ?? null
 
-export const getConnectionRunsOn = (connectionId: string) =>
+export const getConnectionRunsOn = (connectionId: string): RunsOn =>
+  getTeammateMachine(connectionId) ??
   toRunsOn(findRow(connectionId), getThisMachineId())
 
 export const getLatestPairedMachine = () => {
@@ -134,6 +155,8 @@ export const getMachineRouteById = (
   isMachine(runsOn)
     ? toRoute({
         asks: (connectionId && machineAsks.get()[connectionId]) || null,
+        isTeammate:
+          !!connectionId && getTeammateMachine(connectionId) === runsOn,
         machine: getCollections().machinesCollection.get(runsOn) ?? null,
         machineId: runsOn,
         pairing: machinePairings.get()[runsOn] ?? null,
@@ -170,9 +193,11 @@ export const useMachineRouteById = (
   const asks = useSubscription(machineAsks, {
     selector: (all) => (connectionId && all[connectionId]) || null,
   })
+  const teammateMachine = useTeammateMachine(connectionId)
   return isMachine(runsOn)
     ? toRoute({
         asks,
+        isTeammate: teammateMachine === runsOn,
         machine: machines.find((machine) => machine.id === runsOn) ?? null,
         machineId: runsOn,
         pairing,
@@ -180,15 +205,35 @@ export const useMachineRouteById = (
     : null
 }
 
-export const useConnectionRunsOn = (connectionId: string | null) => {
+export const useTeammateMachine = (connectionId: string | null) => {
+  const { connectionsCollection } = useCollections()
+  const { data: connection } = useLiveQuery(
+    (q) =>
+      q
+        .from({ row: connectionsCollection })
+        .where(({ row }) => eq(row.id, connectionId))
+        .findOne(),
+    [connectionId]
+  )
+  const ownIds = new Set([
+    useThisMachineId(),
+    ...useMachines().map(({ id }) => id),
+  ])
+  return toTeammateMachine(connection?.workspaceMachineId ?? null, (id) =>
+    ownIds.has(id)
+  )
+}
+
+export const useConnectionRunsOn = (connectionId: string | null): RunsOn => {
   const { connectionMachinesCollection } = useCollections()
   const { data = [] } = useLiveQuery({
     query: (q) => q.from({ row: connectionMachinesCollection }),
   })
-  return toRunsOn(
+  const ownRunsOn = toRunsOn(
     data.find((row) => row.connectionId === connectionId) ?? null,
     useThisMachineId()
   )
+  return useTeammateMachine(connectionId) ?? ownRunsOn
 }
 
 export const useMachineRoute = (connectionId: string | null) =>

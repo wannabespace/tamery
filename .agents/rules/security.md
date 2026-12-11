@@ -5,7 +5,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 ## Connection strings
 
 - **Never plaintext in the cloud**: synced rows never carry it; a device gets it only via `connections.resolve` and encrypts it with its Device key.
-- Read every string through `readConnectionString`: bare SafeURL leaves user, password and database percent-encoded and option keys cased, so a pasted `sslPassword` would slip past the strip.
+- Read every string through `readConnectionString`: bare SafeURL keeps percent-encoding and option-key case, so a pasted `sslPassword` slips past the strip.
 - **Encrypted per workspace** (survives any member leaving). A missing key throws, never mints (stored strings would be undecryptable). Every decrypt passes the row's own `workspaceId`; nothing caches a key. Lock order is connection rows, then key (`getLocked`), so nothing lands under a replaced key or deadlocks.
 - **No password** (`connectionSecrets.strip`, client and server) empties, never drops, each secret param: empty means "this device must ask". `restore` refills only emptied params, the password only while `isPasswordExists`, and nothing when the synced string differs from the local copy beyond database and secrets: an editor could redirect it to collect them.
 - Under **Metadata only** a missing string on another device is final: details entered stay on that device.
@@ -24,9 +24,10 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Machine
 
-- A connection runs where its user chose (**Runs on**, per user); no member routes through another's machine. **Turn off** is checked in main, so no renderer call starts it.
-- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Pairing refuses another account and needs approval at the machine.
-- Machine and CLI commands are separate processes: state is one file per entry, re-read on every call; a `machine-requests/` answer is created once, so the first stands.
+- A connection runs where its user chose (**Runs on**, per user), for teammates on its owner's machine (`workspaceMachineId`). **Turn off** is checked in main, so no renderer call starts it.
+- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Pairing needs approval at the machine.
+- **Teammates** pair only over the link, matching the code they read out, get only `TEAMMATE_RPCS` and, as viewers, only read.
+- Machine and CLI commands are separate processes: state is one file per entry, re-read on every call.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
@@ -37,9 +38,9 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
 - Pair over the link pinning the key the code came from (`linkKey`), or with a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1`, never `localhost`.
-- **A pairing is stored only after Tamery vouches** (`OtherAccount` proves nothing): each side attests a nonce with its own sign-in, kept only if Tamery confirms the same user and origin. Before that only label, user id and nonces reach the machine.
+- **A pairing is stored only after Tamery vouches** (`OtherAccount` proves nothing): each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user and origin. Before that only label, user id and nonces reach the machine.
 - **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is refused until it updates; bump it with any machine RPC change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
-- `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
+- `writeRunsOn` never drops the other app's choice. **Runs on** offers only listed machines or the connection's route: a pairing is a credential, never a route.
 - Never fall back: an unreachable target fails the call; a run, and a transaction (`transport.pinned`), keeps its starting target. A draft runs nowhere when **Runs on** names a machine.
 - Answer `NeedsSecrets` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`Unconfirmed`): it may be another member's edit.
 

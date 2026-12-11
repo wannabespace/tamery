@@ -48,20 +48,32 @@ const make = Effect.gen(function* makeMachineLinks() {
   )
   const replies = yield* Publisher.channel('publisher:machine-relay', LinkPush)
 
-  // WARN(security): A link answers only its own account, whatever machine id another account asks for.
-  const presence = (userId: string, machineId: string) =>
+  const readLink = (machineId: string) =>
     Effect.promise(() => redis.get(linkKey(machineId))).pipe(
-      Effect.map((value) => {
-        const link = value === null ? null : decodePresence(value)
-        return link?.userId === userId ? link : null
-      })
+      Effect.map((value) => (value === null ? null : decodePresence(value)))
     )
 
+  // WARN(security): A link answers its own account, and another only while a connection both their workspaces share runs through the machine.
+  const canReach = (userId: string, machineId: string, ownerId: string) =>
+    userId === ownerId
+      ? Effect.succeed(true)
+      : machines
+          .getTeammateRole({ connectionId: null, machineId, ownerId, userId })
+          .pipe(Effect.map((role) => role !== null))
+
   return {
-    key: (userId: string, machineId: string) =>
-      presence(userId, machineId).pipe(
-        Effect.map((link) => link && { publicKey: link.publicKey })
-      ),
+    key: Effect.fn(function* key(userId: string, machineId: string) {
+      const owner = yield* machines.getOwner(machineId)
+      if (!(owner && (yield* canReach(userId, machineId, owner.id)))) {
+        return null
+      }
+      const link = yield* readLink(machineId)
+      return {
+        ownerId: owner.id,
+        ownerName: owner.name,
+        publicKey: link?.userId === owner.id ? link.publicKey : null,
+      }
+    }),
     link: (userId: string, machine: { id: string; publicKey: string }) =>
       Stream.unwrap(
         Effect.gen(function* link() {
@@ -115,12 +127,12 @@ const make = Effect.gen(function* makeMachineLinks() {
     ) =>
       Stream.unwrap(
         Effect.gen(function* relay() {
-          const link = yield* presence(userId, machineId)
-          if (!link) {
+          const link = yield* readLink(machineId)
+          if (!(link && (yield* canReach(userId, machineId, link.userId)))) {
             return yield* new MachineOffline()
           }
           const answers = yield* replies.listen(
-            replyKey(userId, request.relayId)
+            replyKey(link.userId, request.relayId)
           )
           const send = (command: typeof LinkCommand.Type) =>
             commands.publish(machineId, { command, linkId: link.linkId })
@@ -132,7 +144,7 @@ const make = Effect.gen(function* makeMachineLinks() {
               : send({ kind: 'cancel', relayId: request.relayId })
           )
           yield* send({ kind: 'request', request })
-          const unlinked = presence(userId, machineId).pipe(
+          const unlinked = readLink(machineId).pipe(
             Effect.repeat({
               schedule: Schedule.spaced(RENEW_EVERY),
               until: (current) => current?.linkId !== link.linkId,

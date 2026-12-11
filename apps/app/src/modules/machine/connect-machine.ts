@@ -5,6 +5,7 @@ import { machineLink } from '@tamery/shared/machine-link'
 import { toast } from 'sonner'
 
 import { queryClient, trackMutation } from '~/core/api/query-client'
+import { getSessionUser } from '~/core/auth/auth'
 import { getCollections } from '~/core/collections'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -14,14 +15,26 @@ import { runtime } from '~/core/runtime/runtime'
 export interface PairingStart {
   browserNonce: string
   linkKey: string | null
+  /** WARN(security): Set only for another member's machine, which must attest as this owner. */
+  owner: { id: string; name: string } | null
 }
 
 export const startPairing = async (
   machineId: MachineId
-): Promise<PairingStart> => ({
-  browserNonce: machineKey.nonce(),
-  linkKey: await runtime.runPromise(machine.findLinkKey(machineId)),
-})
+): Promise<PairingStart> => {
+  const [link, user] = await Promise.all([
+    runtime.runPromise(machine.findLink(machineId)),
+    getSessionUser(),
+  ])
+  return {
+    browserNonce: machineKey.nonce(),
+    linkKey: link?.publicKey ?? null,
+    owner:
+      link && link.ownerId !== user?.id
+        ? { id: link.ownerId, name: link.ownerName }
+        : null,
+  }
+}
 
 export const getPairingCode = ({ browserNonce, linkKey }: PairingStart) =>
   linkKey
@@ -34,7 +47,8 @@ export const connectMachineMutation = (
 ) =>
   trackMutation(
     'machine_paired',
-    ({ linkKey }: PairingStart) => ({
+    ({ linkKey, owner }: PairingStart) => ({
+      teammate: !!owner,
       transport: linkKey ? 'link' : 'address',
     }),
     {
