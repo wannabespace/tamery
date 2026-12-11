@@ -124,6 +124,19 @@ describe('machine link', () => {
     expect([...answered.subarray(-256)]).toEqual([...bytes])
   })
 
+  test('sends the body of a request that keeps no `body`, as React Native’s does', async () => {
+    const { Request: WebRequest } = globalThis
+    globalThis.Request = class extends WebRequest {
+      override readonly body = null
+    }
+    try {
+      const response = await post(linkFetch(answerer()))
+      expect(await response.text()).toBe('POST /rpc Bearer secret ping')
+    } finally {
+      globalThis.Request = WebRequest
+    }
+  })
+
   test('splits a large answer into frames under the relay limit', async () => {
     const big = new Uint8Array(2 * 1024 * 1024).fill(7)
     const sizes: number[] = []

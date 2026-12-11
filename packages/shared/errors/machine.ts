@@ -93,6 +93,12 @@ export class VaultUnreadable extends Schema.TaggedError<VaultUnreadable>()(
   { httpApiStatus: 500 }
 ) {}
 
+export class PairingFailed extends Schema.TaggedError<PairingFailed>()(
+  'PairingFailed',
+  { message: Schema.String },
+  { httpApiStatus: 500 }
+) {}
+
 export class MachineOffline extends Schema.TaggedError<MachineOffline>()(
   'MachineOffline',
   withMessage(

@@ -1,8 +1,11 @@
 import { ApiClient } from '@tamery/api-contract/client'
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
-import { MachineOffline, MachineRefused } from '@tamery/shared/errors/machine'
 import type { MachineId } from '@tamery/shared/machine'
-import { machineLink, makeLinkFetch } from '@tamery/shared/machine-link'
+import {
+  findLinkFailure,
+  machineLink,
+  makeLinkFetch,
+} from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Effect, Layer, pipe, RcMap, Record } from 'effect'
@@ -83,16 +86,6 @@ export const mapCalls = <T>(client: object, wrap: (call: Call) => Call): T =>
           wrap(call(...args))
     )
   ) as T
-
-// WARN(engine): The fetch's own failure sits a few causes deep in the RPC client's error, so it is looked up there.
-const findLinkFailure = (
-  error: unknown
-): MachineOffline | MachineRefused | null => {
-  if (error instanceof MachineOffline || error instanceof MachineRefused) {
-    return error
-  }
-  return error instanceof Error ? findLinkFailure(error.cause) : null
-}
 
 /** WARN(security): Sealed here with the pinned key, so the relay, like main for an address, only ever carries what it cannot read. */
 const fetchOverLink = Effect.fn(function* fetchOverLink({
