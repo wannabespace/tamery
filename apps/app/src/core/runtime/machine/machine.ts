@@ -45,6 +45,7 @@ import {
   machineAsks,
   machinePairings,
 } from './pairing'
+import { machinePairingCodes } from './pairing-codes'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
 /** WARN(security): Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
@@ -293,21 +294,19 @@ export const machine = {
     const { link, url } = yield* findRoute(urls, machineId)
     const calls = machineCalls({ link, secret: null, url })
     const browserNonce = machineKey.nonce()
-    if (link) {
-      const { machineNonce } = yield* calls.OfferPairing({
-        commitment: machineLink.commitment(browserNonce),
-      })
-      onCode(
-        machineLink.pairingCode({
-          browserNonce,
+    // WARN(security): Over the link the code takes its own nonce, which Tamery never sees, so the relay learns it only once the machine's nonce is fixed.
+    const codeNonce = machineKey.nonce()
+    const code = link
+      ? machineLink.pairingCode({
+          browserNonce: codeNonce,
           machineId,
           machineKey: link.key,
-          machineNonce,
+          machineNonce: (yield* calls.OfferPairing({
+            commitment: machineLink.commitment(codeNonce),
+          })).machineNonce,
         })
-      )
-    } else {
-      onCode(challenge.getUserCode(browserNonce))
-    }
+      : challenge.getUserCode(browserNonce)
+    onCode(code)
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
@@ -316,6 +315,7 @@ export const machine = {
     const nonce = machineKey.nonce()
     const { info, ...paired } = yield* calls.PairBrowser({
       browserNonce,
+      ...(link && { codeNonce }),
       label: formatBrowserName(navigator.userAgent),
       nonce,
       userId: user.id,
@@ -334,6 +334,20 @@ export const machine = {
       return yield* new PairingFailed({
         message:
           'This machine is not signed in to your Tamery account, or answered from another address.',
+      })
+    }
+    const confirmed =
+      !link ||
+      (yield* Effect.promise(() =>
+        machinePairingCodes.confirm({ code, name: info.name })
+      ))
+    if (!confirmed) {
+      yield* Effect.ignoreCause(
+        machineCalls({ link, secret: paired.secret, url }).UnpairBrowser()
+      )
+      return yield* new PairingFailed({
+        message:
+          'The machine did not show this code, so this browser did not connect: someone may be between them. Connect again and allow it only if both show the same code.',
       })
     }
     const pairing: MachinePairing = {

@@ -25,7 +25,7 @@ export const ApiLive = Layer.effect(ApiClient, RpcClient.make(ApiRpcs)).pipe(
         }),
       })),
       onUpdateRequired: handleUpdateRequired,
-      requestInit: { credentials: 'include' },
+      requestInit: { credentials: 'include', redirect: 'error' },
       url: `${apiUrl}${RPC_PATH}`,
       version: import.meta.env.VITE_APP_VERSION,
     })

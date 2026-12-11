@@ -71,7 +71,16 @@ mock.module('./pairing', () => ({
   },
   thisMachineQuery: {},
 }))
+let codeMatches = true
+const confirmCode = mock((_question: { code: string; name: string }) =>
+  Promise.resolve(codeMatches)
+)
+mock.module('./pairing-codes', () => ({
+  machinePairingCodes: { confirm: confirmCode },
+}))
 const addresses: MachineAddress[] = []
+const pairInputs: { browserNonce: string; codeNonce?: string }[] = []
+const unpaired: (string | null)[] = []
 const MACHINE_NONCE = 'c'.repeat(64)
 let directAnswers = true
 let answeringId = '0190a1b2-0000-7000-8000-000000000001'
@@ -88,13 +97,18 @@ mock.module('./client', () => ({
         offers.push(commitment)
         return Effect.succeed({ machineNonce: MACHINE_NONCE })
       },
-      PairBrowser: () =>
-        Effect.succeed({
+      PairBrowser: (input: { browserNonce: string; codeNonce?: string }) => {
+        pairInputs.push(input)
+        return Effect.succeed({
           browserId: 'browser-b',
           info: { id: answeringId, name: 'db-box' },
           secret: 'secret-b',
+        })
+      },
+      UnpairBrowser: () =>
+        Effect.sync(() => {
+          unpaired.push(address.secret)
         }),
-      UnpairBrowser: () => Effect.void,
     }
   },
   mapCalls: (client: object) => client,
@@ -128,6 +142,10 @@ beforeEach(() => {
   directAnswers = true
   answeringId = pairing.machineId
   offers.length = 0
+  pairInputs.length = 0
+  unpaired.length = 0
+  codeMatches = true
+  confirmCode.mockClear()
 })
 
 test('a machine removed elsewhere is unpaired here, even one loaded before', async () => {
@@ -241,32 +259,49 @@ test('a machine that answers at its own address pairs there, never over the link
   expect(paired.url).toBe('https://mac.example.com')
   const [{ nonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
   expect(codes).toEqual([challenge.getUserCode(nonce)])
+  expect(pairInputs[0]).not.toHaveProperty('codeNonce')
+  expect(confirmCode).not.toHaveBeenCalled()
 })
 
-test('over the link the code comes after the commitment and binds the pinned key', async () => {
+test('over the link the code comes from a nonce Tamery never sees, after the commitment, and binds the pinned key', async () => {
   directAnswers = false
   const { codes, paired } = await pair()
   const origin = machineLink.origin(machineId)
-  const [{ nonce: browserNonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
+  const [{ nonce: attested }] = attest.mock.calls[0] ?? [{ nonce: '' }]
+  const [{ browserNonce, codeNonce = '' }] = pairInputs as [
+    { browserNonce: string; codeNonce?: string },
+  ]
+  const code = machineLink.pairingCode({
+    browserNonce: codeNonce,
+    machineId,
+    machineKey: LINK_KEY,
+    machineNonce: MACHINE_NONCE,
+  })
 
   expect(addresses.at(-1)).toEqual({
     link: { key: LINK_KEY, machineId },
     secret: null,
     url: origin,
   })
-  expect(offers).toEqual([machineLink.commitment(browserNonce)])
-  expect(codes).toEqual([
-    machineLink.pairingCode({
-      browserNonce,
-      machineId,
-      machineKey: LINK_KEY,
-      machineNonce: MACHINE_NONCE,
-    }),
-  ])
-  expect(attest).toHaveBeenCalledWith({ nonce: browserNonce, origin })
+  expect(browserNonce).toBe(attested)
+  expect(codeNonce).not.toBe(attested)
+  expect(offers).toEqual([machineLink.commitment(codeNonce)])
+  expect(codes).toEqual([code])
+  expect(attest).toHaveBeenCalledWith({ nonce: attested, origin })
   expect(verify).toHaveBeenCalledWith({ nonce: expect.any(String), origin })
+  expect(confirmCode).toHaveBeenCalledWith({ code, name: 'db-box' })
   expect(paired).toMatchObject({ linkKey: LINK_KEY, url: origin })
   expect(stored[machineId]).toEqual(paired)
+})
+
+test('over the link a machine’s success is never kept unless the user saw it show the code', async () => {
+  directAnswers = false
+  codeMatches = false
+  stored = {}
+
+  await expect(pair()).rejects.toThrow('did not show this code')
+  expect(stored).toEqual({})
+  expect(unpaired).toEqual(['secret-b'])
 })
 
 test('a failed link lookup fails the pairing instead of passing as no link', async () => {
