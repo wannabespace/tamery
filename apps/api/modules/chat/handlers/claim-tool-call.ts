@@ -1,4 +1,4 @@
-import { isFileTool } from '@tamery/ai/file-tools'
+import { isFolderTool } from '@tamery/ai/folder-tools'
 import { waitsForUser } from '@tamery/ai/message'
 import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
@@ -21,7 +21,8 @@ export const claimToolCallHandler = ChatRpcs.toLayerHandler(
         const { user } = yield* CurrentSession
         yield* requirePermission('ai.chat.use')
         if (
-          (isFileTool(input.toolName) && !input.files) ||
+          (isFolderTool(input.toolName) && !input.files) ||
+          (input.toolName === 'run_command' && !input.commands) ||
           !(yield* chatSession.owned(input.chatId, user.id))
         ) {
           return false

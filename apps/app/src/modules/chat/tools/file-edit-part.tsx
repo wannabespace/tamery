@@ -1,14 +1,14 @@
 import { Delete02Icon, FileEditIcon } from '@hugeicons/core-free-icons'
 import type { ChatTools } from '@tamery/ai/tools'
-import type { FileChange } from '@tamery/chat/file-changes'
-import { DECLINED_CHANGES } from '@tamery/chat/file-changes'
+import type { LocalChange } from '@tamery/chat/local-changes'
+import { DECLINED_CHANGES } from '@tamery/chat/local-changes'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 import { useSubscription } from 'seitu/react'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
-import { fileChanges } from '../session/chat-client'
+import { localChanges } from '../session/chat-client'
 import { useWaitingCall } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
 import { getStatus, isRunning } from './tool-status'
@@ -57,7 +57,7 @@ const getCall = (part: EditPart) =>
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: part.type.slice('tool-'.length),
-      } as Exclude<FileChange, { toolName: 'run_command' }>)
+      } as Exclude<LocalChange, { toolName: 'run_command' }>)
     : null
 
 export const FileEditPart = ({
@@ -68,7 +68,7 @@ export const FileEditPart = ({
   part: EditPart
 }) => {
   const { isDecidedElsewhere } = useWaitingCall(part.toolCallId)
-  const isSaving = useSubscription(fileChanges.fileChangesStore, {
+  const isSaving = useSubscription(localChanges.localChangesStore, {
     selector: (changes) => changes[part.toolCallId] === 'run',
   })
   const icon = part.type === 'tool-delete_file' ? Delete02Icon : FileEditIcon

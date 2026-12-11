@@ -12,7 +12,7 @@ import {
   withActivityLog,
 } from '~/modules/agent-activity/with-activity-log'
 
-import { fileChangesHost } from '../folder/folder'
+import { localChangesHost } from '../folder/folder'
 import { playChatSound } from '../sounds/sounds'
 import { approvalModeValue } from '../stores'
 import { resumeSubagent } from '../subagents/subagents-store'
@@ -30,7 +30,7 @@ export const estimateKey = (toolCallId: string) => [
 export const {
   autoApprovalsStore,
   decidedElsewhereStore,
-  fileChanges,
+  localChanges,
   getChatInstance,
   getJudgedVerdict,
   heldToolCallsStore,
@@ -47,7 +47,7 @@ export const {
     ),
   capture: (event, properties) => posthog.capture(event, properties),
   checkWrite: agentDatabase.checkWrite,
-  files: fileChangesHost,
+  files: localChangesHost,
   instance: chatInstanceHost,
   isOwnConnection: (connectionId, connectionResourceId) =>
     getCollections().connectionsResourcesCollection.get(connectionResourceId)

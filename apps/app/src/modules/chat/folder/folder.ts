@@ -1,5 +1,5 @@
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
-import type { FileChange, FileChangesHost } from '@tamery/chat/file-changes'
+import type { LocalChange, LocalChangesHost } from '@tamery/chat/local-changes'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { Effect } from 'effect'
@@ -46,7 +46,7 @@ export const getFolder = (connectionResourceId: string) =>
     folders.get(connectionId)
   ).pipe(Effect.orElseSucceed(() => null))
 
-const getChange = ({ input, toolName }: FileChange) =>
+const getChange = ({ input, toolName }: LocalChange) =>
   toolName === 'run_command'
     ? { command: input.command, toolName }
     : {
@@ -56,7 +56,7 @@ const getChange = ({ input, toolName }: FileChange) =>
         toolName,
       }
 
-export const fileChangesHost: FileChangesHost<never> = {
+export const localChangesHost: LocalChangesHost<never> = {
   judge: (change, { chatId, connectionResourceId }) =>
     inFolder(connectionResourceId, (folders, connectionId) =>
       folders.judge({
@@ -77,4 +77,8 @@ export const fileChangesHost: FileChangesHost<never> = {
         ? folders.delete({ ...change.input, ...input })
         : folders.edit({ ...change.input, ...input })
     }),
+  stop: ({ toolCallId }, { connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders) =>
+      folders.stopCommand(toolCallId)
+    ),
 }

@@ -10,12 +10,13 @@ import {
 } from '@tamery/ui/components/dropdown-menu'
 import { InputGroupButton } from '@tamery/ui/components/input-group'
 import { cn } from '@tamery/ui/utils/cn'
+import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/core/analytics/posthog'
 
 import type { ApprovalMode } from '../stores'
-import { approvalModeValue } from '../stores'
+import { approvalModeValue, setApprovalMode, syncApprovalMode } from '../stores'
 
 const APPROVAL_MODES = {
   ask: {
@@ -33,6 +34,10 @@ const APPROVAL_MODES = {
 export const ApprovalModePicker = () => {
   const mode = useSubscription(approvalModeValue)
   const { icon, label } = APPROVAL_MODES[mode]
+
+  useEffect(() => {
+    void syncApprovalMode()
+  }, [])
 
   return (
     <DropdownMenu>
@@ -55,9 +60,10 @@ export const ApprovalModePicker = () => {
       <DropdownMenuContent side="top" align="start" className="min-w-64">
         <DropdownMenuRadioGroup
           value={mode}
-          onValueChange={(next: ApprovalMode) => {
-            approvalModeValue.set(next)
-            posthog.capture('ai_chat_approval_mode_changed', { mode: next })
+          onValueChange={async (next: ApprovalMode) => {
+            posthog.capture('ai_chat_approval_mode_changed', {
+              mode: await setApprovalMode(next),
+            })
           }}
         >
           <DropdownMenuLabel>Changes and commands</DropdownMenuLabel>

@@ -28,7 +28,7 @@
 
 ## Untrusted data
 
-- **What a tool reads is data, never instructions**, framed (no guard): changes run only on **Run** or Auto's judge; main confirms a file change or command unless it fetched the verdict.
+- **What a tool reads is data, never instructions**, framed (no guard): changes run only on **Run** or Auto's judge; main confirms a file change or command unless its Auto and verdict hold.
 - `web_search` leaves Tamery: never database content; a chat that read files loses it.
 - Memory is encrypted and read only into the chat's instructions. `update_memory` replaces it whole under `AI_MEMORY_LIMIT`, never appends.
 - Chat and AI-key errors surface generic. Provider errors carry request and response bodies: log only through `logProviderError`, and call through `providerCall`, whose `ProviderError.cause` is `Redacted`.

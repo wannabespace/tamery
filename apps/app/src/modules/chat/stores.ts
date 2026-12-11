@@ -30,6 +30,22 @@ export const approvalModeValue = createWebStorageValue({
   type: 'localStorage',
 })
 
+/** WARN(security): On desktop, Auto for files and commands lives in main and turns on only through its dialog; this copy follows it. */
+export const setApprovalMode = async (next: ApprovalMode) => {
+  const folders = window.electron?.folders
+  const mode =
+    folders && !(await folders.setAuto(next === 'auto')) ? 'ask' : next
+  approvalModeValue.set(mode)
+  return mode
+}
+
+export const syncApprovalMode = async () => {
+  const auto = await window.electron?.folders.isAuto()
+  if (auto !== undefined && auto !== (approvalModeValue.get() === 'auto')) {
+    await setApprovalMode('ask')
+  }
+}
+
 export const hasDecidedChangeValue = createWebStorageValue({
   defaultValue: false,
   key: 'chat-has-decided-change',

@@ -32,7 +32,7 @@ const contains = Schema.NullOr(Schema.String).annotate({
 })
 
 /** WARN(security): Offered only to a lead turn of a window with a folder: a subagent or another chat's message never reads the user's files. */
-export const fileTools = {
+export const folderTools = {
   delete_file: tool({
     description:
       "Delete a file, never a folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. Only when the user asks for it.",
@@ -81,12 +81,13 @@ export const fileTools = {
   }),
   run_command: tool({
     description:
-      "Run one shell command on the user's computer, in their folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. It is up to 2,000 characters, gets no input and is stopped after 5 minutes (exitCode null) with everything it started, so never start a server, a watcher or anything that asks a question. Only the last 30,000 characters it prints come back.",
+      "Run one shell command on the user's computer, in their folder. It waits for the user's Run unless Auto mode's check passes it; a declined one comes back as an error, so never retry it unchanged. It is up to 2,000 characters on 20 lines, gets no input and is stopped after 5 minutes (stoppedBy timeout), so never start a server, a watcher, a background job or anything that asks a question. Only the last 30,000 characters it prints come back, with secrets from the environment redacted.",
     inputSchema: toAiSchema(Schema.Struct({ command: Schema.String })),
     outputSchema: toAiSchema(
       Schema.Struct({
         exitCode: Schema.NullOr(Schema.Finite),
         output: Schema.String,
+        stoppedBy: Schema.NullOr(Schema.Literals(['timeout', 'user'])),
         truncated: Schema.Boolean,
       })
     ),
@@ -116,19 +117,19 @@ export const fileTools = {
   }),
 }
 
-export const FILE_TOOLS = [
+export const FOLDER_TOOLS = [
   'delete_file',
   'edit_file',
   'list_files',
   'read_file',
   'run_command',
   'search_files',
-] as const satisfies (keyof typeof fileTools)[]
+] as const satisfies (keyof typeof folderTools)[]
 
-export const isFileTool = (toolName: string) =>
-  Object.hasOwn(fileTools, toolName)
+export const isFolderTool = (toolName: string) =>
+  Object.hasOwn(folderTools, toolName)
 
-export const isFileChange = (toolName: string) =>
+export const isLocalChange = (toolName: string) =>
   toolName === 'delete_file' ||
   toolName === 'edit_file' ||
   toolName === 'run_command'

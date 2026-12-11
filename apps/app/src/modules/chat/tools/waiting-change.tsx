@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { IconSvgElement } from '@hugeicons/react'
-import type { FileChange } from '@tamery/chat/file-changes'
+import type { LocalChange } from '@tamery/chat/local-changes'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
@@ -9,7 +9,7 @@ import { useSubscription } from 'seitu/react'
 import { useTabContext } from '~/core/connection/route'
 
 import { folderQuery } from '../folder/folder'
-import { fileChanges } from '../session/chat-client'
+import { localChanges } from '../session/chat-client'
 import { approvalModeValue } from '../stores'
 import { CallDecision } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
@@ -32,7 +32,7 @@ export const WaitingChange = ({
   actions: Required<
     Pick<NonNullable<ToolPartActions['decide']>, 'file' | 'fileAuto'>
   >
-  call: FileChange
+  call: LocalChange
   children: ReactNode
   icon: IconSvgElement
   title: ReactNode
@@ -43,7 +43,7 @@ export const WaitingChange = ({
   )
   const hasFolder = !!folder
   const isAuto = useSubscription(approvalModeValue) === 'auto'
-  const isChecking = useSubscription(fileChanges.fileChangesStore, {
+  const isChecking = useSubscription(localChanges.localChangesStore, {
     selector: (changes) => changes[call.toolCallId] === 'checking',
   })
   const { fileAuto } = actions

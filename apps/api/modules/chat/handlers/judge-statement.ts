@@ -58,9 +58,9 @@ const pendingCall = (messages: AppUIMessage[], toolCallId: string) => {
   return call ? { call, messages: messages.slice(0, index + 1) } : null
 }
 
-type FileChange = Parameters<Api['JudgeStatement']>[0]['change']
+type LocalChange = Parameters<Api['JudgeStatement']>[0]['change']
 
-const isChange = (call: JudgedCall, change: FileChange) => {
+const isChange = (call: JudgedCall, change: LocalChange) => {
   if (!change || call.type === 'tool-execute') {
     return !change
   }

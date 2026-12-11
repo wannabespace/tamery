@@ -2,10 +2,10 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools, StatementVerdict } from '@tamery/ai/tools'
 import { omit } from '@tamery/shared/utils'
-import { Effect, Exit } from 'effect'
+import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
-import { failureMessage, untilAborted } from './abort'
+import { failureMessage, untilAborted, whenAborted } from './abort'
 import type { ToolCallClaims } from './claims'
 import { isTurnStopped } from './pending-calls'
 import type { ChatToolRuns } from './tool-runs'
@@ -18,29 +18,33 @@ export const DECLINED_CHANGES = {
   run_command: 'The user declined to run this command.',
 }
 
-type FileToolName = keyof typeof DECLINED_CHANGES
+type LocalChangeName = keyof typeof DECLINED_CHANGES
 
-export type FileChange = {
-  [Name in FileToolName]: {
+export type LocalChange = {
+  [Name in LocalChangeName]: {
     input: ChatTools[Name]['input']
     toolCallId: string
     toolName: Name
   }
-}[FileToolName]
+}[LocalChangeName]
 
-interface FileChangeContext {
+interface LocalChangeContext {
   chatId: string
   connectionResourceId: string
 }
 
-export interface FileChangesHost<R> {
+export interface LocalChangesHost<R> {
   judge: (
-    change: FileChange,
-    context: FileChangeContext
+    change: LocalChange,
+    context: LocalChangeContext
   ) => Effect.Effect<StatementVerdict | null, unknown, R>
   run: (
-    change: FileChange,
-    context: FileChangeContext
+    change: LocalChange,
+    context: LocalChangeContext
+  ) => Effect.Effect<unknown, unknown, R>
+  stop: (
+    change: LocalChange,
+    context: LocalChangeContext
   ) => Effect.Effect<unknown, unknown, R>
 }
 
@@ -51,8 +55,30 @@ const getOutcome = (verdict: StatementVerdict | null) => {
   return verdict.autoRun ? 'run' : 'skip'
 }
 
+const getRunOutcome = (
+  change: LocalChange,
+  result: Exit.Exit<unknown, unknown>
+) => {
+  if (Exit.isFailure(result)) {
+    return Cause.hasInterruptsOnly(result.cause) ? 'stopped' : 'failed'
+  }
+  if (change.toolName !== 'run_command') {
+    return 'ok'
+  }
+  // WARN(cast): A command's run answers with its own tool's output.
+  const { exitCode, stoppedBy } =
+    result.value as ChatTools['run_command']['output']
+  if (stoppedBy === 'timeout') {
+    return 'timed_out'
+  }
+  if (stoppedBy === 'user') {
+    return 'stopped'
+  }
+  return exitCode === 0 ? 'ok' : 'failed'
+}
+
 interface Decision {
-  change: FileChange
+  change: LocalChange
   chat: Chat<AppUIMessage>
   connectionResourceId: string
   transcript: AppUIMessage[]
@@ -61,7 +87,7 @@ interface Decision {
 // WARN(cast): Each change answers with its own tool's output; TypeScript cannot pair the union with `tool`.
 const answer = (
   chat: Chat<AppUIMessage>,
-  { toolCallId, toolName }: FileChange,
+  { toolCallId, toolName }: LocalChange,
   result: { errorText: string } | { output: unknown }
 ) => {
   void chat.addToolOutput({
@@ -72,7 +98,7 @@ const answer = (
   } as never)
 }
 
-export const createFileChanges = <R>({
+export const createLocalChanges = <R>({
   approvalMode,
   capture,
   claims,
@@ -82,14 +108,14 @@ export const createFileChanges = <R>({
   approvalMode: () => 'ask' | 'auto'
   capture: (event: string, properties?: Record<string, unknown>) => void
   claims: ToolCallClaims
-  files: FileChangesHost<R> | null
+  files: LocalChangesHost<R> | null
   toolRuns: ChatToolRuns<R>
 }) => {
-  const fileChangesStore = createStore<Record<string, 'checking' | 'run'>>({})
+  const localChangesStore = createStore<Record<string, 'checking' | 'run'>>({})
   const judged = new Set<string>()
 
   const mark = (toolCallId: string, state: 'checking' | 'run' | null) =>
-    fileChangesStore.set((changes) =>
+    localChangesStore.set((changes) =>
       state ? { ...changes, [toolCallId]: state } : omit(changes, [toolCallId])
     )
 
@@ -118,11 +144,26 @@ export const createFileChanges = <R>({
       return
     }
     mark(change.toolCallId, 'run')
+    const context = { chatId: chat.id, connectionResourceId }
+    // WARN(race): Stop ends the command in main and still waits for its answer, so what it printed reaches the chat.
     const result = yield* Effect.exit(
-      files.run(change, { chatId: chat.id, connectionResourceId })
-    ).pipe(Effect.ensuring(Effect.sync(() => mark(change.toolCallId, null))))
+      Effect.andThen(
+        Effect.forkScoped(
+          Effect.andThen(
+            whenAborted(toolRuns.signal(chat.id)),
+            Effect.ignore(files.stop(change, context))
+          )
+        ),
+        files.run(change, context)
+      )
+    ).pipe(
+      Effect.scoped,
+      Effect.ensuring(Effect.sync(() => mark(change.toolCallId, null)))
+    )
+    const outcome = getRunOutcome(change, result)
     capture('ai_chat_tool_run', {
-      success: Exit.isSuccess(result),
+      outcome,
+      success: outcome === 'ok',
       tool: change.toolName,
     })
     answer(
@@ -159,13 +200,18 @@ export const createFileChanges = <R>({
     capture('ai_chat_file_edit_judged', {
       judge: verdict?.judge ?? null,
       outcome: getOutcome(verdict),
+      probability: verdict?.judge === 'jev' ? verdict.probability : null,
       tool: change.toolName,
     })
     // WARN(race): The mode is read again: a verdict landing after the user switched to Ask waits for Run.
     if (verdict?.autoRun && !signal.aborted && approvalMode() === 'auto') {
       yield* decide({ ...decision, approved: true, auto: true })
+    } else if (verdict?.autoRun) {
+      yield* Effect.ignore(
+        files.stop(change, { chatId: chat.id, connectionResourceId })
+      )
     }
   })
 
-  return { autoApprove, decide, fileChangesStore }
+  return { autoApprove, decide, localChangesStore }
 }

@@ -1,4 +1,4 @@
-import { isFileTool } from '@tamery/ai/file-tools'
+import { isFolderTool } from '@tamery/ai/folder-tools'
 import { isChatBlockError } from '@tamery/chat/access'
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
 import { createChatClient } from '@tamery/chat/client'
@@ -74,7 +74,7 @@ export const {
     list_connections: () => Effect.sync(phoneDatabase.connections),
   },
   unreachableReason: ({ input, toolName }) =>
-    isFileTool(toolName)
+    isFolderTool(toolName)
       ? Effect.succeed(FOLDER_ELSEWHERE)
       : getUnreachableReason(input),
 })

@@ -176,12 +176,16 @@ const agentLimits = new Map<string, AgentLimited>()
 export const chatInstanceHost = (
   data: ChatInstanceData
 ): Omit<ChatInstanceHost<AppServices>, 'runtime'> => ({
-  local: async () => ({
-    hasFolder: !!(await runtime.runPromise(
+  local: async () => {
+    const folder = await runtime.runPromise(
       getFolder(data.connectionResourceId)
-    )),
-    localTools: await getLocalMcpTools(),
-  }),
+    )
+    return {
+      commandShell: folder?.shell,
+      hasFolder: !!folder,
+      localTools: await getLocalMcpTools(),
+    }
+  },
   modelPick,
   onError: (error) => {
     if (isChatBlockError(error)) {

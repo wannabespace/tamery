@@ -74,7 +74,7 @@ The chat changes data or schema only after you click **Run**.
 
 In **Auto** approval mode, an AI model on your providers (never a custom endpoint) checks the statement against your request and the agent's previous message, and runs it only if it does just what you asked; it can be wrong. Statements using safe storage or longer than 4,000 characters always wait for **Run**.
 
-The same check covers file changes and [terminal commands](/features/ai-assistant#files-on-your-computer). A command runs as you, with your files and credentials, so one you approve isn't confined to the folder.
+The same check covers file changes and [terminal commands](/features/ai-assistant#files-on-your-computer); in the desktop app Auto for them turns on only after you confirm it in a system dialog, and a command runs unreviewed only when Tamery's own check is sure, never on a fallback model. A command runs as you, with your files and credentials, so one you approve isn't confined to the folder. Values of environment variables named like a token, key, secret or password are replaced by `<redacted>` in its output before the agent sees it.
 
 Coding agents connected through [MCP](/mcp/overview#connection-access) read and change data within the access you grant, and the results enter the agent's context.
 

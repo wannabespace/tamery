@@ -14,7 +14,7 @@ import { Effect, Schema } from 'effect'
 
 import { asDatabaseData, toAiSchema } from './ai-schema'
 import { chatLinkTools } from './chat-link-tools'
-import { fileTools } from './file-tools'
+import { folderTools } from './folder-tools'
 import { AI_MEMORY_LIMIT } from './memory'
 
 const target = Schema.Struct({
@@ -71,7 +71,7 @@ export const resultSetsType = Schema.mutable(
 
 export const chatTools = {
   ...chatLinkTools,
-  ...fileTools,
+  ...folderTools,
   ask_user: tool({
     description:
       'Ask the user one to four questions when a choice is theirs and changes what you do next: which of several matching rows or tables they mean, how to treat a case the request leaves open, which of two approaches they want. Never ask what you can find out with your other tools. Give each question two to five short answers to pick from; the user can always write their own instead. Your turn pauses until they answer, and the output holds each question with the answers they chose or wrote.',

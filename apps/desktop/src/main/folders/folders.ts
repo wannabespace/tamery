@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 
 import { omit } from '@tamery/shared/utils'
 import { Effect, Semaphore } from 'effect'
@@ -201,6 +202,8 @@ const getFolder = (connectionId: string) => {
         allowed: store.get('allowed'),
         name: path.basename(folder.path) || folder.path,
         path: folder.path,
+        shell:
+          process.platform === 'win32' ? ('cmd' as const) : ('sh' as const),
       }
     : null
 }

@@ -6,7 +6,7 @@ import { APICallError } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { Effect } from 'effect'
 
-import { FILE_TOOLS } from '../../file-tools'
+import { FOLDER_TOOLS } from '../../folder-tools'
 import type { AppUIMessage } from '../../message'
 import type { ChatProvider } from '../models/own-key'
 import type { ChatCandidate } from './auto-model'
@@ -175,7 +175,8 @@ const STEP_DEFAULTS = {
 const send = async (
   messages: AppUIMessage[] = [HI],
   isSubagent = false,
-  hasFolder = false
+  hasFolder = false,
+  extra: Partial<Parameters<typeof streamChatStep>[0]> = {}
 ) => {
   calls.length = 0
   const stream = await streamChatStep({
@@ -200,12 +201,14 @@ const send = async (
         },
       },
     ],
+    commandShell: hasFolder ? 'sh' : undefined,
     hasFolder,
     isSubagent,
     messages,
     onEnd: () => Effect.void,
     onError: () => 'error',
     ...STEP_DEFAULTS,
+    ...extra,
   })
   await Array.fromAsync(stream)
   const [call] = calls
@@ -215,6 +218,11 @@ const send = async (
         ? [message.role]
         : message.content.map((part) => `${message.role}:${part.type}`)
     ),
+    system: (call?.prompt ?? [])
+      .flatMap(({ content, role }) =>
+        role === 'system' && typeof content === 'string' ? [content] : []
+      )
+      .join('\n'),
     tools: call?.tools?.map((tool) => tool.name) ?? [],
   }
 }
@@ -597,9 +605,9 @@ describe('chat step', () => {
     const subagent = await send([HI], true, true)
     const relayedTurn = await send([relayed], false, true)
     const offered = [lead, noFolder, subagent, relayedTurn].map(({ tools }) =>
-      FILE_TOOLS.filter((name) => tools.includes(name))
+      FOLDER_TOOLS.filter((name) => tools.includes(name))
     )
-    expect(offered).toEqual([[...FILE_TOOLS], [], [], []])
+    expect(offered).toEqual([[...FOLDER_TOOLS], [], [], []])
   })
 
   test('a chat that read a file or ran a command no longer searches the web', async () => {
@@ -621,7 +629,12 @@ describe('chat step', () => {
       parts: [
         {
           input: { command: 'cat config.yml' },
-          output: { exitCode: 0, output: 'token: secret', truncated: false },
+          output: {
+            exitCode: 0,
+            output: 'token: secret',
+            stoppedBy: null,
+            truncated: false,
+          },
           state: 'output-available',
           toolCallId: 'ran',
           type: 'tool-run_command',
@@ -635,6 +648,18 @@ describe('chat step', () => {
     expect(before.tools).toContain('web_search')
     expect(after.tools).not.toContain('web_search')
     expect(afterCommand.tools).not.toContain('web_search')
+    const compacted = await send([HI], false, true, { readFiles: true })
+    expect(compacted.tools).not.toContain('web_search')
+  })
+
+  test('only a window that runs commands is offered run_command, told its shell', async () => {
+    const older = await send([HI], false, true, { commandShell: undefined })
+    const windows = await send([HI], false, true, { commandShell: 'cmd' })
+    expect(older.tools).not.toContain('run_command')
+    expect(older.tools).toContain('edit_file')
+    expect(older.system).not.toContain('run_command')
+    expect(windows.tools).toContain('run_command')
+    expect(windows.system).toContain('Windows cmd.exe')
   })
 
   test('only a chat the user started may message other chats', async () => {

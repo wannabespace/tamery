@@ -1,6 +1,7 @@
 import { ComputerTerminal01Icon } from '@hugeicons/core-free-icons'
-import { DECLINED_CHANGES } from '@tamery/chat/file-changes'
+import { DECLINED_CHANGES } from '@tamery/chat/local-changes'
 import type { ChatToolPart } from '@tamery/chat/tool-part'
+import { getOS } from '@tamery/shared/format/os'
 import { Button } from '@tamery/ui/components/button'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
@@ -8,13 +9,16 @@ import { useMutation } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
-import { fileChanges } from '../session/chat-client'
+import { localChanges } from '../session/chat-client'
 import { useWaitingCall } from './call-decision'
 import type { ToolPartActions } from './chat-tool-types'
 import { getStatus, isRunning } from './tool-status'
 import { WaitingChange } from './waiting-change'
 
 type CommandToolPart = Extract<ChatToolPart, { type: 'tool-run_command' }>
+
+const SHELL_LANGUAGE =
+  getOS(navigator.userAgent).type === 'windows' ? 'bat' : 'bash'
 
 const StopCommand = ({ toolCallId }: { toolCallId: string }) => {
   const { isPending, mutate } = useMutation({
@@ -53,22 +57,15 @@ const getExit = (part: CommandToolPart) => {
   if (part.state !== 'output-available' || part.output.exitCode === 0) {
     return null
   }
+  const { exitCode, stoppedBy } = part.output
+  if (stoppedBy === 'timeout') {
+    return <span className="text-destructive">Timed out</span>
+  }
   return (
     <span className="text-destructive">
-      {part.output.exitCode === null
-        ? 'Stopped'
-        : `Exit code ${part.output.exitCode}`}
+      {exitCode === null ? 'Stopped' : `Exit code ${exitCode}`}
     </span>
   )
-}
-
-const getOutput = (part: CommandToolPart) => {
-  if (part.state === 'output-available') {
-    return part.output.output.trimEnd()
-  }
-  return part.state === 'output-error' && !isDeclined(part)
-    ? part.errorText
-    : null
 }
 
 export const CommandPart = ({
@@ -79,7 +76,7 @@ export const CommandPart = ({
   part: CommandToolPart
 }) => {
   const { isDecidedElsewhere } = useWaitingCall(part.toolCallId)
-  const isExecuting = useSubscription(fileChanges.fileChangesStore, {
+  const isExecuting = useSubscription(localChanges.localChangesStore, {
     selector: (changes) => changes[part.toolCallId] === 'run',
   })
 
@@ -103,7 +100,7 @@ export const CommandPart = ({
         <CodeBlock
           className="max-h-60"
           code={part.input.command}
-          language="bash"
+          language={SHELL_LANGUAGE}
           padding="popup"
           size="xs"
           wrap
@@ -114,7 +111,8 @@ export const CommandPart = ({
 
   const command = part.input?.command
   const running = isExecuting || isRunning(part, actions.isLive)
-  const output = getOutput(part)
+  const printed =
+    part.state === 'output-available' ? part.output.output.trimEnd() : ''
   return (
     <ChatDisclosure
       action={isExecuting && <StopCommand toolCallId={part.toolCallId} />}
@@ -129,13 +127,23 @@ export const CommandPart = ({
       status={!running && (getExit(part) ?? getStatus(part, actions.isLive))}
     >
       {command && (
-        <pre
-          data-mask
-          className="text-muted-foreground max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap"
-        >
-          <span className="text-foreground">$ {command}</span>
-          {output && `\n${output}`}
-        </pre>
+        <CodeBlock
+          className="max-h-60"
+          code={printed ? `$ ${command}\n${printed}` : `$ ${command}`}
+          language="console"
+          size="xs"
+          wrap
+        />
+      )}
+      {part.state === 'output-available' && part.output.truncated && (
+        <p className="text-muted-foreground text-xs">
+          Only the last 30,000 characters it printed are kept
+        </p>
+      )}
+      {part.state === 'output-error' && !isDeclined(part) && (
+        <p data-mask className="text-destructive text-xs whitespace-pre-wrap">
+          {part.errorText}
+        </p>
       )}
     </ChatDisclosure>
   )

@@ -1,5 +1,5 @@
 import type { Chat } from '@ai-sdk/react'
-import { isFileChange, isFileTool } from '@tamery/ai/file-tools'
+import { isLocalChange, isFolderTool } from '@tamery/ai/folder-tools'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
@@ -52,7 +52,8 @@ const requestClaim = (
     api.ClaimToolCall({
       byUser,
       chatId,
-      files: isFileTool(toolName),
+      commands: toolName === 'run_command',
+      files: isFolderTool(toolName),
       toolCallId,
       toolName,
       windowId: WINDOW_ID,
@@ -95,7 +96,7 @@ export const createToolCallClaims = ({
     connectionResourceId: string,
     { input, toolCallId, toolName }: ClaimedCall
   ) {
-    if (!DATABASE_TOOLS.has(toolName) && !isFileTool(toolName)) {
+    if (!DATABASE_TOOLS.has(toolName) && !isFolderTool(toolName)) {
       return false
     }
     const reason = yield* unreachableReason({
@@ -141,7 +142,7 @@ export const createToolCallClaims = ({
       toolName,
       byUser
     ).pipe(Effect.catchCause(() => Effect.succeed(null)))
-    if (claimed === null && isFileChange(toolName)) {
+    if (claimed === null && isLocalChange(toolName)) {
       decided.delete(toolCallId)
       return false
     }

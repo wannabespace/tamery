@@ -132,6 +132,10 @@ export const judgeStatement = Effect.fn(function* judgeStatement(
   if (verdict) {
     return verdict
   }
+  // WARN(security): A command runs unreviewed only past Jev's threshold: the fallback model gives no probability to hold it to, so it waits for Run.
+  if (data.subject === 'command') {
+    return null
+  }
   return yield* askFallback(data).pipe(
     Effect.map((autoRun): StatementVerdict => ({ autoRun, judge: 'fallback' }))
   )

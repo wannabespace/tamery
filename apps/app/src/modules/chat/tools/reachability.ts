@@ -1,4 +1,4 @@
-import { isFileTool } from '@tamery/ai/file-tools'
+import { isFolderTool } from '@tamery/ai/folder-tools'
 import type { UnreachableReason } from '@tamery/chat/claims'
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
 import { Effect } from 'effect'
@@ -12,7 +12,7 @@ export const getUnreachableReason = Effect.fn(function* getUnreachableReason({
   input,
   toolName,
 }: Parameters<UnreachableReason>[0]) {
-  if (isFileTool(toolName)) {
+  if (isFolderTool(toolName)) {
     return (yield* getFolder(connectionResourceId)) ? null : FOLDER_ELSEWHERE
   }
   if (

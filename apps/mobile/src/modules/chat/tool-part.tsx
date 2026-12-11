@@ -1,4 +1,4 @@
-import { isFileTool } from '@tamery/ai/file-tools'
+import { isFolderTool } from '@tamery/ai/folder-tools'
 import type { AppMessagePart } from '@tamery/ai/message'
 import { SKIPPED } from '@tamery/ai/tools'
 import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
@@ -111,7 +111,7 @@ export const ToolPart = ({
     }
     default: {
       const isElsewhere =
-        part.state === 'input-available' && isFileTool(getToolName(part))
+        part.state === 'input-available' && isFolderTool(getToolName(part))
       return (
         <ToolCard
           icon="wrench.and.screwdriver"
