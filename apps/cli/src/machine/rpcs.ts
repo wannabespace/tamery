@@ -1,7 +1,12 @@
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
+import {
+  RemoteAgentItemSchema,
+  RemoteAgentPromptSchema,
+} from '@tamery/shared/ai/remote-agent'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { BadRequest, NotFound } from '@tamery/shared/errors/http'
 import {
+  AgentsOff,
   KeychainRefused,
   MachineHostKey,
   MachineKeyLost,
@@ -129,6 +134,19 @@ export const ListLocalSkills = makeRpc('ListLocalSkills', {
   ),
 }).middleware(Paired)
 
+/** WARN(contract): Null when this machine runs no agents for other devices: the CLI, or a desktop app where the user turned that off. */
+export const ListMachineAgents = makeRpc('ListMachineAgents', {
+  success: Schema.NullOr(Schema.Array(Schema.String)),
+}).middleware(Paired)
+
+/** WARN(security): The prompt and every update travel sealed over the link; only the computer running the agent decides its asks. */
+export const RunMachineAgent = makeRpc('RunMachineAgent', {
+  error: AgentsOff,
+  payload: RemoteAgentPromptSchema.fields,
+  stream: true,
+  success: RemoteAgentItemSchema,
+}).middleware(Paired)
+
 export const MachineRpcs = RpcGroup.make(
   GreetMachine,
   OfferPairing,
@@ -138,7 +156,9 @@ export const MachineRpcs = RpcGroup.make(
   UnpairBrowser,
   FindLocalDatabases,
   KeepFoundPassword,
-  ListLocalSkills
+  ListLocalSkills,
+  ListMachineAgents,
+  RunMachineAgent
 )
   .merge(
     makeQueryRpcs(

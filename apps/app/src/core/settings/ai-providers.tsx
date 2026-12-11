@@ -21,7 +21,8 @@ import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { agentsQuery, onlineAgentsQuery } from '~/modules/chat/agent/agents'
+import type { AgentPlaces } from '~/modules/chat/agent/agents'
+import { agentsQuery, useAgentPlaces } from '~/modules/chat/agent/agents'
 
 import {
   ADD_PROVIDER_TRIGGER,
@@ -35,17 +36,18 @@ import type { Editing } from './edit-ai-provider-dialog'
 import { EditAiProviderDialog } from './edit-ai-provider-dialog'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
 
-const NO_ONLINE: readonly string[] = []
-
 const getReach = (
   agentId: string | null,
-  local: readonly { id: string }[],
-  online: readonly string[]
+  places: AgentPlaces | undefined
 ): AgentReach => {
-  if (local.some(({ id }) => id === agentId)) {
-    return 'here'
+  if (!places) {
+    return 'checking'
   }
-  return online.includes(agentId ?? '') ? 'online' : 'offline'
+  const place = places.get(agentId ?? '')
+  if (!place) {
+    return 'offline'
+  }
+  return place.kind === 'here' ? 'here' : 'online'
 }
 
 const NO_AGENTS: never[] = []
@@ -62,10 +64,7 @@ export const ProvidersSettings = () => {
     ...agentsQuery,
     enabled: !!window.electron,
   })
-  const { data: online = NO_ONLINE } = useQuery({
-    ...onlineAgentsQuery,
-    enabled: aiProviders.some(({ kind }) => kind === 'agent'),
-  })
+  const places = useAgentPlaces(aiProviders)
   const [dragged, setDragged] = useState<string[] | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -186,7 +185,7 @@ export const ProvidersSettings = () => {
                     isFirst={index === 0}
                     isLast={index === order.length - 1}
                     isReordering={dragged !== null}
-                    reach={getReach(provider.agentId, agents, online)}
+                    reach={getReach(provider.agentId, places)}
                     onMove={(delta) => move(id, delta)}
                     onEdit={(kind) => setEditing({ kind, provider })}
                     onDragEnd={() => {

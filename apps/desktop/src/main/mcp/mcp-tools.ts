@@ -1,5 +1,4 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { DECLINED } from '@tamery/chat/errors'
 import type {
   AgentCallArgs,
   AgentCallInput,
@@ -21,13 +20,11 @@ import {
   UNTRUSTED_DATA_NOTE,
 } from '@tamery/shared/ai/mcp'
 import { Duration, Effect, Option } from 'effect'
-import { SecureRandom } from 'effect/crypto'
 import { app } from 'electron'
 import { z } from 'zod'
 
 import { McpFailed } from '../errors'
 import { askRenderer } from './mcp-renderer'
-import type { AskAway } from './mcp-token'
 
 const DATABASE_DATA_TOOLS = new Set<McpTool>([
   'column_values',
@@ -94,11 +91,9 @@ const connectionOf = (connectionId: string) =>
 
 export const createMcpServer = ({
   access,
-  askAway,
   record,
 }: {
   access: () => Record<string, McpAccess>
-  askAway: AskAway | null
   record: (call: AgentCallInput) => Effect.Effect<void>
 }) => {
   const server = new McpServer(
@@ -294,32 +289,7 @@ export const createMcpServer = ({
               message: `Connection "${args.connectionId}" is read-only for agents. The user can allow writes in Tamery → Settings → MCP.`,
             })
           }
-          // WARN(security): A turn sent from another device asks there; the window here asks only for its own turns.
-          const decided =
-            connectionAccess === 'ask' && askAway
-              ? yield* connectionOf(args.connectionId).pipe(
-                  Effect.andThen((connection) =>
-                    askAway(
-                      {
-                        content: [
-                          {
-                            content: { text: args.statement, type: 'text' },
-                            type: 'content',
-                          },
-                        ],
-                        kind: 'execute',
-                        title: `Change ${connection.name ?? 'a database'}`,
-                        toolCallId: SecureRandom.uuidV7Unsafe(),
-                      },
-                      signal
-                    )
-                  )
-                )
-              : null
-          if (decided === false) {
-            return yield* new McpFailed({ message: DECLINED })
-          }
-          const approve = connectionAccess === 'ask' && decided === null
+          const approve = connectionAccess === 'ask'
           return yield* Effect.acquireUseRelease(
             Effect.sync(() =>
               approve ? app.dock?.bounce('critical') : undefined

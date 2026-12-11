@@ -1,226 +1,225 @@
 import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
-import { createAcpChunks } from '@tamery/ai/agent/acp-chunks'
-import type {
-  AgentAnswer,
-  AgentHostCommand,
-} from '@tamery/api-contract/chat/schemas'
-import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai/provider'
-import type { UIMessageChunk } from 'ai'
 import {
-  Cause,
-  Context,
-  Effect,
-  Fiber,
-  FiberHandle,
-  FiberMap,
-  Layer,
-  Queue,
-  Result,
-  Schedule,
-  Schema,
-  Stream,
-} from 'effect'
-import { RpcClient } from 'effect/rpc'
-import { app } from 'electron'
+  AGENT_BUSY_ERROR,
+  AGENT_SIGNED_OUT_ERROR,
+} from '@tamery/shared/ai/provider'
+import type {
+  RemoteAgentAnswer,
+  RemoteAgentItem,
+  RemoteAgentPrompt,
+} from '@tamery/shared/ai/remote-agent'
+import { AgentsOff } from '@tamery/shared/errors/machine'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
+import type { Cause } from 'effect'
+import { Context, Effect, FiberMap, Layer, Queue, Result, Stream } from 'effect'
+import { SecureRandom } from 'effect/crypto'
+import type { MessageBoxOptions } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 
+import { createPrivateStore } from '../keys/private-store'
 import { Acp } from './acp'
-import { listAgents } from './acp-agents'
+import type { AcpAnswer } from './acp'
+import { agentFolder, listAgents } from './acp-agents'
+import type { Decide } from './acp-session'
 
-type Turn = Extract<typeof AgentHostCommand.Type, { kind: 'turn' }>
+const ASK_TIME = '2 minutes'
+const DETAIL_LENGTH = 600
 
-const RECONNECT = Schedule.min([
-  Schedule.exponential('2 seconds'),
-  Schedule.spaced('1 minute'),
-])
-const MESSAGE_LENGTH = 1000
+/** WARN(contract): On by default, so an agent added here answers on the user's other devices; Settings → AI turns it off. */
+const store = createPrivateStore<{ hosting: boolean }>({
+  defaults: { hosting: true },
+  name: 'agent-host',
+})
 
-const loadClient = Effect.promise(() =>
-  Promise.all([
-    import('@tamery/api-contract/rpcs'),
-    import('@tamery/api-contract/chat/schemas'),
-    import('@tamery/cli/src/env'),
-    import('@tamery/shared/net/ports'),
-    import('@tamery/shared/rpc/client'),
-  ])
-)
+export interface AgentHostStatus {
+  active: number
+  folder: string
+  hosting: boolean
+}
+
+const getSaid = (
+  item: NonNullable<Parameters<Decide>[0]['content']>[number]
+): string | [] => {
+  if (item.type === 'diff') {
+    return item.path
+  }
+  return item.type === 'content' && item.content.type === 'text'
+    ? item.content.text
+    : []
+}
+
+const getDetail = (toolCall: Parameters<Decide>[0], from: string): string => {
+  const said = (toolCall.content ?? [])
+    .flatMap(getSaid)
+    .join('\n')
+    .slice(0, DETAIL_LENGTH)
+  return [said, `Asked from ${from}, reaching this computer through Tamery.`]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** WARN(security): The only answer a turn from another device gets: a box in main defaulting to Don’t Allow, declined when nobody answers or no window can show it. */
+const askHere =
+  (agentName: string, from: string): Decide =>
+  (toolCall, signal) =>
+    Effect.suspend(() => {
+      const parent =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      // WARN(engine): macOS runs a box without a parent synchronously, blocking main and ignoring `signal`.
+      if (!parent) {
+        return Effect.succeed(false)
+      }
+      parent.show()
+      app.focus({ steal: true })
+      return Effect.promise((interrupted) =>
+        dialog.showMessageBox(parent, {
+          buttons: ['Don’t Allow', 'Allow'],
+          cancelId: 0,
+          defaultId: 0,
+          detail: getDetail(toolCall, from),
+          message: `Allow ${agentName} to ${toolCall.title ?? 'use a tool'}?`,
+          signal: AbortSignal.any([signal, interrupted]),
+          type: 'question',
+        } satisfies MessageBoxOptions)
+      ).pipe(Effect.map(({ response }) => response === 1))
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: ASK_TIME,
+        orElse: () => Effect.succeed(false),
+      })
+    )
+
+const KEPT_FAILURES = new Set([AGENT_BUSY_ERROR, AGENT_SIGNED_OUT_ERROR])
+
+/** WARN(security): A failure's own text can carry the agent's stderr, with tokens or paths, so another device gets only Tamery's words. */
+const toRemoteAnswer = (
+  agentName: string,
+  reply: Result.Result<AcpAnswer, { message: string }>
+): RemoteAgentAnswer => {
+  if (Result.isSuccess(reply)) {
+    return reply.success
+  }
+  const { message } = reply.failure
+  return {
+    kind: 'failed',
+    message: KEPT_FAILURES.has(message)
+      ? message
+      : `${agentName} failed. Open Tamery on the computer running it to see why.`,
+  }
+}
 
 const make = Effect.gen(function* makeAgentHost() {
   const acp = yield* Acp
-  const hosting = yield* FiberHandle.make()
-  let token: string | null = null
+  const turns = yield* FiberMap.make<string>()
+  let active = 0
 
-  const hold = Effect.fn(function* hold(bearer: string) {
-    const [
-      { ApiRpcs },
-      { AgentChunk },
-      { env },
-      { RPC_PATH },
-      { rpcProtocol },
-    ] = yield* loadClient
-    const isAgentChunk = Schema.is(AgentChunk)
-    const api = yield* RpcClient.make(ApiRpcs).pipe(
-      Effect.provide(
-        rpcProtocol({
-          headers: Effect.succeed({
-            Authorization: `Bearer ${bearer}`,
-            'x-desktop': 'true',
-            'x-desktop-version': app.getVersion(),
-          }),
-          url: `${env.API_URL}${RPC_PATH}`,
-          version: app.getVersion(),
+  const getStatus = (): AgentHostStatus => ({
+    active,
+    folder: agentFolder.path(),
+    hosting: store.get('hosting'),
+  })
+
+  const publish = () => {
+    const status = getStatus()
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('agentHost.status', status)
+    }
+    return status
+  }
+
+  const runTurn = (
+    prompt: RemoteAgentPrompt,
+    from: string,
+    items: Queue.Queue<RemoteAgentItem, Cause.Done>
+  ) => {
+    const agentName =
+      listAgents().find(({ id }) => id === prompt.agentId)?.name ?? 'Your agent'
+    // WARN(cast): `AcpEvent` updates are ACP's own JSON objects, which the wire carries as records.
+    const send = (event: AcpEvent) =>
+      Queue.offerUnsafe(items, {
+        event: event as Extract<RemoteAgentItem, { kind: 'event' }>['event'],
+        kind: 'event',
+      })
+    return acp.remote(prompt, send, askHere(agentName, from)).pipe(
+      Effect.onInterrupt(() => acp.cancel(prompt.chatId)),
+      Effect.result,
+      Effect.tap((reply) =>
+        Result.isFailure(reply)
+          ? Effect.logWarning('A turn from another device failed', {
+              agentId: prompt.agentId,
+              message: redactSecrets(reply.failure.message),
+            })
+          : Effect.void
+      ),
+      Effect.andThen((reply) =>
+        Queue.offer(items, {
+          answer: toRemoteAnswer(agentName, reply),
+          kind: 'answer',
         })
-      )
-    )
-    const turns = yield* FiberMap.make<string>()
-
-    const runTurn = Effect.fn(function* runTurn(turn: Turn) {
-      const events = yield* Queue.unbounded<AcpEvent, Cause.Done>()
-      const chunks = createAcpChunks()
-      let seq = 0
-      let answered = false
-      let heard = false
-      let held: AcpEvent | null = null
-      const map = (event: AcpEvent) => {
-        const mapped = chunks.map(event)
-        answered ||= mapped.length > 0
-        return mapped
-      }
-      const push = (
-        list: UIMessageChunk[],
-        answer: typeof AgentAnswer.Type | null
-      ) => {
-        const pushed = { answer, chunks: list.filter(isAgentChunk), seq }
-        seq += 1
-        return api.PushAgentTurn({ ...pushed, turnId: turn.turnId }).pipe(
-          Effect.retry({
-            schedule: Schedule.exponential('500 millis'),
-            times: 3,
+      ),
+      Effect.ensuring(
+        Effect.andThen(
+          Queue.end(items),
+          Effect.sync(() => {
+            active -= 1
+            publish()
           })
         )
-      }
-      // WARN(contract): An agent may word its failure as its only text and then fail, so a first text waits for the next update or a clean end: until then the turn can still pass on.
-      const toChunks = (batch: readonly AcpEvent[]) =>
-        batch.flatMap((event) => {
-          if (
-            !answered &&
-            !held &&
-            event.kind === 'update' &&
-            event.update.sessionUpdate === 'agent_message_chunk'
-          ) {
-            held = event
-            return []
-          }
-          const released = held ? map(held) : []
-          held = null
-          return [...released, ...map(event)]
-        })
-      const pushing = yield* Queue.takeAll(events).pipe(
-        Effect.andThen((batch) => {
-          const list = toChunks(batch)
-          if (list.length === 0 && heard) {
-            return Effect.void
-          }
-          heard = true
-          return push(list, null)
-        }),
-        Effect.forever,
-        Effect.catchIf(Cause.isDone, () => Effect.void),
-        Effect.forkChild({ startImmediately: true })
       )
-      const reply = yield* acp
-        .relay(
-          {
-            agentId: turn.agentId,
-            chatId: turn.chatId,
-            fresh: turn.fresh,
-            history: turn.history,
-            text: turn.text,
-          },
-          (event) => {
-            Queue.offerUnsafe(events, event)
-          }
-        )
-        .pipe(Effect.result)
-      yield* Queue.end(events)
-      yield* Fiber.join(pushing)
-      if (Result.isFailure(reply)) {
-        return yield* push([], {
-          kind: 'failed',
-          message: reply.failure.message.slice(0, MESSAGE_LENGTH),
-          status:
-            reply.failure.message === AGENT_SIGNED_OUT_ERROR
-              ? 'invalid'
-              : 'unavailable',
-        })
-      }
-      const answer = reply.success
-      if (answer.kind !== 'answered') {
-        return yield* push(
-          [],
-          answer.kind === 'limited'
-            ? answer
-            : {
-                kind: 'failed',
-                message: answer.message.slice(0, MESSAGE_LENGTH),
-                status: 'unavailable',
-              }
-        )
-      }
-      const closing = [...(held ? map(held) : []), ...chunks.end()]
-      return yield* push(
-        closing,
-        answered
-          ? answer
-          : {
-              kind: 'failed',
-              message: 'Your agent sent no answer.',
-              status: 'unavailable',
-            }
-      )
-    })
-
-    const startTurn = (turn: Turn) =>
-      runTurn(turn).pipe(
-        Effect.onInterrupt(() => acp.cancel(turn.chatId)),
-        Effect.ignore
-      )
-
-    yield* api.HostAgents({ agentIds: listAgents().map(({ id }) => id) }).pipe(
-      Stream.runForEach((command) => {
-        switch (command.kind) {
-          case 'turn': {
-            return FiberMap.run(turns, command.turnId, startTurn(command))
-          }
-          case 'stop': {
-            return FiberMap.remove(turns, command.turnId)
-          }
-          default: {
-            return Effect.asVoid(acp.answer(command))
-          }
-        }
-      })
     )
-  }, Effect.scoped)
-
-  const connect = (bearer: string | null) => {
-    token = bearer
-    return bearer === null
-      ? FiberHandle.clear(hosting)
-      : FiberHandle.run(
-          hosting,
-          hold(bearer).pipe(
-            Effect.ignore,
-            Effect.repeat(RECONNECT),
-            Effect.asVoid
-          )
-        ).pipe(Effect.asVoid)
   }
 
   return {
-    connect,
-    refresh: Effect.suspend(() =>
-      token === null ? Effect.void : connect(token)
+    list: Effect.sync(() =>
+      store.get('hosting') ? listAgents().map(({ id }) => id) : null
     ),
+    pickFolder: Effect.fn(function* pickFolder() {
+      const parent =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const options = {
+        buttonLabel: 'Use Folder',
+        defaultPath: agentFolder.path(),
+        message: 'Agents start their chats in this folder.',
+        properties: ['openDirectory', 'createDirectory'],
+      } satisfies Electron.OpenDialogOptions
+      const picked = yield* Effect.promise(() =>
+        parent
+          ? dialog.showOpenDialog(parent, options)
+          : dialog.showOpenDialog(options)
+      )
+      const [folder] = picked.filePaths
+      if (!picked.canceled && folder) {
+        agentFolder.set(folder)
+      }
+      return publish()
+    }),
+    run: (
+      prompt: RemoteAgentPrompt,
+      from: string
+    ): Stream.Stream<RemoteAgentItem, AgentsOff> =>
+      Stream.unwrap(
+        Effect.gen(function* run() {
+          if (!store.get('hosting')) {
+            return Stream.fail(new AgentsOff())
+          }
+          const id = SecureRandom.uuidV7Unsafe()
+          const items = yield* Queue.unbounded<RemoteAgentItem, Cause.Done>()
+          active += 1
+          publish()
+          yield* FiberMap.run(turns, id, runTurn(prompt, from, items))
+          yield* Effect.addFinalizer(() => FiberMap.remove(turns, id))
+          return Stream.fromQueue(items)
+        })
+      ),
+    /** WARN(security): Turning it off stops every turn another device started here, not only the next ones. */
+    setHosting: Effect.fn(function* setHosting(hosting: boolean) {
+      store.set('hosting', hosting)
+      if (!hosting) {
+        yield* FiberMap.clear(turns)
+      }
+      return publish()
+    }),
+    status: () => Effect.sync(getStatus),
   }
 })
 

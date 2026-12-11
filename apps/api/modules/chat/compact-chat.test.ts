@@ -8,14 +8,12 @@ import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 
-import { AiProviders, Credits } from '~/modules/billing'
+import { AiProviders } from '~/modules/billing'
 import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { Publisher } from '~/platform/publisher'
 
-import { AgentHosts } from './agent-hosts'
-import { AgentRelay } from './agent-relay'
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { chatHandlers } from './handlers'
@@ -42,10 +40,7 @@ const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AgentHosts, {} as never),
-        Layer.succeed(AgentRelay, {} as never),
         Layer.succeed(AiProviders, { payFor } as never),
-        Layer.succeed(Credits, {} as never),
         Layer.succeed(Attachments, {
           forModel: (history: unknown) => Effect.succeed(history),
         } as never),

@@ -9,7 +9,7 @@ import { jsonEncoded, makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
-import { AiPermissions, RequiredPermission } from '../middleware'
+import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
 import { ChatChunk, LocalTools, ResumeOf, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(
@@ -47,5 +47,6 @@ export const StreamChat = makeRpc('StreamChat', {
   stream: true,
   success: ChatChunk,
 })
+  .middleware(PaidAi)
   .middleware(AiPermissions)
   .annotate(RequiredPermission, 'ai.chat.use')

@@ -20,7 +20,7 @@ export const PLAN_TOOL = 'plan'
 
 const OUTPUT_LIMIT = 4000
 
-const toolKind = (kind: string | null | undefined) => {
+export const toolKind = (kind: string | null | undefined) => {
   if (!kind) {
     return null
   }

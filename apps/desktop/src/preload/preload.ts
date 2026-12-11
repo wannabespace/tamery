@@ -7,6 +7,7 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
+import type { AgentHostStatus } from '../main/agents/agent-host'
 import type { ElectronApi } from '../main/ipc/events'
 import type { sendToast } from '../main/main'
 import type { DesktopCapture } from '../main/windows/capture'
@@ -31,6 +32,9 @@ export type ElectronPreload = Promisified<ElectronApi> & {
     onEvent: (
       callback: (params: { chatId: string; event: AcpEvent }) => void
     ) => () => void
+  }
+  agentHost: {
+    onStatus: (callback: (status: AgentHostStatus) => void) => () => void
   }
   app: {
     onCapture: (callback: (payload: DesktopCapture) => void) => () => void
@@ -163,13 +167,16 @@ contextBridge.exposeInMainWorld('electron', {
       'close',
       'detect',
       'forgetLimits',
-      'host',
       'limits',
       'prompt',
       'refreshLimits',
       'remove',
     ]),
     onEvent: (onMessage) => onEvent('acp.event', onMessage),
+  },
+  agentHost: {
+    ...namespaceBridge('agentHost', ['pickFolder', 'setHosting', 'status']),
+    onStatus: (onMessage) => onEvent('agentHost.status', onMessage),
   },
   app: {
     ...namespaceBridge('app', [

@@ -16,14 +16,6 @@ export class PinnedProviderUnavailable extends Schema.TaggedError<PinnedProvider
   { httpApiStatus: 422 }
 ) {}
 
-export class AgentLimitReached extends Schema.TaggedError<AgentLimitReached>()(
-  'AgentLimitReached',
-  withMessage(
-    'Your agent hit its plan limit. Wait for it to reset, or pick another provider for this chat.'
-  ),
-  { httpApiStatus: 429 }
-) {}
-
 export class ModelUnavailable extends Schema.TaggedError<ModelUnavailable>()(
   'ModelUnavailable',
   withMessage(

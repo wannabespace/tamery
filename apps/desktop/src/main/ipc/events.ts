@@ -87,17 +87,14 @@ const makeElectron = Effect.gen(function* makeElectron() {
 
   return {
     acp: {
-      ...omit(acp, ['relay']),
-      add: fromRenderer(
-        (input: Parameters<typeof acp.add>[0], event?: IpcMainInvokeEvent) =>
-          Effect.tap(acp.add(input, event), () => agentHost.refresh)
-      ),
-      addPreset: (id: string) =>
-        Effect.tap(acp.addPreset(id), () => agentHost.refresh),
-      host: agentHost.connect,
+      ...omit(acp, ['remote']),
+      add: fromRenderer(acp.add),
       prompt: fromRenderer(acp.prompt),
-      remove: (agentId: string) =>
-        Effect.tap(acp.remove(agentId), () => agentHost.refresh),
+    },
+    agentHost: {
+      pickFolder: agentHost.pickFolder,
+      setHosting: agentHost.setHosting,
+      status: agentHost.status,
     },
     app: {
       checkForUpdates: () => autoUpdater?.checkForUpdates(),

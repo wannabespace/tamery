@@ -3,6 +3,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatInstanceData, ChatInstanceHost } from '@tamery/chat/instance'
+import { makeRemoteAgent } from '@tamery/chat/remote-agent'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
@@ -10,6 +11,7 @@ import { Effect, Option, Stream } from 'effect'
 
 import type { ApiClient } from '~/core/api/api'
 import { queryClient } from '~/core/api/query-client'
+import { machine } from '~/core/runtime/machine/machine'
 import type { AppServices } from '~/core/runtime/runtime'
 import { runtime } from '~/core/runtime/runtime'
 import { refreshAi } from '~/core/settings/refresh-ai'
@@ -23,10 +25,12 @@ import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import type { FailedAgent } from '../agent/agent-transport'
 import {
   getResetsAt,
+  localAgent,
   saveAgentAnswer,
   sendToAgent,
 } from '../agent/agent-transport'
-import { agentsQuery } from '../agent/agents'
+import type { AgentPlace } from '../agent/agents'
+import { AGENT_REACH_HINT, findAgentPlaces } from '../agent/agents'
 import { AgentLimited, withFailedAgents } from '../agent/errors'
 import { getFolder } from '../folder/folder'
 import {
@@ -95,29 +99,23 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       'takes only typed messages. Use any provider for SQL you run, files, mentions or messages from other chats.'
     )
   }
-  // WARN(contract): An agent on another computer answers through the API, which falls back as usual when that computer is offline.
-  if (!window.electron) {
-    return []
-  }
-  const agents = yield* Effect.promise(() =>
-    queryClient.query({ ...agentsQuery, staleTime: 'static' })
-  )
+  const places = yield* findAgentPlaces
   const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
     (!pinned || pinned === provider) &&
-    agents.some(({ id }) => id === provider.agentId)
+    places.has(provider.agentId ?? '')
       ? [provider]
       : []
   )
   if (local.length === 0) {
-    return []
+    return yield* unreached(`is not reachable here. ${AGENT_REACH_HINT}`)
   }
   let picked: { provider: string } | undefined
   if (pick !== AUTO_MODEL) {
     const catalog = yield* Effect.tryPromise(() =>
       queryClient.query({
-        ...chatModelsQuery(agents.map(({ id }) => id)),
+        ...chatModelsQuery([...places.keys()]),
         staleTime: 'static',
       })
     ).pipe(Effect.option)
@@ -154,8 +152,15 @@ const leadingAgents = Effect.fn(function* leadingAgents(
     (provider) =>
       provider.kind !== 'agent' && provider.enabled && serves(provider)
   )
-  return pinned || (free.length === 0 && !hasServer) ? leading : free
+  return (pinned || (free.length === 0 && !hasServer) ? leading : free).map(
+    (provider) => ({ place: places.get(provider.agentId ?? ''), provider })
+  )
 })
+
+const runnerAt = (place: AgentPlace | undefined) =>
+  place?.kind === 'machine'
+    ? makeRemoteAgent((prompt) => machine.runAgent(place.pairing, prompt))
+    : localAgent()
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
@@ -171,33 +176,6 @@ export const onChatFinish = (
 }
 
 const agentLimits = new Map<string, AgentLimited>()
-
-// WARN(race): Only an answer this window's agent gave is saved from here; the API stores one relayed from another computer.
-const localAnswers = new Set<string>()
-
-const saveLocalAnswer = (
-  data: ChatInstanceData,
-  { message, messages }: FinishListener
-) => {
-  const provider = message.metadata?.provider
-  const question = messages.at(-2)
-  if (
-    localAnswers.delete(data.chatId) &&
-    provider?.kind === 'agent' &&
-    question &&
-    message.role === 'assistant' &&
-    message.parts.length > 0
-  ) {
-    void runtime.runPromise(
-      saveAgentAnswer({
-        chatId: data.chatId,
-        connectionResourceId: data.connectionResourceId,
-        messages: [question, message],
-        provider,
-      })
-    )
-  }
-}
 
 export const chatInstanceHost = (
   data: ChatInstanceData
@@ -272,7 +250,22 @@ export const chatInstanceHost = (
         failedAt.set(failed.id, Date.now())
       }
     }
-    saveLocalAnswer(data, event)
+    const question = event.messages.at(-2)
+    if (
+      provider?.kind === 'agent' &&
+      question &&
+      event.message.role === 'assistant' &&
+      event.message.parts.length > 0
+    ) {
+      void runtime.runPromise(
+        saveAgentAnswer({
+          chatId: data.chatId,
+          connectionResourceId: data.connectionResourceId,
+          messages: [question, event.message],
+          provider,
+        })
+      )
+    }
   },
   providerId: () =>
     pinnedProviderId(data.subagent?.parentChatId ?? data.chatId),
@@ -298,13 +291,10 @@ export const chatInstanceHost = (
         index: number,
         failedProviders: FailedAgent[]
       ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient> => {
-        const provider = agents[index]
-        if (provider) {
-          localAnswers.add(data.chatId)
-        } else {
-          localAnswers.delete(data.chatId)
-        }
-        return provider
+        const agent = agents[index]
+        const runner = runnerAt(agent?.place)
+        const provider = agent?.provider
+        return provider && runner
           ? sendToAgent({
               abortSignal,
               chatId: data.chatId,
@@ -328,6 +318,7 @@ export const chatInstanceHost = (
               message,
               provider,
               resumeOf,
+              runner,
             })
           : Effect.map(
               stream([

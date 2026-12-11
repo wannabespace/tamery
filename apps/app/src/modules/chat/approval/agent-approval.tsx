@@ -1,8 +1,8 @@
+import { toolKind } from '@tamery/ai/agent/acp-chunks'
 import { Button } from '@tamery/ui/components/button'
 import { useMutation } from '@tanstack/react-query'
 
 import { trackMutation } from '~/core/api/query-client'
-import { rpc } from '~/core/api/rpc'
 
 export const AgentApproval = ({
   approvalId,
@@ -14,16 +14,11 @@ export const AgentApproval = ({
   const { isPending, mutate } = useMutation(
     trackMutation(
       'acp_permission_answered',
-      (approved) => ({ approved, kind }),
+      (approved) => ({ approved, kind: toolKind(kind) ?? 'other' }),
       {
-        mutationFn: async (approved: boolean) => {
-          const answer = { approved, id: approvalId }
-          // WARN(contract): An ask this computer does not hold came from an agent on another one, through the API.
-          if (!(await window.electron?.acp.answer(answer))) {
-            await rpc.AnswerAgentAsk.call(answer)
-          }
-        },
-        mutationKey: ['api', 'acp-answer'],
+        mutationFn: async (approved: boolean) =>
+          await window.electron?.acp.answer({ approved, id: approvalId }),
+        mutationKey: ['electron', 'acp-answer'],
       }
     )
   )

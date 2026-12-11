@@ -4,9 +4,14 @@ import { forwarding } from '@tamery/connection/forwarding'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { queryHandlers, toDriverFailed } from '@tamery/query-proxy'
 import { localSkills } from '@tamery/shared/ai/local-skills-node'
+import type {
+  RemoteAgentItem,
+  RemoteAgentPrompt,
+} from '@tamery/shared/ai/remote-agent'
 import { challenge } from '@tamery/shared/auth/challenge'
 import { BadRequest } from '@tamery/shared/errors/http'
 import {
+  AgentsOff,
   NotAttested,
   OtherAccount,
   PairingDeclined,
@@ -16,7 +21,7 @@ import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
-import { Clock, Context, Effect, Option, Result } from 'effect'
+import { Clock, Context, Effect, Option, Result, Stream } from 'effect'
 
 import { Analytics } from '../analytics'
 import { Api } from '../api'
@@ -40,9 +45,19 @@ export interface Approver {
   isFull: () => boolean
 }
 
+export interface MachineAgents {
+  list: Effect.Effect<readonly string[] | null>
+  run: (
+    prompt: RemoteAgentPrompt,
+    from: string
+  ) => Stream.Stream<RemoteAgentItem, AgentsOff>
+}
+
 export class ThisMachine extends Context.Service<
   ThisMachine,
   {
+    /** WARN(contract): Only the desktop app runs agents; the CLI has none. */
+    readonly agents: MachineAgents | null
     readonly approver: Approver
     readonly id: string
     /** WARN(security): Set only for requests the link carries, never from anything in the request. */
@@ -182,6 +197,7 @@ export const machineHandlers = MachineRpcs.toLayer(
           )
         }),
       ListLocalSkills: () => Effect.promise(() => localSkills.list()),
+      ListMachineAgents: () => machine.agents?.list ?? Effect.succeed(null),
       OfferPairing: (input) =>
         Effect.gen(function* offerPairing() {
           const now = yield* Clock.currentTimeMillis
@@ -253,6 +269,19 @@ export const machineHandlers = MachineRpcs.toLayer(
           log.success(`Allowed ${paint.bold(label)}.`)
           return { ...pairings.add(label), info: yield* getInfo }
         }),
+      RunMachineAgent: (input) =>
+        Stream.unwrap(
+          BrowserId.pipe(
+            Effect.map((browserId) =>
+              machine.agents
+                ? machine.agents.run(
+                    input,
+                    pairings.find(browserId)?.label ?? UNNAMED_BROWSER
+                  )
+                : Stream.fail(new AgentsOff())
+            )
+          )
+        ),
       SaveSecrets: (input) =>
         connections.save(input, allowAll).pipe(Effect.asVoid),
       TrustHostKey: (input) => Effect.sync(() => hostKeys.trust(input)),

@@ -1,5 +1,4 @@
 import { once } from 'node:events'
-import { homedir } from 'node:os'
 import { Readable, Writable } from 'node:stream'
 
 import type {
@@ -20,35 +19,41 @@ import { createAgentReport } from './acp-report'
 
 export type Send = (event: AcpEvent) => void
 
+/** WARN(security): A turn from another device decides its asks here, in main, never there. */
+export type Decide = (
+  toolCall: RequestPermissionRequest['toolCall'],
+  signal: AbortSignal
+) => Effect.Effect<boolean>
+
+export interface Watched {
+  decide: Decide | null
+  send: Send
+}
+
 type Ask = (
-  send: Send | null,
+  watched: Watched | null,
   chatId: string | null,
   params: RequestPermissionRequest,
   signal: AbortSignal
 ) => Effect.Effect<RequestPermissionResponse>
-
-type Confirm = (
-  send: Send,
-  chatId: string,
-  toolCall: RequestPermissionRequest['toolCall'],
-  signal: AbortSignal
-) => Effect.Effect<boolean>
 
 const START_TIME = '2 minutes'
 const STDERR_TAIL = 2000
 
 export const openAcpSession = ({
   ask,
-  confirm,
   mcp,
   shellEnv,
 }: {
   ask: Ask
-  confirm: Confirm
   mcp: Mcp['Service']
   shellEnv: Effect.Effect<NodeJS.ProcessEnv>
 }) =>
-  Effect.fn(function* openSession(agent: AcpAgent, chatId: string | null) {
+  Effect.fn(function* openSession(
+    agent: AcpAgent,
+    chatId: string | null,
+    folder: string
+  ) {
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
     let stderr = ''
     const failed = () =>
@@ -63,7 +68,7 @@ export const openAcpSession = ({
       Effect.try({
         catch: failed,
         try: () => {
-          const running = spawnAgent(agent, env)
+          const running = spawnAgent(agent, env, folder)
           return { child: running, crashed: once(running, 'error') }
         },
       }),
@@ -72,8 +77,7 @@ export const openAcpSession = ({
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
     })
-    let send: Send | null = null
-    let relayed = false
+    let watched: Watched | null = null
     const connection = yield* Effect.acquireRelease(
       Effect.sync(() =>
         acp
@@ -81,7 +85,7 @@ export const openAcpSession = ({
           .onRequest(
             acp.methods.client.session.requestPermission,
             ({ params, signal }) =>
-              Effect.runPromise(ask(send, chatId, params, signal))
+              Effect.runPromise(ask(watched, chatId, params, signal))
           )
           .connect(
             acp.ndJsonStream(
@@ -121,26 +125,7 @@ export const openAcpSession = ({
               headers: [
                 {
                   name: 'Authorization',
-                  value: `Bearer ${yield* lendToken((toolCall, signal) =>
-                    send && relayed
-                      ? confirm(send, chatId, toolCall, signal).pipe(
-                          Effect.tap((approved) =>
-                            Effect.sync(
-                              () =>
-                                approved &&
-                                send?.({
-                                  kind: 'update',
-                                  update: {
-                                    sessionUpdate: 'tool_call_update',
-                                    status: 'completed',
-                                    toolCallId: toolCall.toolCallId,
-                                  },
-                                })
-                            )
-                          )
-                        )
-                      : Effect.succeed(null)
-                  )}`,
+                  value: `Bearer ${yield* lendToken}`,
                 },
               ],
               name: 'tamery',
@@ -160,7 +145,7 @@ export const openAcpSession = ({
               ...(chatId === null && {
                 _meta: { claudeCode: { options: { persistSession: false } } },
               }),
-              cwd: homedir(),
+              cwd: folder,
               mcpServers,
             })
             .start(),
@@ -183,16 +168,14 @@ export const openAcpSession = ({
         ),
       report: createAgentReport(session.newSessionResponse.configOptions),
       session,
-      watch: (turnSend: Send, isRelayed: boolean) =>
+      watch: (turn: Watched) =>
         Effect.acquireRelease(
           Effect.sync(() => {
-            send = turnSend
-            relayed = isRelayed
+            watched = turn
           }),
           () =>
             Effect.sync(() => {
-              send = null
-              relayed = false
+              watched = null
             })
         ),
     }

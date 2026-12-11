@@ -3,8 +3,8 @@
 ## Stack
 
 - AI SDK + OpenRouter (Tamery's only provider) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
-- A picked model falls back only to providers running it, never to a company the user did not choose. Auto never steps a chat down a tier.
-- An output schema has no optional keys (`'key?'` fails JSON Schema): use a required `| null`.
+- A picked model falls back only to providers running it, never moving data to a company the user did not choose. Auto never steps a chat down a tier.
+- An output schema has no optional keys (`'key?'` fails JSON Schema); use a required `| null` key.
 
 ## Streams and turns
 
@@ -51,7 +51,7 @@
 
 - One ordered `ai_providers` list per user decides who pays the chat and features. Tamery credits are a row, stored last and on at first read. Agents run only above every enabled, status-free provider of the pick. Any enabled non-Tamery provider opens the chat.
 - The chat falls back through `createRetryableModel` once per candidate (Auto adds `CHAT_FALLBACKS` on Tamery and OpenRouter), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing. With fallbacks, `maxRetries: 0`.
-- Agents run in a desktop app, never hosted: this window or `AgentRelay` (per account). Failing before any chunk passes the turn on (`failedProviders`) unless pinned; after, errors stand. At a plan limit the chat waits (`chat/limits`): others may bill. `attachStream` never restarts a question an agent took.
+- Agents run in this window or a paired machine's (`RunMachineAgent`). Failing before any chunk passes the turn on (`failedProviders`) unless pinned; after, errors stand. At a plan limit the chat waits (`chat/limits`): others may bill. `attachStream` never restarts a question an agent took.
 - A key runs the chat and its features only (`ai.chat.use`); every other AI feature runs on Tamery under the plan, diagnosis free. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
 - Auto on a provider key is its `OWN_KEY_AUTO_MODELS` entry. Dictation runs on the first provider that takes audio, refused with none.
 

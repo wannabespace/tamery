@@ -27,8 +27,8 @@ const BLOCKS = {
   offline: {
     buy: 'Open AI settings',
     description:
-      'Your coding agent answers through the Tamery desktop app on the computer you added it on, and that computer is offline. Open Tamery there, or turn on another provider.',
-    title: 'Your computer is offline',
+      'Your coding agent runs in the Tamery desktop app on the computer you added it on. Chat with it in Tamery on the web or on a computer connected to that one, or turn on another provider to chat here.',
+    title: 'Your agent isn’t reachable here',
   },
   spent: {
     buy: 'Add credits',

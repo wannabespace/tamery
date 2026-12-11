@@ -42,18 +42,16 @@ export const getProviderChoices = (
   return pinned || choices.length > 1 ? choices : []
 }
 
-/** WARN(contract): Given the reachable agents, an enabled agent outside them means the computer it was added on is offline. */
+/** WARN(contract): `offline` only when an unreachable agent outranks every enabled provider, so a plan or budget block ranked first still shows. */
 export const getChatBlock = (
   providers: readonly AiProvider[],
   agentIds?: readonly string[] | null
 ): ChatBlock => {
-  if (
-    agentIds !== undefined &&
-    providers.some(
-      ({ agentId, enabled, kind }) =>
-        enabled && kind === 'agent' && !agentIds?.includes(agentId ?? '')
-    )
-  ) {
+  const first = providers.find(
+    ({ agentId, enabled, kind }) =>
+      enabled && (kind !== 'agent' || !agentIds?.includes(agentId ?? ''))
+  )
+  if (agentIds !== undefined && first?.kind === 'agent') {
     return 'offline'
   }
   const tamery = providers.find(({ kind }) => kind === 'tamery')

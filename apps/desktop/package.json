@@ -45,7 +45,6 @@
   "devDependencies": {
     "@tamery/ai": "workspace:*",
     "@tamery/api-contract": "workspace:*",
-    "@tamery/chat": "workspace:*",
     "@tamery/cli": "workspace:*",
     "@tamery/configs": "workspace:*",
     "@tamery/connection": "workspace:*",
@@ -55,7 +54,6 @@
     "@types/mssql": "catalog:",
     "@types/oracledb": "catalog:",
     "@types/pg": "catalog:",
-    "ai": "catalog:",
     "electron": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

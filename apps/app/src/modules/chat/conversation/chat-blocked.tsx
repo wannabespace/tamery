@@ -29,7 +29,7 @@ import {
 } from '~/core/user/ai-providers'
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 
-import { useReachableAgentIds } from '../agent/agents'
+import { AGENT_REACH_HINT, useReachableAgentIds } from '../agent/agents'
 
 const BLOCKS = {
   'needs-plan': {
@@ -49,10 +49,9 @@ const BLOCKS = {
   },
   offline: {
     buy: 'Open Settings → AI',
-    description:
-      'Your coding agent answers through the Tamery desktop app on the computer you added it on, and that computer is offline. Open Tamery there, or turn on another provider.',
+    description: `Your coding agent runs in the Tamery desktop app on the computer you added it on. ${AGENT_REACH_HINT} Or turn on another provider.`,
     section: 'ai',
-    title: 'Your computer is offline',
+    title: 'Your agent isn’t reachable here',
   },
   spent: {
     buy: 'Add credits',

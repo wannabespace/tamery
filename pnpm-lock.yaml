@@ -1374,9 +1374,6 @@ importers:
       '@tamery/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
-      '@tamery/chat':
-        specifier: workspace:*
-        version: link:../../packages/chat
       '@tamery/cli':
         specifier: workspace:*
         version: link:../cli
@@ -1404,9 +1401,6 @@ importers:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
-      ai:
-        specifier: 'catalog:'
-        version: 7.1.1(zod@4.6.7)
       electron:
         specifier: 'catalog:'
         version: 45.6.1(supports-color@7.2.0)

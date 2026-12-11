@@ -11,14 +11,14 @@ import { QueryProcess } from './processes/query-process'
 
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
-    AgentHost.layer.pipe(
+    MachineHost.layer.pipe(
+      Layer.provideMerge(AgentHost.layer),
       Layer.provideMerge(Acp.layer),
       Layer.provideMerge(Mcp.layer),
       Layer.provideMerge(AgentActivity.layer)
     ),
     Commands.layer,
     DeviceEncryption.layer,
-    MachineHost.layer,
     QueryProcess.layer
   )
 )

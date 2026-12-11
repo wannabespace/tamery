@@ -2,20 +2,18 @@ import { expect, mock, test } from 'bun:test'
 
 import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
-import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
+import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Fiber, Latch, Layer, ManagedRuntime, Stream } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 
-import { AiProviders, Credits } from '~/modules/billing'
+import { AiProviders } from '~/modules/billing'
 import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { Publisher } from '~/platform/publisher'
 
-import { AgentHosts } from './agent-hosts'
-import { AgentRelay } from './agent-relay'
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { chatHandlers } from './handlers'
@@ -25,17 +23,7 @@ import { ChatTurn } from './turn'
 
 const anyPayer = { name: 'any' }
 let pinnedPayer: unknown = null
-let unpinnedPayer: unknown = anyPayer
-const payFor = mock((_access: unknown, pinned?: string) =>
-  Effect.sync(() => (pinned ? pinnedPayer : unpinnedPayer))
-)
-const relayed = mock(({ failed }: { failed: unknown[] }) =>
-  Effect.succeed<{ failed: unknown[]; stream: ReadableStream | null }>({
-    failed,
-    stream: null,
-  })
-)
-const paidSlot = mock(() => Effect.void)
+const payFor = mock(() => Effect.sync(() => pinnedPayer))
 const recordStatus = mock((..._args: unknown[]) => Effect.void)
 const cancel = mock()
 const answer = () =>
@@ -52,10 +40,7 @@ const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AgentHosts, {} as never),
-        Layer.succeed(AgentRelay, { answer: relayed } as never),
         Layer.succeed(AiProviders, { payFor, recordStatus } as never),
-        Layer.succeed(Credits, { paidSlot } as never),
         Layer.succeed(Attachments, {} as never),
         Layer.succeed(BackgroundWork, {
           fork: (effect: Effect.Effect<void>) => effect,
@@ -89,9 +74,7 @@ const answerStream = (
     subscription = null,
   }: Record<string, unknown> = {}
 ) => {
-  unpinnedPayer = payer
   payFor.mockClear()
-  paidSlot.mockClear()
   start.mockClear()
   return Stream.unwrap(
     Effect.map(ChatRpcs.accessHandler('StreamChat'), (handler) => {
@@ -118,7 +101,8 @@ const answerStream = (
     })
   ).pipe(
     Stream.provideService(AiAccess, { aiProviders, subscription } as never),
-    Stream.provideService(CurrentSession, { user: { id: 'member' } } as never)
+    Stream.provideService(CurrentSession, { user: { id: 'member' } } as never),
+    Stream.provideService(Payer, payer as never)
   )
 }
 
@@ -218,29 +202,10 @@ test('a provider the window moved off at its limit reaches the turn named from t
 test('an unpinned chat answers with every provider it has', async () => {
   await send()
 
-  expect(payFor).toHaveBeenCalledWith(expect.anything(), undefined)
+  expect(payFor).not.toHaveBeenCalled()
   expect(start).toHaveBeenCalledWith(
     expect.objectContaining({ payer: anyPayer })
   )
-  expect(paidSlot).not.toHaveBeenCalled()
-})
-
-test('a user whose agent on another computer answers needs no provider Tamery can pay', async () => {
-  relayed.mockImplementationOnce(({ failed }) =>
-    Effect.succeed({ failed, stream: answer() })
-  )
-
-  await send(undefined, { payer: null })
-
-  expect(payFor).not.toHaveBeenCalled()
-  expect(start).not.toHaveBeenCalled()
-})
-
-test('a user with no providers of their own takes a paid slot for the turn', async () => {
-  await send(undefined, { aiProviders: null })
-
-  expect(paidSlot).toHaveBeenCalledWith('member')
-  expect(start).toHaveBeenCalled()
 })
 
 test('a claim left by a dead instance gets the turn one more try, not a busy answer', async () => {

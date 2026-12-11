@@ -101,7 +101,6 @@ authClient.$store.atoms.session?.listen(({ data }) =>
 
 const restartDesktopMachine = async (token: string) => {
   const user = sessionCache.get()?.user
-  await window.electron?.acp.host(token)
 
   if (user) {
     await window.electron?.machine.renew({
@@ -151,7 +150,6 @@ export const fullSignOut = async (returnTo?: string) => {
   await Promise.all([
     machine.unpairAll(),
     machine.forgetThisComputer(bearerToken.get()),
-    window.electron?.acp.host(null),
     window.electron?.acp.forgetLimits(),
     window.electron?.agentActivity.clear(),
   ])

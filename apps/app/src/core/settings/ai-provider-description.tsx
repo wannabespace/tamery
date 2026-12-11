@@ -6,6 +6,7 @@ import {
 import { format } from 'date-fns'
 
 import type { AiProvider } from '~/core/user/ai-providers'
+import { AGENT_REACH_HINT } from '~/modules/chat/agent/agents'
 import { formatResetTime } from '~/utils/reset-time'
 
 import type { ProviderLimit } from './provider-limit'
@@ -81,7 +82,7 @@ export const getStatusText = (provider: AiProvider) => {
   }
 }
 
-export type AgentReach = 'here' | 'offline' | 'online'
+export type AgentReach = 'checking' | 'here' | 'offline' | 'online'
 
 const getDetails = (provider: AiProvider, reach: AgentReach) => {
   switch (provider.kind) {
@@ -100,10 +101,13 @@ const getDetails = (provider: AiProvider, reach: AgentReach) => {
       )
     }
     case 'agent': {
-      if (reach === 'offline') {
-        return 'Its computer is offline. Open Tamery there to chat with it here.'
+      if (reach === 'checking') {
+        return 'Looking for the computer it runs on…'
       }
-      const where = reach === 'here' ? 'this computer' : 'your other computer'
+      if (reach === 'offline') {
+        return `Not reachable here. ${AGENT_REACH_HINT}`
+      }
+      const where = reach === 'here' ? 'this computer' : 'another computer'
       return provider.family
         ? `${provider.family} models, on ${where}`
         : `Answers Auto, on ${where}`

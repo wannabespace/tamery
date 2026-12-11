@@ -38,12 +38,17 @@ When the agent wants to edit a file or run a command, you **Allow** or **Decline
 
 ## Chat from your other devices
 
-While you're signed in to the desktop app on the computer where you added the agent, it also answers your chats on the web, in the iPhone app and in the desktop app on your other computers. Settings → AI shows it there as **on your other computer**. Tamery doesn't need a window open: the app only has to run. The agent keeps running on your computer with its own sign-in, and Tamery passes only your messages and its answers. Only your account can reach it.
+An agent you add in the desktop app also answers your chats in Tamery on the web and in the desktop app on your other computers. This is on by default; the desktop app shows it with an icon in the title bar. For it to answer elsewhere:
 
-- **Stop** stops the agent on your computer too.
-- When the agent asks to edit a file or run a command, or to change a database whose access is **Ask**, you **Allow** or **Decline** it in the chat where you sent the message.
-- When that computer is offline or Tamery isn't running there, the next provider answers at once. If the agent is your only provider, the chat says **Your computer is offline**, and Settings → AI says **Its computer is offline**.
-- At its plan limit, the chat shows an error instead of waiting. Pick another provider, or wait for the limit to reset.
+1. On the computer with the agent, keep Tamery running with **Settings → Machines → This computer** and **Settings → AI → Your other devices → Chat with agents on this computer** on.
+2. On your other device, connect to that computer: open **Settings → Machines** and click **Connect** next to it, then check that both show the same code and allow it on that computer.
+
+Settings → AI then shows the agent as **on another computer**. If it isn't reachable, it says what to turn on, and the chat answers with your next provider.
+
+- Your messages, the agent's steps and its answer are sealed between your device and that computer, the way your [machine's queries](/connections/security#how-your-devices-reach-a-machine) are: Tamery passes them on but can't read or change them. The chat is then saved to your account like any other chat.
+- Every **Allow** or **Decline** is asked on the computer running the agent, in a system dialog that defaults to **Don't Allow**. Your other device shows the request but can't answer it. A request nobody answers within 2 minutes, or with no Tamery window open there, is declined.
+- **Stop** stops the agent on that computer too. Turning **Chat with agents on this computer** off stops any answer in progress.
+- The iPhone app can't reach your agent yet. Chat with it on the web or on another computer.
 
 ## Your databases
 
@@ -51,4 +56,4 @@ With the [MCP server](/mcp/overview) on, the agent can list and query your conne
 
 ## What Tamery keeps
 
-The agent runs in your home folder with your files and credentials. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh: it gets your earlier messages and agents' answers as text, but not what it read or ran.
+The agent starts in its own empty folder, or one you pick in **Settings → AI → Your other devices → Agent folder**. It still runs as you, so a command it runs can reach your other files and credentials: decline requests you don't expect. Its chats sync to your devices like any other chat. After 30 minutes without a message or a restart of Tamery, the agent starts fresh: it gets your earlier messages and agents' answers as text, but not what it read or ran.

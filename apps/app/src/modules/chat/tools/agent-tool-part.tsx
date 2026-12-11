@@ -14,7 +14,9 @@ import { PLAN_TOOL } from '@tamery/ai/agent/acp-chunks'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { Response } from '@tamery/ui/components/response'
 import type { DynamicToolUIPart } from 'ai'
+import { useSubscription } from 'seitu/react'
 
+import { remoteAsks } from '../agent/agent-transport'
 import { AgentApproval } from '../approval/agent-approval'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from '../messages/model-elements'
@@ -86,6 +88,11 @@ export const AgentToolPart = ({
   part: DynamicToolUIPart
 }) => {
   const { details, kind, title } = getInput(part)
+  const approvalId =
+    part.state === 'approval-requested' ? part.approval.id : null
+  const isAskedElsewhere = useSubscription(remoteAsks, {
+    selector: (asks) => approvalId !== null && asks.has(approvalId),
+  })
   const icon = ICONS[kind] ?? Wrench01Icon
   const shownDetails = details && (
     <CodeBlock
@@ -103,8 +110,16 @@ export const AgentToolPart = ({
         <ToolCardHeader
           icon={<HugeiconsIcon icon={icon} strokeWidth={2} />}
           title={<span data-mask>{title}</span>}
-          status="Waiting for you"
-          actions={<AgentApproval approvalId={part.approval.id} kind={kind} />}
+          status={
+            isAskedElsewhere
+              ? 'Waiting for an answer on the computer running it'
+              : 'Waiting for you'
+          }
+          actions={
+            !isAskedElsewhere && (
+              <AgentApproval approvalId={part.approval.id} kind={kind} />
+            )
+          }
         />
         {shownDetails}
       </ToolCard>

@@ -21,10 +21,12 @@ import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
+import type { RemoteAgentPrompt } from '@tamery/shared/ai/remote-agent'
 import { challenge } from '@tamery/shared/auth/challenge'
 import { encrypt } from '@tamery/shared/crypto/node'
 import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
+import { AgentsOff } from '@tamery/shared/errors/machine'
 import { machineKey } from '@tamery/shared/machine'
 import type { LinkFrame, LinkRequest } from '@tamery/shared/machine-link'
 import {
@@ -55,6 +57,7 @@ import {
 import { FetchHttpClient } from 'effect/http'
 import { RpcClient } from 'effect/rpc'
 
+import type { MachineAgents } from './handlers'
 import type { LegacyMachineRouter } from './legacy-deprecated'
 import { MachineRpcs } from './rpcs'
 
@@ -259,11 +262,53 @@ const logout = () => runtime.runPromise(commands.logout)
 
 confineSqliteFiles()
 
+const agentRuns: { from: string; prompt: RemoteAgentPrompt }[] = []
+const agentsHost = { on: true, stopped: 0 }
+const HANGING_AGENT = 'hangs'
+
+const agents: MachineAgents = {
+  list: Effect.sync(() => (agentsHost.on ? ['claude', HANGING_AGENT] : null)),
+  run: (prompt, from) => {
+    if (!agentsHost.on) {
+      return Stream.fail(new AgentsOff())
+    }
+    agentRuns.push({ from, prompt })
+    const said = Stream.make({
+      event: {
+        kind: 'update' as const,
+        update: {
+          content: { text: 'Hi', type: 'text' },
+          sessionUpdate: 'agent_message_chunk',
+        },
+      },
+      kind: 'event' as const,
+    })
+    return prompt.agentId === HANGING_AGENT
+      ? said.pipe(
+          Stream.concat(Stream.never),
+          Stream.ensuring(
+            Effect.sync(() => {
+              agentsHost.stopped += 1
+            })
+          )
+        )
+      : said.pipe(
+          Stream.concat(
+            Stream.make({
+              answer: { kind: 'answered' as const, report: {} },
+              kind: 'answer' as const,
+            })
+          )
+        )
+  },
+}
+
 const scope = Scope.makeUnsafe()
 const server = await runtime.runPromise(
   serveMachine({
     linkKey: LINK_KEY,
     machine: {
+      agents,
       approver: approvals,
       id: MACHINE_ID,
       name: 'test-box',
@@ -1491,6 +1536,109 @@ const fetchThroughLink = (
     request: typeof LinkRequest.Type
   ) => Stream.Stream<typeof LinkFrame.Type, unknown>
 ) => makeLinkFetch({ machineId: MACHINE_ID, machineKey: LINK_KEY, relay })
+
+const agentClient = (secret: string | null) =>
+  machineClient({
+    headers: Effect.succeed({
+      ...(secret && { authorization: `Bearer ${secret}` }),
+      origin: WEB_URL,
+    }),
+  })
+
+describe('agents', () => {
+  const prompt = {
+    agentId: 'claude',
+    chatId: '0190a1b2-0000-7000-8000-0000000000a1',
+    fresh: false,
+    history: null,
+    text: 'What changed in orders today?',
+  }
+  let agent: Awaited<ReturnType<typeof pair>>
+
+  beforeAll(async () => {
+    agent = await pair()
+  })
+
+  test('an unpaired browser neither lists nor runs agents', async () => {
+    await expectError(createClient(null).ListMachineAgents(), 'Unauthorized')
+    const ran = await Effect.runPromise(
+      agentClient(null)
+        .RunMachineAgent(prompt)
+        .pipe(Stream.runCollect, Effect.flip)
+    )
+    expect(ran).toMatchObject({ _tag: 'Unauthorized' })
+    expect(agentRuns).toHaveLength(0)
+  })
+
+  test('over the link a turn runs sealed: the relay never reads the prompt or the answer', async () => {
+    const carried: string[] = []
+    const answerer = answerMachine()
+    const relay: typeof answerer = (request) => {
+      carried.push(JSON.stringify(request))
+      return answerer(request).pipe(
+        Stream.tap((frame) =>
+          Effect.sync(() => carried.push(JSON.stringify(frame)))
+        )
+      )
+    }
+    const items = await Effect.runPromise(
+      agentClient(agent.secret)
+        .RunMachineAgent(prompt)
+        .pipe(
+          Stream.runCollect,
+          Effect.provideService(
+            FetchHttpClient.Fetch,
+            linkFetch(LINK_KEY, relay)
+          )
+        )
+    )
+    expect(items.map(({ kind }) => kind)).toEqual(['event', 'answer'])
+    expect(agentRuns.at(-1)).toEqual({ from: 'Test browser', prompt })
+    expect(carried.length).toBeGreaterThan(0)
+    expect(carried.join('\n')).not.toContain('orders today')
+    expect(carried.join('\n')).not.toContain('agent_message_chunk')
+  })
+
+  test('a computer that turned agents off lists none and refuses a turn', async () => {
+    agentsHost.on = false
+    try {
+      expect(await createClient(agent.secret).ListMachineAgents()).toBeNull()
+      const ran = await Effect.runPromise(
+        agentClient(agent.secret)
+          .RunMachineAgent(prompt)
+          .pipe(Stream.runCollect, Effect.flip)
+      )
+      expect(ran).toBeInstanceOf(AgentsOff)
+    } finally {
+      agentsHost.on = true
+    }
+  })
+
+  test('a browser leaving the turn stops the agent on the computer', async () => {
+    const before = agentsHost.stopped
+    await Effect.runPromise(
+      agentClient(agent.secret)
+        .RunMachineAgent({ ...prompt, agentId: HANGING_AGENT })
+        .pipe(
+          Stream.take(1),
+          Stream.runDrain,
+          Effect.provideService(
+            FetchHttpClient.Fetch,
+            linkFetch(LINK_KEY, answerMachine())
+          )
+        )
+    )
+    for (
+      let tries = 0;
+      agentsHost.stopped === before && tries < 100;
+      tries += 1
+    ) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- waiting for the machine to stop the turn
+      await Bun.sleep(10)
+    }
+    expect(agentsHost.stopped).toBe(before + 1)
+  })
+})
 
 describe('link', () => {
   test('a command from a later API is skipped, and its request refused as another version', async () => {

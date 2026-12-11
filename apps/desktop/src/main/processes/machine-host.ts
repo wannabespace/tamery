@@ -31,6 +31,7 @@ import {
   utilityProcess,
 } from 'electron'
 
+import { AgentHost } from '../agents/agent-host'
 import { MachineRefused, storeWriteFailed } from '../errors'
 import { createPrivateStore } from '../keys/private-store'
 import type {
@@ -170,6 +171,7 @@ const forkWorker = Effect.acquireRelease(
 )
 
 const make = Effect.gen(function* makeMachineHost() {
+  const agentHost = yield* AgentHost
   let state: MachineState = { status: 'off' }
   let id: string | null = null
   const running = yield* FiberHandle.make()
@@ -221,6 +223,7 @@ const make = Effect.gen(function* makeMachineHost() {
   ) {
     const { exited, worker } = yield* forkWorker
     const approvals = yield* FiberMap.make<string>()
+    const agentTurns = yield* FiberMap.make<string>()
     const answered = messages<MachineProcessReply>(worker).pipe(
       Stream.takeUntil((reply) => reply.type === 'failed'),
       Stream.runForEach((reply) =>
@@ -234,6 +237,30 @@ const make = Effect.gen(function* makeMachineHost() {
                 FiberMap.run(approvals, approval.id),
                 Effect.asVoid
               ),
+            'list-agents': ({ id: listingId }) =>
+              agentHost.list.pipe(
+                Effect.map((agentIds) =>
+                  send(worker, { agentIds, id: listingId, type: 'agents' })
+                )
+              ),
+            'run-agent': ({ from, id: turnId, prompt }) =>
+              agentHost.run(prompt, from).pipe(
+                Stream.runForEach((item) =>
+                  Effect.sync(() =>
+                    send(worker, { id: turnId, item, type: 'agent-item' })
+                  )
+                ),
+                Effect.match({
+                  onFailure: () =>
+                    send(worker, { id: turnId, off: true, type: 'agent-end' }),
+                  onSuccess: () =>
+                    send(worker, { id: turnId, off: false, type: 'agent-end' }),
+                }),
+                FiberMap.run(agentTurns, turnId),
+                Effect.asVoid
+              ),
+            'stop-agent': ({ id: turnId }) =>
+              FiberMap.remove(agentTurns, turnId),
             failed: ({ message }) =>
               Effect.sync(() => setState({ message, status: 'failed' })),
             listening: ({ url }) =>

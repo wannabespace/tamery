@@ -1,9 +1,24 @@
 import type { AgentFamily } from '@tamery/shared/ai/provider'
-import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
+import {
+  queryOptions,
+  skipToken,
+  useQueries,
+  useQuery,
+} from '@tanstack/react-query'
 import { Effect, Option, Schema } from 'effect'
+import { useSubscription } from 'seitu/react'
 
 import { queryClient } from '~/core/api/query-client'
 import { rpc } from '~/core/api/rpc'
+import { machine } from '~/core/runtime/machine/machine'
+import type { MachinePairing } from '~/core/runtime/machine/pairing'
+import {
+  getThisMachineId,
+  MACHINE_QUERY_KEY,
+  machinePairings,
+  useThisMachineId,
+} from '~/core/runtime/machine/pairing'
+import { runtime } from '~/core/runtime/runtime'
 
 type Acp = NonNullable<typeof window.electron>['acp']
 
@@ -25,35 +40,116 @@ export const agentsQuery = queryOptions({
   queryKey: ['acp', 'agents'],
 })
 
-const ONLINE_POLL_MS = 30_000
+export type AgentPlace =
+  | { kind: 'here' }
+  | { kind: 'machine'; pairing: MachinePairing }
 
-export const onlineAgentsQuery = {
-  ...rpc.ListOnlineAgents.queryOptions(),
-  refetchInterval: ONLINE_POLL_MS,
+/** WARN(contract): Where to reach an agent: this desktop app, or a computer this browser paired with that lets other devices use its agents. */
+export type AgentPlaces = ReadonlyMap<string, AgentPlace>
+
+const HERE: AgentPlace = { kind: 'here' }
+
+export const AGENT_REACH_HINT =
+  'Open Tamery on the computer you added it on, with Settings → Machines → This computer and Settings → AI → Your other devices on there, then connect to that computer here in Settings → Machines.'
+const MACHINE_AGENTS_POLL_MS = 30_000
+
+/** WARN(security): Asks only a paired machine, so no synced row makes this browser contact one it never connected. */
+export const machineAgentsQuery = (pairing: MachinePairing) =>
+  queryOptions({
+    queryFn: () =>
+      runtime.runPromise(machine.client(pairing).ListMachineAgents()),
+    queryKey: [MACHINE_QUERY_KEY, pairing.browserId, 'agents'],
+    refetchInterval: MACHINE_AGENTS_POLL_MS,
+    retry: false,
+  })
+
+// WARN(engine): The desktop app reaches an address through main, which hands back a whole answer, so an agent's stream there takes only a link pairing.
+const otherPairings = (
+  pairings: Record<string, MachinePairing>,
+  thisMachineId: string | null
+) =>
+  Object.values(pairings).filter(
+    ({ linkKey, machineId }) =>
+      machineId !== thisMachineId && (!window.electron || !!linkKey)
+  )
+
+const toPlaces = (
+  local: readonly { id: string }[],
+  remote: readonly (readonly [MachinePairing, readonly string[] | null])[]
+): AgentPlaces =>
+  new Map<string, AgentPlace>([
+    ...remote.flatMap(([pairing, agentIds]) =>
+      (agentIds ?? []).map(
+        (agentId) =>
+          [agentId, { kind: 'machine', pairing } satisfies AgentPlace] as const
+      )
+    ),
+    ...local.map(({ id }) => [id, HERE] as const),
+  ])
+
+export const findAgentPlaces = Effect.gen(function* findAgentPlaces() {
+  const local = window.electron
+    ? yield* Effect.promise(() =>
+        queryClient.query({ ...agentsQuery, staleTime: 'static' })
+      )
+    : []
+  const remote = yield* Effect.forEach(
+    otherPairings(machinePairings.get(), getThisMachineId()),
+    (pairing) =>
+      Effect.promise(() =>
+        queryClient
+          .query({
+            ...machineAgentsQuery(pairing),
+            staleTime: MACHINE_AGENTS_POLL_MS,
+          })
+          .catch(() => null)
+      ).pipe(Effect.map((agentIds) => [pairing, agentIds] as const)),
+    { concurrency: 'unbounded' }
+  )
+  return toPlaces(local, remote)
+})
+
+/** WARN(contract): Undefined while any computer has not answered yet, so a check in flight never reads as offline. */
+export const useAgentPlaces = (
+  aiProviders: readonly { enabled: boolean; kind: string }[]
+): AgentPlaces | undefined => {
+  const needsAgents = aiProviders.some(
+    ({ enabled, kind }) => enabled && kind === 'agent'
+  )
+  const local = useQuery({
+    ...agentsQuery,
+    enabled: !!window.electron && needsAgents,
+  })
+  const pairings = otherPairings(
+    useSubscription(machinePairings),
+    useThisMachineId()
+  )
+  const remote = useQueries({
+    queries: pairings.map((pairing) => ({
+      ...machineAgentsQuery(pairing),
+      enabled: needsAgents,
+    })),
+  })
+  if (!needsAgents) {
+    return new Map()
+  }
+  if (
+    (window.electron && local.isPending) ||
+    remote.some(({ isPending }) => isPending)
+  ) {
+    return undefined
+  }
+  return toPlaces(
+    local.data ?? [],
+    pairings.map((pairing, index) => [pairing, remote[index]?.data ?? null])
+  )
 }
 
 export const useReachableAgentIds = (
   aiProviders: readonly { enabled: boolean; kind: string }[]
 ) => {
-  const needsAgents = aiProviders.some(
-    ({ enabled, kind }) => enabled && kind === 'agent'
-  )
-  const { data, isError } = useQuery({
-    ...agentsQuery,
-    enabled: !!window.electron && needsAgents,
-  })
-  const { data: online = [] } = useQuery({
-    ...onlineAgentsQuery,
-    enabled: needsAgents,
-  })
-  if (!needsAgents) {
-    return []
-  }
-  if (!window.electron) {
-    return online
-  }
-  const local = data?.map(({ id }) => id) ?? (isError ? [] : undefined)
-  return local && [...local, ...online]
+  const places = useAgentPlaces(aiProviders)
+  return places && [...places.keys()]
 }
 
 const LEGACY_LABELS: Record<string, string> = {

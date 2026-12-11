@@ -26,6 +26,7 @@ import { Mcp } from '../mcp/mcp'
 import { readShellEnv } from '../shell-env'
 import type { AcpAgent } from './acp-agents'
 import {
+  agentFolder,
   confirmNewAgent,
   findAgent,
   listAgents,
@@ -39,7 +40,7 @@ import { unavailablePresets } from './acp-detect'
 import { agentLimits, getLimitSource, saveUsageLimits } from './acp-limits'
 import { permissionOutcome } from './acp-permission'
 import { getPlanLimit } from './acp-plan-limit'
-import type { Send } from './acp-session'
+import type { Decide, Send, Watched } from './acp-session'
 import { openAcpSession } from './acp-session'
 
 export interface AcpPrompt {
@@ -89,20 +90,13 @@ const make = Effect.gen(function* makeAcp() {
     { answer: Deferred.Deferred<boolean>; chatId: string }
   >()
 
-  const confirm = (
-    send: Send,
-    chatId: string,
-    toolCall: RequestPermissionRequest['toolCall'],
-    signal: AbortSignal
-  ) =>
-    Effect.gen(function* confirmWithUser() {
-      const id = SecureRandom.uuidV7Unsafe()
+  const confirmHere = (chatId: string, id: string, signal: AbortSignal) =>
+    Effect.gen(function* awaitConfirmation() {
       const answer = yield* Deferred.make<boolean>()
       const onAbort = () => Deferred.doneUnsafe(answer, Exit.succeed(false))
       asks.set(id, { answer, chatId })
       signal.addEventListener('abort', onAbort, { once: true })
-      send({ id, kind: 'permission', toolCall })
-      const approved = yield* Deferred.await(answer).pipe(
+      return yield* Deferred.await(answer).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             asks.delete(id)
@@ -110,41 +104,56 @@ const make = Effect.gen(function* makeAcp() {
           })
         )
       )
-      send({
+    })
+
+  const ask = (
+    watched: Watched | null,
+    chatId: string | null,
+    params: RequestPermissionRequest,
+    signal: AbortSignal
+  ) =>
+    Effect.gen(function* askPermission() {
+      if (!watched || chatId === null) {
+        return { outcome: permissionOutcome(params.options, false) }
+      }
+      const id = SecureRandom.uuidV7Unsafe()
+      const { toolCall } = params
+      watched.send({ id, kind: 'permission', toolCall })
+      const approved = yield* watched.decide
+        ? watched.decide(toolCall, signal)
+        : confirmHere(chatId, id, signal)
+      watched.send({
         approved,
         id,
         kind: 'decision',
         toolCallId: toolCall.toolCallId,
       })
-      return approved
+      return { outcome: permissionOutcome(params.options, approved) }
     })
 
-  const ask = (
-    send: Send | null,
-    chatId: string | null,
-    params: RequestPermissionRequest,
-    signal: AbortSignal
-  ) =>
-    (send && chatId !== null
-      ? confirm(send, chatId, params.toolCall, signal)
-      : Effect.succeed(false)
-    ).pipe(
-      Effect.map((approved) => ({
-        outcome: permissionOutcome(params.options, approved),
-      }))
+  const openSession = openAcpSession({ ask, mcp, shellEnv })
+  const openUnwatched = (agent: AcpAgent) =>
+    Effect.andThen(agentFolder.get, (folder) =>
+      openSession(agent, null, folder)
     )
-
-  const openSession = openAcpSession({ ask, confirm, mcp, shellEnv })
   const sessions = yield* RcMap.make({
     idleTimeToLive: IDLE_TIME,
-    lookup: ({ agentId, chatId }: { agentId: string; chatId: string }) =>
+    lookup: ({
+      agentId,
+      chatId,
+      folder,
+    }: {
+      agentId: string
+      chatId: string
+      folder: string
+    }) =>
       findAgent(agentId).pipe(
-        Effect.andThen((agent) => openSession(agent, chatId))
+        Effect.andThen((agent) => openSession(agent, chatId, folder))
       ),
   })
 
   const checkAndSave = (agent: AcpAgent) =>
-    openSession(agent, null).pipe(
+    openUnwatched(agent).pipe(
       Effect.scoped,
       answersWithin(agent, CHECK_TIME),
       Effect.catchTag('AgentSignedOut', () =>
@@ -180,9 +189,13 @@ const make = Effect.gen(function* makeAcp() {
   const runTurn = Effect.fn(function* runTurn(
     prompt: AcpPrompt,
     sender: WebContents | undefined,
-    send: Send
+    watched: Watched
   ) {
-    const key = { agentId: prompt.agentId, chatId: prompt.chatId }
+    const key = {
+      agentId: prompt.agentId,
+      chatId: prompt.chatId,
+      folder: yield* agentFolder.get,
+    }
     const leave = () => Effect.runFork(cancel(prompt.chatId))
     const leaveOnNavigation = (
       details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>
@@ -218,7 +231,7 @@ const make = Effect.gen(function* makeAcp() {
         session,
         watch,
       } = yield* RcMap.get(sessions, key)
-      yield* watch(send, sender === undefined)
+      yield* watch(watched)
       // WARN(race): A stopped turn still streams until the agent's stop; reading it here keeps those updates out of the chat's next turn.
       const drain = Effect.tryPromise(() => session.nextUpdate()).pipe(
         Effect.repeat({ until: (message) => message.kind === 'stop' }),
@@ -294,7 +307,7 @@ const make = Effect.gen(function* makeAcp() {
         shown.sawMessageId ||=
           message.update.sessionUpdate === 'agent_message_chunk' &&
           !!message.update.messageId
-        send({ kind: 'update', update: message.update })
+        watched.send({ kind: 'update', update: message.update })
       }
     }).pipe(
       Effect.scoped,
@@ -347,22 +360,27 @@ const make = Effect.gen(function* makeAcp() {
       return yield* unavailablePresets(yield* shellEnv)
     }),
     prompt: (prompt: AcpPrompt, event?: IpcMainInvokeEvent) =>
-      runTurn(prompt, event?.sender, (acpEvent) => {
-        if (event && !event.sender.isDestroyed()) {
-          event.sender.send('acp.event', {
-            chatId: prompt.chatId,
-            event: acpEvent,
-          })
-        }
+      runTurn(prompt, event?.sender, {
+        decide: null,
+        send: (acpEvent) => {
+          if (event && !event.sender.isDestroyed()) {
+            event.sender.send('acp.event', {
+              chatId: prompt.chatId,
+              event: acpEvent,
+            })
+          }
+        },
       }),
-    relay: (prompt: AcpPrompt, send: Send) => runTurn(prompt, undefined, send),
+    /** WARN(security): A turn from another device: every ask is decided by `decide` in main, never by that device. */
+    remote: (prompt: AcpPrompt, send: Send, decide: Decide) =>
+      runTurn(prompt, undefined, { decide, send }),
     refreshLimits: Effect.fn(function* refreshLimits(agentId: string) {
       const agent = yield* findAgent(agentId)
       const source = getLimitSource(agent)
       if (!source) {
         return []
       }
-      const answer = yield* openSession(agent, null).pipe(
+      const answer = yield* openUnwatched(agent).pipe(
         Effect.andThen(({ session }) =>
           Effect.tryPromise({
             catch: (cause) =>

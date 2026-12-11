@@ -7,7 +7,9 @@ import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { configFiles } from '@tamery/cli/src/config-files'
 import type { VaultAccount } from '@tamery/cli/src/vault'
-import { ManagedRuntime } from 'effect'
+import type { RemoteAgentPrompt } from '@tamery/shared/ai/remote-agent'
+import { AgentsOff } from '@tamery/shared/errors/machine'
+import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 import type { MachineProcessReply, MachineProcessRequest } from '../machine'
 
@@ -109,8 +111,40 @@ mock.module('electron', () => ({
 }))
 
 const { MachineHost } = await import('./machine-host')
+const { AgentHost } = await import('../agents/agent-host')
 
-const runtime = ManagedRuntime.make(MachineHost.layer)
+const agentTurns: { from: string; prompt: RemoteAgentPrompt }[] = []
+let agentStops = 0
+const answered = {
+  answer: { kind: 'answered' as const, report: {} },
+  kind: 'answer' as const,
+}
+
+const agentHost = Layer.succeed(AgentHost, {
+  list: Effect.succeed(['claude']),
+  pickFolder: () => Effect.die('unused'),
+  run: (prompt, from) => {
+    if (prompt.agentId === 'off') {
+      return Stream.fail(new AgentsOff())
+    }
+    agentTurns.push({ from, prompt })
+    return prompt.agentId === 'hangs'
+      ? Stream.never.pipe(
+          Stream.ensuring(
+            Effect.sync(() => {
+              agentStops += 1
+            })
+          )
+        )
+      : Stream.make(answered)
+  },
+  setHosting: () => Effect.die('unused'),
+  status: () => Effect.die('unused'),
+})
+
+const runtime = ManagedRuntime.make(
+  MachineHost.layer.pipe(Layer.provide(agentHost))
+)
 const host = await runtime.runPromise(MachineHost)
 const machineHost = {
   enable: (account: VaultAccount) => runtime.runPromise(host.enable(account)),
@@ -393,4 +427,66 @@ test('with no window open an approval is declined without a box', async () => {
     { allowed: false, id: 'windowless', type: 'answer' },
   ])
   await machineHost.turnOff()
+})
+
+const prompt = (agentId: string): RemoteAgentPrompt => ({
+  agentId,
+  chatId: '0190a1b2-0000-7000-8000-0000000000a1',
+  fresh: false,
+  history: null,
+  text: 'Hi',
+})
+
+test('the machine process lists and runs agents only through main, and a stop there reaches main', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+
+  worker.reply({ id: 'list', type: 'list-agents' })
+  worker.reply({
+    from: 'Chrome',
+    id: 'one',
+    prompt: prompt('claude'),
+    type: 'run-agent',
+  })
+  worker.reply({
+    from: 'Chrome',
+    id: 'two',
+    prompt: prompt('off'),
+    type: 'run-agent',
+  })
+  worker.reply({
+    from: 'Chrome',
+    id: 'three',
+    prompt: prompt('hangs'),
+    type: 'run-agent',
+  })
+  await until(
+    () =>
+      worker.requests.filter(({ type }) => type === 'agent-end').length === 2
+  )
+  worker.reply({ id: 'three', type: 'stop-agent' })
+  await until(() => agentStops === 1)
+
+  expect(worker.requests).toContainEqual({
+    agentIds: ['claude'],
+    id: 'list',
+    type: 'agents',
+  })
+  expect(worker.requests).toContainEqual({
+    id: 'one',
+    item: answered,
+    type: 'agent-item',
+  })
+  expect(worker.requests).toContainEqual({
+    id: 'one',
+    off: false,
+    type: 'agent-end',
+  })
+  expect(worker.requests).toContainEqual({
+    id: 'two',
+    off: true,
+    type: 'agent-end',
+  })
+  expect(agentTurns.map(({ from }) => from)).toEqual(['Chrome', 'Chrome'])
 })

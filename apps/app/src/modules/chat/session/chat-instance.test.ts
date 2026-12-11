@@ -54,8 +54,18 @@ mock.module('../folder/folder', () => ({
   getFolder: () => Effect.succeed(null),
 }))
 mock.module('../agent/agents', () => ({
-  agentsQuery: { queryKey: ['agents'] },
+  AGENT_REACH_HINT: 'Open Tamery there.',
+  findAgentPlaces: Effect.sync(
+    () =>
+      new Map(
+        (agents as { id: string; place?: object }[]).map(({ id, place }) => [
+          id,
+          place ?? { kind: 'here' },
+        ])
+      )
+  ),
 }))
+mock.module('~/core/runtime/machine/machine', () => ({ machine: {} }))
 let catalogFails = false
 const catalogReads: string[][] = []
 mock.module('../model/chat-models', () => ({
@@ -115,9 +125,11 @@ const sentToAgent: {
   fresh: boolean
   history: string | null
   provider: { id: string }
+  runner: { isRemote: boolean }
 }[] = []
 mock.module('../agent/agent-transport', () => ({
   getResetsAt: () => Effect.succeed(null),
+  localAgent: () => ({ isRemote: false }),
   saveAgentAnswer: () => Effect.void,
   sendToAgent: (turn: (typeof sentToAgent)[number]) => {
     sentToAgent.push(turn)
@@ -210,6 +222,16 @@ beforeEach(() => {
   waits.length = 0
   streamed.length = 0
   attached.length = 0
+})
+
+test('an agent reachable only on a paired computer runs there, never here', async () => {
+  agents = [{ id: 'claude', place: { kind: 'machine', pairing: {} } }]
+  await transportOf('remote').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent.map(({ runner }) => runner.isRemote)).toEqual([true])
 })
 
 test('a chat pinned to one provider skips the agents above it and sends the pin', async () => {
@@ -574,19 +596,21 @@ test('an agent whose session starts mid-chat hears what was said to agents, neve
   expect(history).not.toContain('Rename it')
 })
 
-test('a pinned agent added on another computer answers through the server, which reaches that computer', async () => {
+test('a pinned agent that cannot take the turn says why here instead of asking the server', async () => {
   pins = { 'pinned-elsewhere': 'agent-row' }
   agents = []
-  serverChunks = []
   const before = streamed.length
 
-  await transportOf('pinned-elsewhere').sendMessages({
-    messages: [asked],
-    trigger: 'submit-message',
+  await expect(
+    transportOf('pinned-elsewhere').sendMessages({
+      messages: [asked],
+      trigger: 'submit-message',
+    })
+  ).rejects.toMatchObject({
+    _tag: 'PinnedProviderUnavailable',
+    message: expect.stringContaining('Claude Code is not reachable here'),
   })
-  expect(streamed.slice(before)).toMatchObject([
-    { chatId: 'pinned-elsewhere', providerId: 'agent-row' },
-  ])
+  expect(streamed).toHaveLength(before)
 })
 
 test('an agent at its limit pauses the chat once the turn ends, on the model it ran, naming what the chat held', () => {
