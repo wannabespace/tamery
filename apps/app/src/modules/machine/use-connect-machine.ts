@@ -1,10 +1,12 @@
-import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
-import { machineKey } from '@tamery/shared/machine'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { connectMachineMutation } from './connect-machine'
+import {
+  connectMachineMutation,
+  getPairingCode,
+  startPairing,
+} from './connect-machine'
 
 export const useConnectMachine = ({
   machineId,
@@ -25,8 +27,8 @@ export const useConnectMachine = ({
     onSuccess: () => toast.success('Machine connected'),
   })
   return {
-    code: isOwn ? challenge.getUserCode(variables) : null,
-    connect: () => mutate(machineKey.nonce()),
+    code: isOwn && variables ? getPairingCode(variables) : null,
+    connect: async () => mutate(await startPairing(machineId)),
     error,
     isPending,
   }

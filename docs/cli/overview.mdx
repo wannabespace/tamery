@@ -61,7 +61,7 @@ Picking a machine this browser isn't connected to connects it, with the same cod
 
 The desktop app is a machine too, without the CLI. Once you sign in, it appears as `<hostname> (desktop app)` at `http://127.0.0.1:26382`, and in **Settings → Machines** as **This computer**. It serves while Tamery runs, even with every window closed; on Windows and Linux, only while the [MCP server](/mcp/overview) is on. **Turn off** stops it until you click **Turn on**.
 
-When a browser connects, a dialog asks whether to allow it, with the same code. **Don't Allow** is the default. If Tamery has no window, the request is declined: open the app and connect again. To reach it from another computer, [give it an address](/cli/remote).
+When a browser connects, a dialog asks whether to allow it, with the same code. **Don't Allow** is the default. If Tamery has no window, the request is declined: open the app and connect again. To reach it at its own address instead of through Tamery, see [Direct address](/cli/remote).
 
 To run a connection here from your other devices, pick this machine under **Runs on** there. Here it shows as **This computer**.
 
@@ -69,7 +69,7 @@ Its secrets are encrypted with a key in the system keychain. Signing out stops i
 
 ## Without a browser or terminal
 
-On a server without a browser, open the sign-in link `tamery machine` prints on your own computer, then click **Connect** in **Settings → Machines**. Without a terminal, such as in a service or container, answer with [`tamery machine approve`](/cli/commands#tamery-machine-approve). To reach it from another computer, see [Reach a machine on another computer](/cli/remote).
+On a server without a browser, open the sign-in link `tamery machine` prints on your own computer, then click **Connect** in **Settings → Machines**. Without a terminal, such as in a service or container, answer with [`tamery machine approve`](/cli/commands#tamery-machine-approve). To reach it at its own address instead of through Tamery, see [Direct address](/cli/remote).
 
 ## Which connections it runs
 

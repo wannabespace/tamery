@@ -18,7 +18,7 @@ export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     ApiLive,
     DeviceEncryption.layer,
-    MachineClients.layer,
+    MachineClients.layer.pipe(Layer.provide(ApiLive)),
     ProxyClient.layer,
     queryTransportLayer,
     RunnerRuns.layer

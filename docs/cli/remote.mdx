@@ -1,7 +1,7 @@
 ---
-title: 'Reach a machine on another computer'
-sidebarTitle: 'Remote machine'
-description: 'Give a machine an HTTPS address to run queries on it from your other computers.'
+title: 'Reach a machine at its own address'
+sidebarTitle: 'Direct address'
+description: 'Advanced: give a machine an HTTPS address so your other computers reach it without Tamery.'
 keywords:
   [
     'tunnel',
@@ -15,7 +15,7 @@ keywords:
   ]
 ---
 
-To use a machine from another computer, give it an `https://` address.
+Tamery reaches your machines from your other computers through an end-to-end encrypted link, with no address to set up. To skip Tamery, give a machine an `https://` address.
 
 **Use Tailscale if you can**: its network is private. Cloudflare Tunnel and ngrok make the address public and can read your queries, results and secrets. The machine still runs nothing until you allow your app.
 
@@ -24,7 +24,7 @@ To use a machine from another computer, give it an `https://` address.
 
    | Machine | Port | Address |
    | --- | --- | --- |
-   | Desktop app | `26382` | **Settings → Machines → Address for your other computers** |
+   | Desktop app | `26382` | **Settings → Machines → Advanced → Address for your other computers** |
    | CLI | `26380` | `tamery machine --public-url <address>` |
 
 3. On your other computer, choose the machine under **Runs on**, then allow it on the machine within 2 minutes. Over SSH, use [`tamery machine approve`](/cli/commands#tamery-machine-approve).

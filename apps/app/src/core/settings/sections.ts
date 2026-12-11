@@ -268,6 +268,8 @@ export const settingsSections = [
       'This computer',
       'Your machines',
       'Add a machine',
+      'Advanced',
+      'Direct address',
       'Address for your other computers',
       'Tailscale',
       'Tunnel',

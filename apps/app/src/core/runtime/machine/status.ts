@@ -8,7 +8,7 @@ import { posthog } from '~/core/analytics/posthog'
 import { queryClient } from '~/core/api/query-client'
 import { runtime } from '~/core/runtime/runtime'
 
-import { isLoopbackUrl, machineCalls } from './client'
+import { isLoopbackUrl, machineCalls, toMachineAddress } from './client'
 import type { MachineInfo, MachineTrouble } from './errors'
 import { MachineError, MachineForgotten } from './errors'
 import type { MachinePairing } from './pairing'
@@ -91,7 +91,7 @@ export const forget = (pairing: MachinePairing) => {
 const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
-    machineCalls({ secret: null, url: pairing.url }).GreetMachine({
+    machineCalls(toMachineAddress(pairing, null)).GreetMachine({
       browserId: pairing.browserId,
       nonce,
     })

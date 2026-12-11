@@ -24,6 +24,7 @@ export const MACHINE_QUERY_KEY = 'machine'
 
 const pairingSchema = z.object({
   browserId: z.string(),
+  linkKey: z.string().optional(),
   machineId: machineIdSchema,
   name: z.string(),
   secret: z.string(),

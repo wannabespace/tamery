@@ -2,12 +2,14 @@ import { formatBrowserName } from '@tamery/shared/auth/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import {
+  MachineOffline,
   NeedsSecrets,
   Unconfirmed,
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
+import { machineLinkOrigin } from '@tamery/shared/machine-link'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { useEffect } from 'react'
@@ -20,7 +22,12 @@ import { getCollections, useCollections } from '~/core/collections'
 import { runtime } from '~/core/runtime/runtime'
 
 import type { MachineCalls, MachineClients } from './client'
-import { machineCalls, mapCalls, parseMachineUrl } from './client'
+import {
+  machineCalls,
+  mapCalls,
+  parseMachineUrl,
+  toMachineAddress,
+} from './client'
 import type { MachineError } from './errors'
 import {
   FoundPasswordNotKept,
@@ -137,7 +144,7 @@ const answerOrAsk = Effect.fn(function* answerOrAsk(
 })
 
 const getPairedClient = (pairing: MachinePairing): PairedClient =>
-  mapCalls(machineCalls({ secret: pairing.secret, url: pairing.url }), (call) =>
+  mapCalls(machineCalls(toMachineAddress(pairing, pairing.secret)), (call) =>
     answerOrAsk(pairing, call)
   )
 
@@ -149,13 +156,15 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   if (origins.length === 0) {
     return yield* new PairingFailed({
       message:
-        'Tamery pairs only with a machine on this computer or at an https:// address.',
+        urls.length === 0
+          ? new MachineOffline().message
+          : 'Tamery pairs only with a machine on this computer or at an https:// address.',
     })
   }
   const answers = yield* Effect.forEach(
     origins,
     (origin) =>
-      machineCalls({ secret: null, url: origin })
+      machineCalls({ link: null, secret: null, url: origin })
         .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
         .pipe(
           Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
@@ -235,12 +244,20 @@ export const machine = {
     }
     posthog.capture('machine_local_password_kept')
   }),
+  findLinkKey: (machineId: MachineId) =>
+    Effect.tryPromise(() => rpc.GetMachineLink.call({ machineId })).pipe(
+      Effect.map((link) => link?.publicKey ?? null),
+      Effect.orElseSucceed(() => null)
+    ),
+  /** WARN(security): `linkKey` is the key the user's code was made from; the pairing pins it, never a key the API returns later. */
   pair: Effect.fn(function* pair({
     browserNonce,
+    linkKey,
     machineId,
     urls,
   }: {
     browserNonce: string
+    linkKey: string | null
     machineId: MachineId
     urls: readonly string[]
   }) {
@@ -250,7 +267,10 @@ export const machine = {
         message: 'Sign in to connect a machine.',
       })
     }
-    const origin = yield* findMachineUrl(urls, machineId)
+    const link = linkKey ? { key: linkKey, machineId } : null
+    const origin = link
+      ? machineLinkOrigin(machineId)
+      : yield* findMachineUrl(urls, machineId)
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
@@ -258,6 +278,7 @@ export const machine = {
     })
     const nonce = machineKey.nonce()
     const { info, ...paired } = yield* machineCalls({
+      link,
       secret: null,
       url: origin,
     }).PairBrowser({
@@ -277,8 +298,9 @@ export const machine = {
           'This machine is not signed in to your Tamery account, or answered from another address.',
       })
     }
-    const pairing = {
+    const pairing: MachinePairing = {
       ...paired,
+      ...(linkKey && { linkKey }),
       machineId: machineIdSchema.parse(info.id),
       name: info.name,
       url: origin,

@@ -1,10 +1,14 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import type { MachineId } from '@tamery/shared/machine'
+import { machineLinkOrigin } from '@tamery/shared/machine-link'
 import {
   createCollection,
   localOnlyCollectionOptions,
 } from '@tanstack/react-db'
 import { Effect } from 'effect'
+
+import type { MachineAddress, MachineClients } from './client'
 
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
 const turnOn = mock((_input: object) =>
@@ -12,18 +16,27 @@ const turnOn = mock((_input: object) =>
 )
 
 mock.module('~/core/collections', () => ({
-  getCollections: () => ({}),
+  getCollections: () => ({ connectionMachinesCollection: { toArray: [] } }),
   useCollections: () => ({}),
 }))
 mock.module('~/core/auth/auth', () => ({
   bearerToken: { get: () => account.token },
   getSessionUser: () => Promise.resolve(account),
 }))
-mock.module('~/core/api/rpc', () => ({ rpc: {} }))
+const attest = mock((_input: object) => Promise.resolve(null))
+const verify = mock((_input: object) => Promise.resolve(true))
+mock.module('~/core/api/rpc', () => ({
+  rpc: {
+    AttestMachine: { call: attest },
+    VerifyMachineAttestation: { call: verify },
+  },
+}))
 mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => null },
 }))
-mock.module('~/core/api/query-client', () => ({ queryClient: {} }))
+mock.module('~/core/api/query-client', () => ({
+  queryClient: { setQueryData: () => null },
+}))
 const runPromise = mock((effect: Effect.Effect<unknown>) =>
   Effect.runPromise(effect)
 )
@@ -36,13 +49,38 @@ const pairing = {
   url: 'http://127.0.0.1:7466',
 }
 const clearMachinePairing = mock((_pairing: object) => null)
+let stored: Record<string, object> = {}
 mock.module('./pairing', () => ({
   clearMachinePairing,
   getMachineRoute: () => null,
   getThisMachineId: () => null,
   machineAsks: {},
-  machinePairings: { get: () => ({ [pairing.machineId]: pairing }) },
+  machinePairings: {
+    get: () => ({ [pairing.machineId]: pairing }),
+    set: (change: (all: object) => Record<string, object>) => {
+      stored = change({})
+    },
+  },
   thisMachineQuery: {},
+}))
+const addresses: MachineAddress[] = []
+mock.module('./client', () => ({
+  machineCalls: (address: MachineAddress) => {
+    addresses.push(address)
+    return {
+      GreetMachine: () => Effect.succeed({ id: pairing.machineId }),
+      PairBrowser: () =>
+        Effect.succeed({
+          browserId: 'browser-b',
+          info: { id: pairing.machineId, name: 'db-box' },
+          secret: 'secret-b',
+        }),
+      UnpairBrowser: () => Effect.void,
+    }
+  },
+  mapCalls: (client: object) => client,
+  parseMachineUrl: (url: string) => url,
+  toMachineAddress: () => ({}),
 }))
 mock.module('./status', () => ({
   ensureConnected: () => Effect.succeed(null),
@@ -58,6 +96,10 @@ Object.assign(globalThis, {
 })
 
 const { machine, unpairRemovedMachines } = await import('./machine')
+const machineId = pairing.machineId as MachineId
+// WARN(cast): The mocked `./client` needs no MachineClients.
+const runPaired = <A>(effect: Effect.Effect<A, Error, MachineClients>) =>
+  Effect.runPromise(effect as Effect.Effect<A, Error>)
 
 beforeEach(() => {
   turnOn.mockClear()
@@ -127,4 +169,40 @@ test('an address saves only from the session that typed it', async () => {
     account,
     publicUrl: 'https://mac.example.com',
   })
+})
+
+test('pairing over the link attests the link origin and pins the key the code came from', async () => {
+  const pairing_ = await runPaired(
+    machine.pair({
+      browserNonce: 'nonce-a',
+      linkKey: 'pinned-key',
+      machineId,
+      urls: ['https://mac.example.com'],
+    })
+  )
+  const origin = machineLinkOrigin(machineId)
+
+  expect(addresses.at(-1)).toEqual({
+    link: { key: 'pinned-key', machineId },
+    secret: null,
+    url: origin,
+  })
+  expect(attest).toHaveBeenCalledWith({ nonce: 'nonce-a', origin })
+  expect(verify).toHaveBeenCalledWith({ nonce: expect.any(String), origin })
+  expect(pairing_).toMatchObject({ linkKey: 'pinned-key', url: origin })
+  expect(stored[machineId]).toEqual(pairing_)
+})
+
+test('pairing at an address stores no link key', async () => {
+  const pairing_ = await runPaired(
+    machine.pair({
+      browserNonce: 'nonce-b',
+      linkKey: null,
+      machineId,
+      urls: ['https://mac.example.com'],
+    })
+  )
+
+  expect(pairing_).not.toHaveProperty('linkKey')
+  expect(pairing_.url).toBe('https://mac.example.com')
 })
