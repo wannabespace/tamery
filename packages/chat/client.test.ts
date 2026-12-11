@@ -12,8 +12,9 @@ const createClient = () => {
     cachedChats: 2,
     capture: () => {},
     checkWrite: () => Effect.void,
+    files: null,
     instance: () => ({
-      localTools: () => Promise.resolve(undefined),
+      local: () => Promise.resolve({}),
       modelPick: (model = 'auto') => ({ model }),
       providerId: () => Effect.succeed(undefined),
     }),

@@ -116,7 +116,7 @@ const recordedFor = (statement: string) =>
 const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
 mock.module('./reachability', () => ({
-  getUnreachableReason: (input: { connectionId?: string }) =>
+  getUnreachableReason: ({ input }: { input: { connectionId?: string } }) =>
     Effect.succeed(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
@@ -871,7 +871,7 @@ test('a step that never opens the connection is not held while it is unreachable
   claimToolCall.mockClear()
   expect(
     await runtime.runPromise(
-      toolCallClaims.claimRead('chat', {
+      toolCallClaims.claimRead('chat', 'resource', {
         input: { connectionId: LOCAL_ONLY, table: 'orders' },
         toolCallId: 'open-on-local',
         toolName: 'open_table',
@@ -889,7 +889,7 @@ test('Try again runs a read this window held through its own claim', async () =>
   chat.messages = transcript
   expect(
     await runtime.runPromise(
-      toolCallClaims.claimRead(chat.id, {
+      toolCallClaims.claimRead(chat.id, 'resource', {
         input: part.input,
         toolCallId: part.toolCallId,
         toolName: 'query',
@@ -902,7 +902,12 @@ test('Try again runs a read this window held through its own claim', async () =>
   const { part: retried } = pendingRead('held-here', 'connection')
   expect(
     await runtime.runPromise(
-      toolCallClaims.retry({ chat, part: retried, transcript })
+      toolCallClaims.retry({
+        chat,
+        connectionResourceId: 'resource',
+        part: retried,
+        transcript,
+      })
     )
   ).toMatchObject({ toolCallId: 'held-here' })
   unanswered.delete('held-here')

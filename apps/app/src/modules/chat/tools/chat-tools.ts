@@ -4,6 +4,8 @@ import { Effect } from 'effect'
 import { agentDatabase } from '~/core/agent/database'
 import type { AppServices } from '~/core/runtime/runtime'
 
+import { inFolder } from '../folder/folder'
+
 const loadAppActions = Effect.promise(() => import('./app-actions'))
 const loadPastChats = Effect.promise(() => import('./past-chats'))
 
@@ -26,6 +28,10 @@ export const hostedTools: HostedTools<AppServices> = {
     ),
   list_connections: () =>
     Effect.sync(() => agentDatabase.connections('active-workspace')),
+  list_files: ({ input }, { chat, connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders, connectionId) =>
+      folders.list({ ...input, chatId: chat.id, connectionId })
+    ),
   list_tables: (call) =>
     Effect.map(agentDatabase.tables(call.input), ({ schemas }) => ({
       schemas,
@@ -47,9 +53,17 @@ export const hostedTools: HostedTools<AppServices> = {
     Effect.andThen(loadPastChats, ({ pastChats }) =>
       pastChats.read(input.chatId)
     ),
+  read_file: ({ input }, { chat, connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders, connectionId) =>
+      folders.read({ ...input, chatId: chat.id, connectionId })
+    ),
   search_chats: ({ input }, { chat }) =>
     Effect.andThen(loadPastChats, ({ pastChats }) =>
       Effect.sync(() => pastChats.search(input, chat.id))
+    ),
+  search_files: ({ input }, { chat, connectionResourceId }) =>
+    inFolder(connectionResourceId, (folders, connectionId) =>
+      folders.search({ ...input, chatId: chat.id, connectionId })
     ),
   search_saved_queries: (call) => agentDatabase.searchSavedQueries(call.input),
   search_schema: (call) => agentDatabase.searchSchema(call.input),

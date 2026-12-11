@@ -2,6 +2,14 @@ import { BrowserWindow } from 'electron'
 import Store from 'electron-store'
 
 export type DesktopCapture =
+  | {
+      event: 'ai_chat_file_change_confirmed'
+      properties: { confirmed: boolean; tool: 'delete_file' | 'edit_file' }
+    }
+  | {
+      event: 'ai_chat_folder_outside_decided'
+      properties: { decision: 'always' | 'chat' | 'never' | 'once' }
+    }
   | { event: 'mcp_background_window_opened' }
   | { event: 'tray_used'; properties: { action: 'open' | 'quit' } }
 

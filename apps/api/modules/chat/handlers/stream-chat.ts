@@ -139,6 +139,7 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
                   chat.compactPercent ?? user.chatCompactPercent ?? null,
               },
               failedProviders: failed,
+              hasFolder: input.hasFolder,
               localTools: input.localTools,
               payer,
               persistTurn: Effect.gen(function* persistTurn() {

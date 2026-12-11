@@ -13,6 +13,7 @@ import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Stream } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
+import type { FileChange } from './file-changes'
 import type { ChatToolRuns } from './tool-runs'
 
 type StreamChatPayload = Parameters<Api['StreamChat']>[0]
@@ -49,7 +50,7 @@ export interface ChatSend {
 }
 
 export interface ChatInstanceHost<R> {
-  localTools: () => Promise<StreamChatPayload['localTools']>
+  local: () => Promise<Pick<StreamChatPayload, 'hasFolder' | 'localTools'>>
   modelPick: (model?: string) => ChatSend['pick']
   onError?: ChatOnErrorCallback
   onFinish?: ChatOnFinishCallback<AppUIMessage>
@@ -65,6 +66,7 @@ export interface ChatInstanceHost<R> {
 
 export const createChatInstance = <R>({
   autoApprove,
+  autoApproveFile,
   data,
   host,
   toolRuns,
@@ -76,12 +78,17 @@ export const createChatInstance = <R>({
     toolCallId: string
     transcript: AppUIMessage[]
   }) => Effect.Effect<void, unknown, R | ApiClient>
+  autoApproveFile: (input: {
+    change: FileChange
+    chat: Chat<AppUIMessage>
+    connectionResourceId: string
+    transcript: AppUIMessage[]
+  }) => Effect.Effect<void, never, R | ApiClient>
   data: ChatInstanceData
   host: ChatInstanceHost<R>
   toolRuns: ChatToolRuns<R>
 }): Chat<AppUIMessage> => {
-  const getLocalTools = () =>
-    data.subagent ? Promise.resolve(undefined) : host.localTools()
+  const getLocal = () => (data.subagent ? Promise.resolve({}) : host.local())
 
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
     generateId: SecureRandom.uuidV7Unsafe,
@@ -103,6 +110,20 @@ export const createChatInstance = <R>({
           })
         )
       }
+      if (
+        !toolCall.dynamic &&
+        (toolCall.toolName === 'delete_file' ||
+          toolCall.toolName === 'edit_file')
+      ) {
+        void host.runtime.runPromise(
+          autoApproveFile({
+            change: toolCall,
+            chat,
+            connectionResourceId: data.connectionResourceId,
+            transcript: chat.messages,
+          })
+        )
+      }
     },
     // WARN(race): A read that answers after Stop completes the step; without this gate the SDK sends the stopped turn on.
     sendAutomaticallyWhen: (options) =>
@@ -114,15 +135,15 @@ export const createChatInstance = <R>({
         const providerId = await host.runtime.runPromise(
           host.providerId(data.chatId)
         )
-        const localTools = await getLocalTools()
+        const local = await getLocal()
         const [probe, chunks] = Stream.toReadableStreamWith(
           Stream.unwrap(
             ApiClient.pipe(
               Effect.map((api) =>
                 api.AttachChatStream({
                   chatId: data.chatId,
-                  localTools,
                   providerId,
+                  ...local,
                   ...pick,
                 })
               )
@@ -157,7 +178,7 @@ export const createChatInstance = <R>({
           failedProviders: FailedProvider[] = []
         ) {
           const providerId = yield* host.providerId(data.chatId)
-          const localTools = yield* Effect.promise(getLocalTools)
+          const local = yield* Effect.promise(getLocal)
           const api = yield* ApiClient
           return Stream.toReadableStreamWith(
             api.StreamChat({
@@ -167,11 +188,11 @@ export const createChatInstance = <R>({
                 id,
                 status,
               })),
-              localTools,
               messages: messages.slice(-1),
               providerId,
               resumeOf,
               subagent: data.subagent,
+              ...local,
               ...pick,
             }),
             Context.empty(),

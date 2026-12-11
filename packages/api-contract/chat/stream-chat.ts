@@ -27,6 +27,7 @@ export const StreamChat = makeRpc('StreamChat', {
     effort: Schema.optional(chatEffort),
     failedProviders: Schema.optional(FailedAgents),
     fast: Schema.optional(Schema.Boolean),
+    hasFolder: Schema.optional(Schema.Boolean),
     localTools: LocalTools,
     messages: jsonEncoded(Schema.Array(Schema.ObjectKeyword)),
     model: Schema.optional(Schema.String),

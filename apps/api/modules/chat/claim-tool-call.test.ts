@@ -62,7 +62,8 @@ const runtime = ManagedRuntime.make(
 const claim = (
   toolName: string,
   byUser: boolean,
-  windowId = '0190a000-0000-7000-8000-000000000002'
+  windowId = '0190a000-0000-7000-8000-000000000002',
+  files?: boolean
 ) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('ClaimToolCall'), (handler) =>
@@ -70,6 +71,7 @@ const claim = (
         {
           byUser,
           chatId: '0190a000-0000-7000-8000-000000000001',
+          files,
           toolCallId: 'call-1',
           toolName,
           windowId,
@@ -78,6 +80,22 @@ const claim = (
       )
     )
   )
+
+test('a window too old for file tools never takes a file call, so it cannot refuse it', async () => {
+  stopped = false
+  claims.length = 0
+
+  const tools = ['read_file', 'edit_file', 'delete_file']
+  expect(await Promise.all(tools.map((tool) => claim(tool, true)))).toEqual([
+    false,
+    false,
+    false,
+  ])
+  expect(
+    await Promise.all(tools.map((tool) => claim(tool, true, undefined, true)))
+  ).toEqual([true, true, true])
+  expect(claims).toHaveLength(3)
+})
 
 test('after Stop only the user takes a change or a question, while a read is still claimed', async () => {
   stopped = true

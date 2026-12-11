@@ -7,6 +7,7 @@ import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
+import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
@@ -22,19 +23,79 @@ const judgedCallPoll = Schedule.spaced(250).pipe(
   Schedule.upTo({ duration: 10_000 })
 )
 
+type Part = AppUIMessage['parts'][number]
+type JudgedCall = Extract<
+  Part,
+  {
+    state: 'input-available'
+    type: 'tool-delete_file' | 'tool-edit_file' | 'tool-execute'
+  }
+>
+
+const isJudged = (part: Part, toolCallId: string): part is JudgedCall =>
+  (part.type === 'tool-execute' ||
+    part.type === 'tool-edit_file' ||
+    part.type === 'tool-delete_file') &&
+  part.toolCallId === toolCallId &&
+  part.state === 'input-available'
+
 // WARN(security): The request is read only up to the call's own answer: a later user message never approves an older pending call.
-const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
-  const isCall = (part: AppUIMessage['parts'][number]) =>
-    part.type === 'tool-execute' &&
-    part.toolCallId === toolCallId &&
-    part.state === 'input-available'
+const pendingCall = (messages: AppUIMessage[], toolCallId: string) => {
   const index = messages.findLastIndex(
-    (message) => message.role === 'assistant' && message.parts.some(isCall)
+    (message) =>
+      message.role === 'assistant' &&
+      message.parts.some((part) => isJudged(part, toolCallId))
   )
-  const call = messages[index]?.parts.findLast(isCall)
-  return call?.type === 'tool-execute' && call.state === 'input-available'
-    ? { call, messages: messages.slice(0, index + 1) }
-    : null
+  const call = messages[index]?.parts.findLast((part) =>
+    isJudged(part, toolCallId)
+  )
+  return call ? { call, messages: messages.slice(0, index + 1) } : null
+}
+
+interface FileChange {
+  newText: string | null
+  oldText: string | null
+  path: string
+  toolName: 'delete_file' | 'edit_file'
+}
+
+const isChange = (call: JudgedCall, change: FileChange | undefined) => {
+  if (!change || call.type === 'tool-execute') {
+    return !change
+  }
+  const { newText = null, oldText = null } =
+    call.type === 'tool-edit_file' ? call.input : {}
+  return (
+    call.type === `tool-${change.toolName}` &&
+    call.input.path === change.path &&
+    oldText === change.oldText &&
+    newText === change.newText
+  )
+}
+
+const describeFileChange = (
+  call: Exclude<JudgedCall, { type: 'tool-execute' }>
+) => {
+  if (call.type === 'tool-delete_file') {
+    return `Delete the file ${call.input.path}`
+  }
+  return call.input.oldText === null
+    ? `Create the file ${call.input.path} with:\n${call.input.newText}`
+    : `In the file ${call.input.path}, replace:\n${call.input.oldText}\nwith:\n${call.input.newText}`
+}
+
+const judgedAs = (call: JudgedCall, type: ConnectionType) => {
+  if (call.type !== 'tool-execute') {
+    return { additive: false, dialect: 'file change', subject: 'file' as const }
+  }
+  const dialect = getDialect(type)
+  return {
+    additive: isSqlDialect(dialect)
+      ? additiveOnly(call.input.statement, dialects[dialect])
+      : mongoAdditiveOnly(call.input.statement),
+    dialect,
+    subject: 'statement' as const,
+  }
 }
 
 export const judgeStatementHandler = ChatRpcs.toLayerHandler(
@@ -56,14 +117,14 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         yield* chatStream
           .isRunning(input.chatId)
           .pipe(Effect.repeat({ schedule: judgedCallPoll, while: Boolean }))
-        const stored = pendingExecute(
+        const stored = pendingCall(
           yield* persist.loadMessages({
             chatId: input.chatId,
             userId: user.id,
           }),
           input.toolCallId
         )
-        if (!stored) {
+        if (!stored || !isChange(stored.call, input.change)) {
           return null
         }
         // WARN(security): Judge only stored data: the client only names the call.
@@ -71,12 +132,17 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
           connectionResourceId: chat.connectionResourceId,
           userId: user.id,
         })
-        const { statement } = stored.call.input
-        // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
+        const { call } = stored
+        const statement =
+          call.type === 'tool-execute'
+            ? call.input.statement
+            : describeFileChange(call)
+        // WARN(security): Auto runs the whole change, so one longer than the judge reads must wait for Run; a statement using a safe storage entry always does.
         if (
-          stored.call.input.connectionId !== connection.id ||
-          statement.length > CHAT_LIMITS.excerpt ||
-          safeStorage.names(statement).length > 0
+          (call.type === 'tool-execute' &&
+            (call.input.connectionId !== connection.id ||
+              safeStorage.names(statement).length > 0)) ||
+          statement.length > CHAT_LIMITS.excerpt
         ) {
           return null
         }
@@ -84,7 +150,8 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         const asked = messages.findLastIndex(
           (message) => message.role === 'user' && !isSqlRun(message)
         )
-        const answers = messages
+        // WARN(security): The agent writes the questions, so they join its proposal; the request holds only the user's words.
+        const answered = messages
           .slice(asked + 1)
           .flatMap(({ parts }) => parts)
           .flatMap((part) =>
@@ -92,7 +159,6 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
               ? part.output.answers
               : []
           )
-          .map(({ answer, question }) => `${question} ${answer.join(', ')}`)
         const asking = messages[asked] ?? { parts: [] }
         const asks = textFromMessage(asking)
         // WARN(security): A subagent's first message is the task its parent agent wrote, no request of the user's.
@@ -102,23 +168,29 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
         if (!asks || isRelayed(asking) || isTask) {
           return null
         }
-        const request = [asks, ...answers]
+        const request = [
+          asks,
+          ...answered.map(({ answer }) => answer.join(', ')),
+        ]
           .join('\n')
           .slice(0, CHAT_LIMITS.excerpt)
-        const proposal = textFromMessage(
-          messages.findLast(
-            (message, index) => index < asked && message.role === 'assistant'
-          ) ?? { parts: [] }
-        ).slice(-CHAT_LIMITS.excerpt)
-        const dialect = getDialect(connection.type)
+        const proposal = [
+          textFromMessage(
+            messages.findLast(
+              (message, index) => index < asked && message.role === 'assistant'
+            ) ?? { parts: [] }
+          ),
+          ...answered.map(({ question }) => question),
+        ]
+          .filter(Boolean)
+          .join('\n')
+          .slice(-CHAT_LIMITS.excerpt)
         const scope = {
           chatId: input.chatId,
           feature: AiFeature.ApprovalJudge,
           userId: user.id,
         }
-        const additive = isSqlDialect(dialect)
-          ? additiveOnly(statement, dialects[dialect])
-          : mongoAdditiveOnly(statement)
+        const { additive, dialect, subject } = judgedAs(call, connection.type)
         // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
         const judged = yield* withAbortSignal((signal) =>
           payer.answer(scope, (provider, telemetry) =>
@@ -133,6 +205,7 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
                   request,
                   signal,
                   statement,
+                  subject,
                   telemetry,
                 })
           )

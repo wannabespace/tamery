@@ -1,4 +1,6 @@
+import { isFileTool } from '@tamery/ai/file-tools'
 import { isChatBlockError } from '@tamery/chat/access'
+import { FOLDER_ELSEWHERE } from '@tamery/chat/claims'
 import { createChatClient } from '@tamery/chat/client'
 import { Effect } from 'effect'
 import { constVoid } from 'effect/Function'
@@ -25,8 +27,9 @@ export const {
   cachedChats: 8,
   capture,
   checkWrite: phoneDatabase.checkWrite,
+  files: null,
   instance: (data) => ({
-    localTools: () => Promise.resolve(undefined),
+    local: () => Promise.resolve({}),
     modelPick,
     onError: (error) => {
       if (isChatBlockError(error)) {
@@ -70,5 +73,8 @@ export const {
   tools: {
     list_connections: () => Effect.sync(phoneDatabase.connections),
   },
-  unreachableReason: getUnreachableReason,
+  unreachableReason: ({ input, toolName }) =>
+    isFileTool(toolName)
+      ? Effect.succeed(FOLDER_ELSEWHERE)
+      : getUnreachableReason(input),
 })
