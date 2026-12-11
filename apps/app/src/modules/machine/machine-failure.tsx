@@ -7,7 +7,7 @@ import { Link } from '~/components/link'
 import type { MachineError } from '~/core/runtime/machine/errors'
 
 export const MachineFailure = ({
-  error: { machineName, status },
+  error: { isTeammate, machineName, status },
   retry,
 }: {
   error: MachineError
@@ -15,7 +15,7 @@ export const MachineFailure = ({
 }) => {
   const name = <span data-mask>{machineName}</span>
 
-  let title = 'The machine isn’t running'
+  let title: ReactNode = 'The machine isn’t running'
   let description: ReactNode = <>Start it on {name}, then try again.</>
   let way: ReactNode = (
     <Button
@@ -28,6 +28,11 @@ export const MachineFailure = ({
   if (status.state === 'outdated') {
     title = 'Update the machine'
     description = <>This version of Tamery needs a newer machine on {name}.</>
+  } else if (isTeammate && status.reason === 'stopped') {
+    title = <>{name} is offline</>
+    description =
+      'It runs this connection again once its owner starts Tamery there.'
+    way = null
   } else if (status.reason === 'denied') {
     title = 'The browser blocks the machine'
     description =

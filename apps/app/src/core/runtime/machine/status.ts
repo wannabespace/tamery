@@ -144,6 +144,7 @@ export const ensureConnected = Effect.fn(function* ensureConnected(
   })
   if (status.state !== 'connected') {
     return yield* new MachineError({
+      isTeammate: !!pairing.teammateOf,
       machineName: pairing.name,
       message:
         pairing.teammateOf && status.state === 'unreachable'

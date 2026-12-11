@@ -13,6 +13,7 @@ export type MachineTrouble =
   | { reason: 'denied' | 'stopped'; state: 'unreachable' }
 
 export class MachineError extends Data.TaggedError('MachineError')<{
+  isTeammate: boolean
   machineName: string
   message: string
   status: MachineTrouble
