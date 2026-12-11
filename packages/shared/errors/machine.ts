@@ -110,6 +110,8 @@ export const MachineRefusal = Schema.Literals([
 
 const REFUSALS = {
   broken: 'The machine’s answer was cut off. Try again.',
+  expired:
+    'The machine refused a request dated over an hour before its own clock. Check the clock on this device and on the machine.',
   repeated: 'The machine already got this request, so it did not run it again.',
   session: 'The machine restarted. Try again.',
   unreadable:
@@ -126,7 +128,7 @@ export class MachineRefused extends Schema.TaggedError<MachineRefused>()(
     message: Schema.String,
     reason: Schema.Union([
       MachineRefusal,
-      Schema.Literals(['repeated', 'unverified']),
+      Schema.Literals(['expired', 'repeated', 'unverified']),
     ]),
   },
   { httpApiStatus: 409 }
