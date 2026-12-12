@@ -5,7 +5,7 @@ import { Effect, Semaphore } from 'effect'
 
 import { paint } from '../paint'
 
-const oneAtATime = Semaphore.makeUnsafe(1)
+export const oneAtATime = Semaphore.makeUnsafe(1)
 
 // WARN(engine): clack leaves a prompt its own `signal` aborts drawn as open, so close it with Ctrl+C, as Escape reads as a cursor key and flips a yes/no.
 const dismissPrompt = () => {
@@ -20,6 +20,10 @@ const dismissPrompt = () => {
     )
   )
 }
+
+/** WARN(engine): clack redraws an open prompt over a line printed meanwhile and loses it, so the line waits for the prompt to close. */
+export const sayInTerminal = (say: () => void) =>
+  Effect.asVoid(Effect.forkDetach(oneAtATime.withPermits(1)(Effect.sync(say))))
 
 /** WARN(security): No is preselected, so Enter never grants access to a request the user did not read. */
 export const askInTerminal = (message: string) =>

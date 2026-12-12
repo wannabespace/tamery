@@ -158,6 +158,12 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => {
           )
         )
       : null
+    // WARN(security): A transaction begun with write access stays writable, so losing it ends the transaction: a read there could still write through a function or sequence.
+    if (current && !grant.guardWrite) {
+      yield* Effect.ignore(rollback(dialect, owner.id, txId))
+      yield* current('COMMIT')
+      return yield* gone(dialect)
+    }
     grant.usedAt = yield* Clock.currentTimeMillis
     return { began: grant.guardWrite, current, ownerId: owner.id }
   })

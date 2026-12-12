@@ -1429,7 +1429,7 @@ describe('teammates', () => {
     await step('create table demoted (a)')
     teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'read')
     await expectError(step('insert into demoted values (1)'), 'BadRequest')
-    await expectError(commit(), 'BadRequest')
+    await expectError(commit(), 'DriverFailed')
     expect(await tableExists('demoted')).toBe(false)
   })
 

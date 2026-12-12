@@ -59,6 +59,12 @@ export const isReachableFromWeb = (
   !connectionString?.isInternal &&
   !connectionString?.usesSsh
 
+export const canOpenConnection = ({ canSend, type }: FetchingConfig) =>
+  canSend ||
+  type === 'machine' ||
+  type === 'waiting-for-details' ||
+  type === 'waiting-for-password'
+
 const allowed = (type: FetchingType): FetchingConfig => ({
   canSend: true,
   reason: null,

@@ -17,6 +17,7 @@ import { posthog } from '~/core/analytics/posthog'
 import { useCollections } from '~/core/collections'
 import { ConnectionResourceLink } from '~/core/connection/connection-resource-link'
 import { useFetchingConfig } from '~/core/connection/fetching'
+import { canOpenConnection } from '~/core/connection/fetching-config'
 import { clearConnectionPassword } from '~/core/connection/save'
 import { getConnectionStore } from '~/core/connection/stores'
 import type { Connection } from '~/core/connection/sync'
@@ -64,7 +65,8 @@ export const ConnectionCard = ({
   const connectionResourcesNames = connectionResources.map(
     (r) => r.name || CONNECTION_RESOURCE_ROOT_SYMBOL
   )
-  const { type: fetchType, canSend, reason } = useFetchingConfig(connection)
+  const fetching = useFetchingConfig(connection)
+  const { canSend, reason } = fetching
 
   const {
     data: resources = connectionResourcesNames,
@@ -97,10 +99,9 @@ export const ConnectionCard = ({
   const selectedResource = connectionResources.find(
     (r) => r.name === resolvedSelectedResourceName
   )
-  const needsDetails = fetchType === 'waiting-for-details'
-  const canOpenResource =
-    canSend || needsDetails || fetchType === 'waiting-for-password'
-  const openResourceId = canOpenResource ? selectedResource?.id : undefined
+  const openResourceId = canOpenConnection(fetching)
+    ? selectedResource?.id
+    : undefined
 
   const handleCopy = async () =>
     copy(
@@ -210,7 +211,7 @@ export const ConnectionCard = ({
         <ConnectionCardMeta
           canSend={canSend}
           connection={connection}
-          databaseKnown={!needsDetails}
+          databaseKnown={fetching.type !== 'waiting-for-details'}
           displayUrl={connectionString?.displayUrl}
           openResourceId={openResourceId}
           resources={resources}
