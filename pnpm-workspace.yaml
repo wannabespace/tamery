@@ -204,7 +204,6 @@ catalog:
   mermaid: ^12.4.1
   unpdf: ^3.0.0
   cross-spawn: ^8.0.0
-  # WARN(engine): Exact: 0.23.7 needs rolldown 1.3, which moves the vite plugins' rolldown peer off vite's own 1.2.
 allowBuilds:
   '@firebase/util': false
   '@google/genai': false
