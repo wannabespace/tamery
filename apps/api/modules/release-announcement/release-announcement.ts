@@ -19,7 +19,7 @@ const releaseSummary = (body: string) =>
     .find(Boolean) ?? null
 
 export const releaseAnnouncement = (release: {
-  assets: { browser_download_url: string; content_type: string }[]
+  assets: readonly { browser_download_url: string; content_type: string }[]
   body?: string | null
 }) => {
   const image = release.assets.find(
