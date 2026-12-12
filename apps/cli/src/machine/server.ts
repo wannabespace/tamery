@@ -27,6 +27,7 @@ import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy-deprecated'
 import { Browser, LinkSession, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
+import { printable } from './printable'
 import { MachineRpcs, TEAMMATE_RPCS } from './rpcs'
 
 export type MachineServices =
@@ -151,7 +152,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
       if (!LOOPBACK_HOST.test(host)) {
         return refuse(
           421,
-          `Refused a request for ${host}: other devices reach the machine through Tamery.`
+          `Refused a request for ${printable(host)}: other devices reach the machine through Tamery.`
         )
       }
       // WARN(security): A request with no Origin is not a browser's, and the browser secret still gates it.
@@ -159,7 +160,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
       if (origin !== null && origin !== webOrigin) {
         return refuse(
           403,
-          `Refused a request from ${origin}: only ${webOrigin} may use the machine.`
+          `Refused a request from ${printable(origin)}: only ${webOrigin} may use the machine.`
         )
       }
       const cors: Record<string, string> = origin
