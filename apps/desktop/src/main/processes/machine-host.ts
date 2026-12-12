@@ -301,8 +301,12 @@ const make = Effect.gen(function* makeMachineHost() {
                 FiberMap.run(agentTurns, turnId),
                 Effect.asVoid
               ),
+            // WARN(race): A stop waits for the agent to end its turn; awaited here it would hold every later reply, so listings time out.
             'stop-agent': ({ id: turnId }) =>
-              FiberMap.remove(agentTurns, turnId),
+              FiberMap.remove(agentTurns, turnId).pipe(
+                Effect.forkScoped,
+                Effect.asVoid
+              ),
             failed: ({ message }) =>
               Effect.sync(() => setState({ message, status: 'failed' })),
             listening: ({ url }) =>

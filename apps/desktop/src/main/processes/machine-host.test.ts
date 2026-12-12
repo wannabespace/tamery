@@ -123,6 +123,7 @@ const { AgentHost } = await import('../agents/agent-host')
 
 const agentTurns: { from: string; prompt: RemoteAgentPrompt }[] = []
 let agentStops = 0
+let agentEnds = Promise.withResolvers<undefined>()
 const answered = {
   answer: { kind: 'answered' as const, report: {} },
   kind: 'answer' as const,
@@ -142,6 +143,11 @@ const agentHost = Layer.succeed(AgentHost, {
       return Stream.fail(new AgentsOff())
     }
     agentTurns.push({ from, prompt })
+    if (prompt.agentId === 'ends-slowly') {
+      return Stream.never.pipe(
+        Stream.ensuring(Effect.promise(() => agentEnds.promise))
+      )
+    }
     return prompt.agentId === 'hangs'
       ? Stream.never.pipe(
           Stream.ensuring(
@@ -496,4 +502,32 @@ test('the machine process lists and runs agents only through main, and a stop th
     type: 'agent-end',
   })
   expect(agentTurns.map(({ from }) => from)).toEqual(['Chrome', 'Chrome'])
+})
+
+test('a stop waiting on its agent holds no later reply from the machine process', async () => {
+  agentEnds = Promise.withResolvers<undefined>()
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+
+  worker.reply({
+    from: 'Chrome',
+    id: 'slow',
+    prompt: prompt('ends-slowly'),
+    type: 'run-agent',
+  })
+  worker.reply({ id: 'slow', type: 'stop-agent' })
+  worker.reply({ id: 'after-stop', type: 'list-agents' })
+  await until(() =>
+    worker.requests.some(
+      (request) => 'id' in request && request.id === 'after-stop'
+    )
+  )
+
+  expect(worker.requests).toContainEqual({
+    agentIds: ['claude'],
+    id: 'after-stop',
+    type: 'agents',
+  })
+  agentEnds.resolve(undefined)
 })

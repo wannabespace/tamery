@@ -135,8 +135,10 @@ const answerOrAsk = Effect.fn(function* answerOrAsk(
     const { connectionId, fields } = error
     machineAsks.set((asks) => ({ ...asks, [connectionId]: fields }))
   } else {
+    // WARN(race): Exact, or it refetches and awaits a query under this key that made this call, so that query never settles.
     yield* Effect.promise(() =>
       queryClient.invalidateQueries({
+        exact: true,
         queryKey: statusQueryOptions(pairing).queryKey,
       })
     )

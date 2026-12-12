@@ -236,8 +236,22 @@ const make = Effect.gen(function* makeAcp() {
         watch,
       } = yield* RcMap.get(sessions, key)
       yield* watch(watched)
+      // WARN(race): A read a Stop interrupts still takes the agent's next message, so the drain must take that same read or the stop it holds is lost.
+      let reading: ReturnType<typeof session.nextUpdate> | null = null
+      const nextUpdate = Effect.tryPromise({
+        catch: (cause) => cause,
+        try: () => (reading ??= session.nextUpdate()),
+      }).pipe(
+        Effect.onExit((exit) =>
+          Exit.hasInterrupts(exit)
+            ? Effect.void
+            : Effect.sync(() => {
+                reading = null
+              })
+        )
+      )
       // WARN(race): A stopped turn still streams until the agent's stop; reading it here keeps those updates out of the chat's next turn.
-      const drain = Effect.tryPromise(() => session.nextUpdate()).pipe(
+      const drain = nextUpdate.pipe(
         Effect.repeat({ until: (message) => message.kind === 'stop' }),
         Effect.timeout(CANCEL_TIME),
         Effect.catch(() => RcMap.invalidate(sessions, key))
@@ -265,10 +279,7 @@ const make = Effect.gen(function* makeAcp() {
         sawMessageId: false,
       }
       for (;;) {
-        const message = yield* Effect.tryPromise({
-          catch: (cause) => cause,
-          try: () => session.nextUpdate(),
-        }).pipe(
+        const message = yield* nextUpdate.pipe(
           Effect.catch((error) => {
             const limit = getPlanLimit(error)
             if (limit) {
