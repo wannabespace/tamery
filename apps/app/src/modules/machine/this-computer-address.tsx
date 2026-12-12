@@ -8,8 +8,6 @@ import { bearerToken } from '~/core/auth/auth'
 import { machine } from '~/core/runtime/machine/machine'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
 
-import { MachineAddressDocs } from './machine-address-docs'
-
 interface AddressDraft {
   text: string
   token: string | null
@@ -50,10 +48,7 @@ export const ThisComputerAddress = () => {
             {error.message}
           </span>
         ) : (
-          <>
-            To run queries here from another computer, paste an address that
-            reaches this one. <MachineAddressDocs />
-          </>
+          'To run queries here from another computer without Tamery, paste an address that reaches this one.'
         )
       }
     >

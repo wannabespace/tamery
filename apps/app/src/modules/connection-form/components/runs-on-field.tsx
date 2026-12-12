@@ -38,7 +38,7 @@ export const RunsOnField = ({ form }: { form: ConnectionForm }) => {
                 return
               }
               field.handleChange(next)
-              connectPickedMachine(next)
+              void connectPickedMachine(next)
             }}
           >
             <SelectTrigger

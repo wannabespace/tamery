@@ -84,7 +84,7 @@ export const useConnectionRunsOnOptions = (connectionId: string | null) =>
 
 export const pickRunsOn = (connectionId: string, runsOn: RunsOn) => {
   writeRunsOn(connectionId, runsOn)
-  connectPickedMachine(runsOn)
+  void connectPickedMachine(runsOn)
 }
 
 export const useRunsOnMenu = (connectionId: string): AppMenuNode | null => {

@@ -1,10 +1,7 @@
-import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
-import { machineKey } from '@tamery/shared/machine'
-import { mutationOptions } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { queryClient } from '~/core/api/query-client'
+import { queryClient, trackMutation } from '~/core/api/query-client'
 import { getCollections } from '~/core/collections'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -15,15 +12,20 @@ export const connectMachineMutation = (
   machineId: MachineId,
   urls: readonly string[]
 ) =>
-  mutationOptions({
-    meta: { event: 'machine_paired' },
-    mutationFn: (browserNonce: string) =>
-      runtime.runPromise(machine.pair({ browserNonce, machineId, urls })),
-    mutationKey: ['connect-machine', machineId],
-  })
+  trackMutation(
+    'machine_paired',
+    (_onCode: (code: string) => void, pairing) => ({
+      transport: pairing?.linkKey ? 'link' : 'address',
+    }),
+    {
+      mutationFn: (onCode: (code: string) => void) =>
+        runtime.runPromise(machine.pair({ machineId, onCode, urls })),
+      mutationKey: ['connect-machine', machineId],
+    }
+  )
 
 // WARN(contract): Call only from the user's own pick in Runs on: contacting the machine can raise a Local Network Access prompt.
-export const connectPickedMachine = (runsOn: RunsOn) => {
+export const connectPickedMachine = async (runsOn: RunsOn) => {
   const route = getMachineRouteById(runsOn)
   if (!route || route.pairing) {
     return
@@ -35,16 +37,21 @@ export const connectPickedMachine = (runsOn: RunsOn) => {
   if (queryClient.isMutating({ mutationKey: mutation.mutationKey }) > 0) {
     return
   }
-  const browserNonce = machineKey.nonce()
-  toast.promise(
-    queryClient
+  const toastId = toast.loading('Connecting…')
+  try {
+    await queryClient
       .getMutationCache()
       .build(queryClient, mutation)
-      .execute(browserNonce),
-    {
-      error: (error: Error) => error.message,
-      loading: `Allow this app on that computer only if it shows ${challenge.getUserCode(browserNonce)}.`,
-      success: 'Machine connected',
-    }
-  )
+      .execute((code) => {
+        toast.loading(
+          `Allow this app on that computer only if it shows ${code}.`,
+          { id: toastId }
+        )
+      })
+    toast.success('Machine connected', { id: toastId })
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : String(error), {
+      id: toastId,
+    })
+  }
 }

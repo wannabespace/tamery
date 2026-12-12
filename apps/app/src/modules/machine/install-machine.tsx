@@ -19,8 +19,6 @@ import { cn } from '@tamery/ui/utils/cn'
 
 import { posthog } from '~/core/analytics/posthog'
 
-import { MachineAddressDocs } from './machine-address-docs'
-
 const START_COMMAND = 'tamery machine'
 
 const DesktopSteps = () => (
@@ -102,22 +100,11 @@ const CliSteps = () => {
   )
 }
 
-const SharedSteps = () => (
-  <>
-    <SettingsRow
-      title="3. Give it an address"
-      description={
-        <>
-          An https:// address your other devices reach. Skip it when you query
-          from that same computer. {!window.electron && <MachineAddressDocs />}
-        </>
-      }
-    />
-    <SettingsRow
-      title="4. Choose it under Runs on"
-      description="On the device you query from, in a connection’s settings. Then click Allow on the machine."
-    />
-  </>
+const ChooseStep = () => (
+  <SettingsRow
+    title="3. Choose it under Runs on"
+    description="On the device you query from, in a connection’s settings. Then click Allow on the machine."
+  />
 )
 
 export const InstallMachine = () => (
@@ -131,11 +118,11 @@ export const InstallMachine = () => (
       </div>
       <TabsContent value="desktop">
         <DesktopSteps />
-        <SharedSteps />
+        <ChooseStep />
       </TabsContent>
       <TabsContent value="cli">
         <CliSteps />
-        <SharedSteps />
+        <ChooseStep />
       </TabsContent>
     </Tabs>
   </SettingsGroup>
