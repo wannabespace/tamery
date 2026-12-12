@@ -25,6 +25,7 @@ DeepSeek V4 Pro 0813,DeepSeek V4 Pro 0813,155.98,154.1,158.0,2026-08-13,DeepSeek
 Kimi K3.1 Pro,Kimi K3.1 Pro,161.11,158.88,163.52,2026-10-23,Moonshot,China,Open weights (restricted use),Open weights,
 Qwen4-Max,Qwen4-Max,159.97,157.73,162.44,2026-11-16,Alibaba,China,API access,Closed weights,
 Mistral Large 4,Mistral Large 4,154.6,151.88,157.42,2026-10-29,Mistral AI,France,Open weights (restricted use),Open weights,
+GLM-5.4,GLM-5.4,156.77,154.68,159.02,2026-11-23,Z.ai (Zhipu AI),China,API access,Closed weights,
 GLM-5.3-Flash,GLM-5.3-Flash,153.76,152.01,155.6,2026-08-20,Z.ai (Zhipu AI),China,Open weights (unrestricted),Open weights,
 DeepSeek V4.1 Flash 1017,DeepSeek V4.1 Flash 1017,159.39,157.16,161.82,2026-10-17,DeepSeek,China,Open weights (unrestricted),Open weights,
 Gemini 2.0 Flash (Feb 2025),Gemini 2.0 Flash (Feb 2025),133.98,131.62,136.16,2025-02-05,"Google DeepMind,Google",United States of America,API access,Closed weights,
@@ -64,7 +65,7 @@ it('every mapped model names a row of the recorded Epoch AI sheet', async () => 
 })
 
 it('reads a model its score, quoted fields and all', async () => {
-  expect(await capabilityOf('openai/gpt-6.2-astra')).toBe(171.64)
+  expect(await capabilityOf('z-ai/glm-5.4')).toBe(156.77)
   const scores = await fetchCapabilities()
   expect(scores.get('Gemini 2.0 Flash (Feb 2025)')).toBe(133.98)
 })
@@ -75,13 +76,13 @@ it('skips a row without a score', async () => {
 })
 
 it('leaves a model with no mapping unscored', async () => {
-  expect(await capabilityOf('z-ai/glm-5.4')).toBeNull()
+  expect(await capabilityOf('openai/gpt-6.3-astra')).toBeNull()
 })
 
 it('leaves every model unscored when the sheet fails, instead of throwing', async () => {
   sheet = new Response('nope', { status: 503 })
-  expect(await capabilityOf('openai/gpt-6.2-astra')).toBeNull()
+  expect(await capabilityOf('z-ai/glm-5.4')).toBeNull()
   clearMemoizeCache(fetchCapabilities)
   sheet = new Error('offline')
-  expect(await capabilityOf('openai/gpt-6.2-astra')).toBeNull()
+  expect(await capabilityOf('z-ai/glm-5.4')).toBeNull()
 })
