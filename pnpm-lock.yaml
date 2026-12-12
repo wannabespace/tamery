@@ -1368,6 +1368,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@tamery/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@tamery/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
@@ -2049,6 +2052,9 @@ importers:
         specifier: 'catalog:'
         version: 1.4.0
     devDependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 'catalog:'
+        version: 2.12.1(zod@4.6.7)
       '@types/d3-dsv':
         specifier: 'catalog:'
         version: 3.0.7

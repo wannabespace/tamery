@@ -1,7 +1,6 @@
-import type { AppUIMessage } from '@tamery/ai/message'
-import { textFromMessage } from '@tamery/ai/message'
-import { section } from '@tamery/ai/prompt'
-
+import type { AppUIMessage } from '../message'
+import { textFromMessage } from '../message'
+import { section } from '../prompt'
 import type { AgentToolInput } from './acp-chunks'
 
 const HISTORY_LENGTH = 20_000

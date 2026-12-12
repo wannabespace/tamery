@@ -29,9 +29,14 @@ describe('sanitizeLogData', () => {
           },
         ],
         sql: "CREATE USER MAPPING FOR me SERVER s OPTIONS (password 'x'); -- Server=h;User Id=sa;Password=Pa55;",
+        stderr:
+          'ANTHROPIC_API_KEY=ANTVALUE x-api-key=XVALUE client_secret=CVALUE',
         url: 'libsql://db.turso.io?authToken=eyJtoken&tls=1',
       },
     })
+    for (const secret of ['ANTVALUE', 'XVALUE', 'CVALUE']) {
+      expect(text).not.toContain(secret)
+    }
     expect(text).not.toContain('s3cr')
     expect(text).not.toContain('Pa55')
     expect(text).not.toContain('eyJtoken')

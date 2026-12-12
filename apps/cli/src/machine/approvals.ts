@@ -47,7 +47,7 @@ export const approvals = {
     linked: boolean
   }) {
     if (isFull()) {
-      return false
+      return { agents: false, allowed: false }
     }
     const question = `Allow ${paint.bold(label)}${linked ? ', reaching this computer through Tamery,' : ''} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${paint.bold(code)}.`
     const id = randomUUID()
@@ -79,7 +79,8 @@ export const approvals = {
       Effect.timeoutOption(ANSWER_TIMEOUT_MS),
       Effect.orDie
     )
-    return Option.getOrNull(answer) === ALLOWED
+    // WARN(contract): The CLI runs no agents, so a pairing here never gets them.
+    return { agents: false, allowed: Option.getOrNull(answer) === ALLOWED }
   }, Effect.scoped),
   clear: () => configFiles.remove(configFiles.requests),
   decide,

@@ -22,7 +22,7 @@ import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
 import type { Updates } from '../update-check'
 import type { Connections } from './connections'
-import type { Approver } from './handlers'
+import type { Approver, MachineAgents } from './handlers'
 import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy-deprecated'
 import { Browser, LinkSession, Paired, Unexpected } from './middleware'
@@ -92,6 +92,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
 }: {
   linkKey: string | null
   machine: {
+    agents: MachineAgents | null
     approver: Approver
     id: string
     name: string

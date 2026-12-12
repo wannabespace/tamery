@@ -1,20 +1,28 @@
 import type {
   RequestPermissionRequest,
+  SessionUpdate,
   ToolCallContent,
   ToolCallUpdate,
   ToolKind,
 } from '@agentclientprotocol/sdk'
 import type { UIMessageChunk } from 'ai'
 
-export type AcpEvent = Parameters<
-  Parameters<NonNullable<typeof window.electron>['acp']['onEvent']>[0]
->[0]['event']
+export type AcpEvent =
+  | { kind: 'update'; update: SessionUpdate }
+  | {
+      id: string
+      kind: 'permission'
+      toolCall: RequestPermissionRequest['toolCall']
+    }
+  | { approved: boolean; id: string; kind: 'decision'; toolCallId: string }
 
 export const PLAN_TOOL = 'plan'
 
+/** WARN(security): The longest ask either device shows; the computer running the agent declines a longer one rather than show part of it. */
+export const ASK_DETAILS_LIMIT = 4000
 const OUTPUT_LIMIT = 4000
 
-const toolKind = (kind: string | null | undefined) => {
+export const toolKind = (kind: string | null | undefined) => {
   if (!kind) {
     return null
   }
@@ -53,7 +61,7 @@ const outputText = (content: ToolCallContent[] | null | undefined) =>
     .join('\n')
     .slice(0, OUTPUT_LIMIT)
 
-const permissionDetails = ({
+export const describeAsk = ({
   content,
   locations,
   rawInput,
@@ -74,9 +82,10 @@ const permissionDetails = ({
         : []
     }),
     ...(rawInput === undefined ? [] : [JSON.stringify(rawInput, null, 2)]),
-  ]
-    .join('\n')
-    .slice(0, OUTPUT_LIMIT) || null
+  ].join('\n')
+
+const permissionDetails = (toolCall: RequestPermissionRequest['toolCall']) =>
+  describeAsk(toolCall).slice(0, ASK_DETAILS_LIMIT) || null
 
 export const createAcpChunks = () => {
   let open: { id: string; kind: 'reasoning' | 'text' } | null = null

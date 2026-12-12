@@ -37,6 +37,7 @@ import { ResourceLabel } from '~/core/connection/resource-label'
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
 import { useConnectionResourceLinkParams } from '~/core/connection/use-connection-resource-link-params'
 import { connectionResourcesQueryOptions } from '~/core/queries/connection/resources'
+import { AgentHostingIndicator } from '~/core/settings/agent-hosting'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { isViewOnly } from '~/core/workspace/utils'
 import { CommandPaletteButton } from '~/modules/actions-center/command-palette-button'
@@ -465,6 +466,7 @@ export const ProtectedTitleBar = () => {
           <div className="flex h-full min-w-0 items-center justify-end gap-1">
             <VersionButton />
             <UpdateButton />
+            <AgentHostingIndicator />
             <CommandPaletteButton />
             <RunsOn />
             <OpenInWeb />

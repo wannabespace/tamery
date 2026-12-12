@@ -8,7 +8,7 @@ export const useChatAccess = () => {
   if (isLoading || !providers) {
     return { block: null }
   }
-  // WARN(contract): A coding agent runs only in the desktop app, so no agent counts as a writer here.
+  // WARN(contract): This app pairs with no computer yet, so no agent counts as a writer here and one ranked first blocks as offline.
   const writers = getChatWriters(providers, [])
-  return { block: writers.length === 0 ? getChatBlock(providers) : null }
+  return { block: writers.length === 0 ? getChatBlock(providers, []) : null }
 }

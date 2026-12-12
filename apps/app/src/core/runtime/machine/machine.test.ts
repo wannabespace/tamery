@@ -7,7 +7,7 @@ import {
   createCollection,
   localOnlyCollectionOptions,
 } from '@tanstack/react-db'
-import { Effect } from 'effect'
+import { Effect, Stream } from 'effect'
 
 import type { MachineAddress, MachineClients } from './client'
 
@@ -96,6 +96,7 @@ const pairInputs: {
   nonce: string
 }[] = []
 mock.module('./client', () => ({
+  runMachineAgent: () => Stream.empty,
   machineCalls: (address: MachineAddress) => {
     addresses.push(address)
     return {

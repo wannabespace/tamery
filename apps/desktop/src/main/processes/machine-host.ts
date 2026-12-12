@@ -35,6 +35,7 @@ import {
   utilityProcess,
 } from 'electron'
 
+import { AgentHost } from '../agents/agent-host'
 import { MachineRefused, storeWriteFailed } from '../errors'
 import { createPrivateStore } from '../keys/private-store'
 import type {
@@ -90,22 +91,27 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   return key
 })
 
+const DECLINED = { agents: false, allowed: false }
+
 const askApproval = ({
   code,
   label,
   linked,
+  offerAgents,
 }: {
   code: string
   label: string
   linked: boolean
+  offerAgents: boolean
 }) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     // WARN(engine): macOS runs a box without a parent synchronously, blocking main and ignoring `signal`, so with no window decline and let the browser ask again.
     if (!parent) {
-      return Effect.succeed(false)
+      return Effect.succeed(DECLINED)
     }
+    const asksAgents = linked && offerAgents
     parent.show()
     app.focus({ steal: true })
     return Effect.promise((signal) =>
@@ -117,8 +123,18 @@ const askApproval = ({
         message: 'Allow a browser to use this computer?',
         signal,
         type: 'question',
+        // WARN(security): Agents are a separate yes, unticked: allowing queries never lets a browser start them.
+        ...(asksAgents && {
+          checkboxChecked: false,
+          checkboxLabel: 'Also let it chat with agents on this computer',
+        }),
       } satisfies MessageBoxOptions)
-    ).pipe(Effect.map(({ response }) => response === 1))
+    ).pipe(
+      Effect.map(({ checkboxChecked, response }) => ({
+        agents: asksAgents && response === 1 && checkboxChecked,
+        allowed: response === 1,
+      }))
+    )
   })
 
 const send = (worker: UtilityProcess, request: MachineProcessRequest) =>
@@ -178,6 +194,7 @@ const forkWorker = Effect.acquireRelease(
 )
 
 const make = Effect.gen(function* makeMachineHost() {
+  const agentHost = yield* AgentHost
   let state: MachineState = { status: 'off' }
   let id: string | null = null
   const running = yield* FiberHandle.make()
@@ -229,19 +246,63 @@ const make = Effect.gen(function* makeMachineHost() {
   ) {
     const { exited, worker } = yield* forkWorker
     const approvals = yield* FiberMap.make<string>()
+    const agentTurns = yield* FiberMap.make<string>()
     const answered = messages<MachineProcessReply>(worker).pipe(
       Stream.takeUntil((reply) => reply.type === 'failed'),
       Stream.runForEach((reply) =>
         Match.value(reply).pipe(
           Match.discriminators('type')({
             approval: (approval) =>
-              askApproval(approval).pipe(
-                Effect.map((allowed) =>
-                  send(worker, { allowed, id: approval.id, type: 'answer' })
+              agentHost.list.pipe(
+                Effect.andThen((agentIds) =>
+                  askApproval({
+                    ...approval,
+                    offerAgents: !!agentIds && agentIds.length > 0,
+                  })
+                ),
+                Effect.map((answer) =>
+                  send(worker, { ...answer, id: approval.id, type: 'answer' })
                 ),
                 FiberMap.run(approvals, approval.id),
                 Effect.asVoid
               ),
+            'allow-agents': ({ from, id: askId }) =>
+              agentHost.allowDevice(from).pipe(
+                Effect.map((allowed) =>
+                  send(worker, {
+                    agents: allowed,
+                    allowed,
+                    id: askId,
+                    type: 'answer',
+                  })
+                ),
+                FiberMap.run(approvals, askId),
+                Effect.asVoid
+              ),
+            'list-agents': ({ id: listingId }) =>
+              agentHost.list.pipe(
+                Effect.map((agentIds) =>
+                  send(worker, { agentIds, id: listingId, type: 'agents' })
+                )
+              ),
+            'run-agent': ({ from, id: turnId, prompt }) =>
+              agentHost.run(prompt, from).pipe(
+                Stream.runForEach((item) =>
+                  Effect.sync(() =>
+                    send(worker, { id: turnId, item, type: 'agent-item' })
+                  )
+                ),
+                Effect.match({
+                  onFailure: () =>
+                    send(worker, { id: turnId, off: true, type: 'agent-end' }),
+                  onSuccess: () =>
+                    send(worker, { id: turnId, off: false, type: 'agent-end' }),
+                }),
+                FiberMap.run(agentTurns, turnId),
+                Effect.asVoid
+              ),
+            'stop-agent': ({ id: turnId }) =>
+              FiberMap.remove(agentTurns, turnId),
             failed: ({ message }) =>
               Effect.sync(() => setState({ message, status: 'failed' })),
             listening: ({ url }) =>

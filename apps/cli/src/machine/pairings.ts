@@ -29,6 +29,8 @@ const Teammate = Schema.Struct({ id: Schema.String, label: Label })
 const decodeBrowserFile = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
+      /** WARN(security): Agents apart from queries, allowed at this computer; a pairing from before it has none. */
+      agents: Schema.optionalKey(Schema.Boolean),
       hash: Schema.String,
       label: Label,
       teammate: Schema.optionalKey(Schema.NullOr(Teammate)),
@@ -88,12 +90,16 @@ export const teammatesIn = (dir: string) => {
 
 const { getFile, readBrowsers, ...teammates } = teammatesIn(configFiles.dir)
 
-const write = (label: string, teammate: typeof Teammate.Type | null) => {
+const write = (
+  label: string,
+  teammate: typeof Teammate.Type | null,
+  agents: boolean
+) => {
   const secret = randomBytes(32).toString('base64url')
   const browserId = randomUUID()
   configFiles.write(
     getFile(browserId),
-    JSON.stringify({ hash: machineKey.hash(secret), label, teammate })
+    JSON.stringify({ agents, hash: machineKey.hash(secret), label, teammate })
   )
   return { browserId, secret }
 }
@@ -101,7 +107,7 @@ const write = (label: string, teammate: typeof Teammate.Type | null) => {
 export const pairings = {
   ...teammates,
   /** WARN(security): Call only after an approval (`approvals`). */
-  add: (label: string) => write(label, null),
+  add: (label: string, agents: boolean) => write(label, null, agents),
   /** WARN(race): One pairing per teammate, and none once removed: checked again after writing, as `removeTeammate` runs in another process. */
   addTeammate: (teammate: typeof Teammate.Type) => {
     if (teammates.isRemoved(teammate.id)) {
@@ -110,7 +116,7 @@ export const pairings = {
     const earlier = readBrowsers().filter(
       (browser) => browser.teammate?.id === teammate.id
     )
-    const added = write(teammate.label, teammate)
+    const added = write(teammate.label, teammate, false)
     for (const browser of earlier) {
       configFiles.remove(getFile(browser.id))
     }
@@ -119,6 +125,17 @@ export const pairings = {
       return null
     }
     return added
+  },
+  /** WARN(security): Call with `true` only after an approval at this computer. */
+  setAgents: (browserId: string, agents: boolean) => {
+    const browser = pairings.find(browserId)
+    if (browser) {
+      const { hash, label, teammate } = browser
+      configFiles.write(
+        getFile(browserId),
+        JSON.stringify({ agents, hash, label, teammate })
+      )
+    }
   },
   authenticate: (authorization: string | null) => {
     if (!authorization?.startsWith(BEARER_PREFIX)) {
