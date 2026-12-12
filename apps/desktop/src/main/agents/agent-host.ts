@@ -6,6 +6,7 @@ import {
 } from '@tamery/ai/agent/acp-chunks'
 import {
   AGENT_BUSY_ERROR,
+  AGENT_HOST_FULL_ERROR,
   AGENT_SIGNED_OUT_ERROR,
 } from '@tamery/shared/ai/provider'
 import type {
@@ -30,7 +31,7 @@ import type { Decide } from './acp-session'
 
 const ASK_TIME = '2 minutes'
 const QUIET_MINUTES = 10
-// WARN(sync): With `BATCH_WITHIN` in apps/cli/src/machine/link.ts, keeps every turn's pushes under the user's `PushMachineRelay` limit.
+// WARN(sync): With `BATCH_WITHIN` in apps/cli/src/machine/link.ts, keeps every turn's pushes under the user's `PushMachineRelay` limit; `AGENT_HOST_FULL_ERROR` names it.
 const MAX_TURNS = 3
 
 /** WARN(contract): On by default, so an agent added here answers on the user's other devices; Settings → AI turns it off. */
@@ -276,11 +277,7 @@ const make = Effect.gen(function* makeAgentHost() {
             return Stream.fail(new AgentsOff())
           }
           if (active >= MAX_TURNS) {
-            return Stream.make(
-              failed(
-                `That computer is already answering ${MAX_TURNS} chats from your other devices. Send this again when one of them ends.`
-              )
-            )
+            return Stream.make(failed(AGENT_HOST_FULL_ERROR))
           }
           active += 1
           publish()

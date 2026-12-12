@@ -4,6 +4,10 @@ import type {
   RemoteAgentItem,
   RemoteAgentPrompt,
 } from '@tamery/shared/ai/remote-agent'
+import {
+  isRemoteTextTooLong,
+  REMOTE_TEXT_TOO_LONG_ERROR,
+} from '@tamery/shared/ai/remote-agent'
 import { Deferred, Effect, Stream } from 'effect'
 
 export interface AgentRunner<R = never> {
@@ -40,6 +44,10 @@ export const makeRemoteAgent = <E, R>(
       return () => listeners.delete(listener)
     },
     prompt: Effect.fn(function* prompt(input: RemoteAgentPrompt) {
+      // WARN(contract): Longer than the link's schema takes, the call would die encoding it.
+      if (isRemoteTextTooLong(input.text)) {
+        return { kind: 'failed' as const, message: REMOTE_TEXT_TOO_LONG_ERROR }
+      }
       const stop = yield* Deferred.make<undefined>()
       stops.set(input.chatId, stop)
       const answer = yield* run(input).pipe(

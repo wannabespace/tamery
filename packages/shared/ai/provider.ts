@@ -1,4 +1,5 @@
 import { objectEntries } from '../utils'
+import { REMOTE_TEXT_TOO_LONG_ERROR } from './remote-agent'
 
 export const AI_KEY_PROVIDERS = {
   claude: 'Claude',
@@ -33,8 +34,18 @@ export const isAgentSignedOut = (error: unknown) =>
 export const AGENT_BUSY_ERROR =
   'This chat is already answering in another window.'
 
-export const isAgentBusy = (error: unknown) =>
-  error instanceof Error && error.message === AGENT_BUSY_ERROR
+// WARN(sync): Names `MAX_TURNS` in apps/desktop/src/main/agents/agent-host.ts.
+export const AGENT_HOST_FULL_ERROR =
+  'That computer is already answering 3 chats from your other devices. Send this again when one of them ends.'
+
+const REFUSALS = new Set([
+  AGENT_BUSY_ERROR,
+  AGENT_HOST_FULL_ERROR,
+  REMOTE_TEXT_TOO_LONG_ERROR,
+])
+
+export const isTurnRefused = (error: unknown) =>
+  error instanceof Error && REFUSALS.has(error.message)
 
 export const TAMERY_CREDITS = 'Tamery credits'
 

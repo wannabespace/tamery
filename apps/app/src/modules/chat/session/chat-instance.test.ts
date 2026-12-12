@@ -116,6 +116,7 @@ mock.module('~/core/api/rpc', () => ({
     ListChatModels: { key: () => ['models'] },
   },
 }))
+let saveAnswer: () => Effect.Effect<void> = () => Effect.void
 const sentToAgent: {
   failedProviders: unknown[]
   fallBack: (
@@ -130,7 +131,7 @@ const sentToAgent: {
 mock.module('../agent/agent-transport', () => ({
   getResetsAt: () => Effect.succeed(null),
   localAgent: () => ({ isRemote: false }),
-  saveAgentAnswer: () => Effect.void,
+  saveAgentAnswer: () => saveAnswer(),
   sendToAgent: (turn: (typeof sentToAgent)[number]) => {
     sentToAgent.push(turn)
     return Effect.succeed(new ReadableStream())
@@ -207,6 +208,7 @@ const transportOf = (chatId: string) =>
   ).transport
 
 beforeEach(() => {
+  saveAnswer = () => Effect.void
   serverChunks = []
   cachesProviders = false
   cachedProviders = null
@@ -611,6 +613,34 @@ test('a pinned agent that cannot take the turn says why here instead of asking t
     message: expect.stringContaining('Claude Code is not reachable here'),
   })
   expect(streamed).toHaveLength(before)
+})
+
+test('an agent’s answer reads the providers again once it is saved, which clears the agent’s failure', async () => {
+  const saving = Promise.withResolvers<undefined>()
+  saveAnswer = () => Effect.promise(() => saving.promise)
+  const answer: AppUIMessage = {
+    id: 'answer',
+    metadata: {
+      provider: { id: 'agent-row', kind: 'agent', name: 'Claude Code' },
+    },
+    parts: [{ text: 'Renamed it', type: 'text' }],
+    role: 'assistant',
+  }
+  chatInstanceHost({
+    chatId: 'answered',
+    connectionResourceId: 'resource',
+  }).onFinish?.({
+    isAbort: false,
+    isDisconnect: false,
+    isError: false,
+    message: answer,
+    messages: [asked, answer],
+  } as never)
+  providersInvalid = false
+  saving.resolve(undefined)
+  await Bun.sleep(1)
+
+  expect(providersInvalid).toBe(true)
 })
 
 test('an agent at its limit pauses the chat once the turn ends, on the model it ran, naming what the chat held', () => {

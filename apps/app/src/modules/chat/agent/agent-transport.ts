@@ -6,7 +6,7 @@ import { textFromMessage } from '@tamery/ai/message'
 import type { ResumeOf } from '@tamery/chat/instance'
 import type { AgentRunner } from '@tamery/chat/remote-agent'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
-import { isAgentBusy, isAgentSignedOut } from '@tamery/shared/ai/provider'
+import { isAgentSignedOut, isTurnRefused } from '@tamery/shared/ai/provider'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Predicate, Result, Stream } from 'effect'
@@ -328,9 +328,9 @@ export const sendToAgent = ({
             }
             const { failure } = spoke
             const status = getFailureStatus(failure)
-            // WARN(race): A chat answering elsewhere, or gone on since its pause, refuses the turn; the next provider would cut it too.
+            // WARN(race): A refused turn (chat answering elsewhere or gone on, computer full, message too long) is sent again by the user, never the next provider.
             const isBusy =
-              isAgentBusy(failure) || Predicate.isTagged(failure, 'Conflict')
+              isTurnRefused(failure) || Predicate.isTagged(failure, 'Conflict')
             if (!isBusy) {
               // WARN(race): Before the error, whose partial answer is saved as a success: the later status wins.
               yield* recordFailure({ id: provider.id, startedAt, status })
