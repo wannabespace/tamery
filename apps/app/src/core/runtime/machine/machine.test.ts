@@ -1,12 +1,15 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { challenge } from '@tamery/shared/auth/challenge'
+import { AgentsNotAllowed } from '@tamery/shared/errors/machine'
 import type { MachineId } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import {
   createCollection,
   localOnlyCollectionOptions,
 } from '@tanstack/react-db'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { Effect, Stream } from 'effect'
 
 import type { MachineAddress, MachineClients } from './client'
@@ -49,9 +52,8 @@ mock.module('~/core/api/rpc', () => ({
 mock.module('~/core/analytics/posthog', () => ({
   posthog: { capture: () => null },
 }))
-mock.module('~/core/api/query-client', () => ({
-  queryClient: { setQueryData: () => null },
-}))
+const queryClient = new QueryClient()
+mock.module('~/core/api/query-client', () => ({ queryClient }))
 const runPromise = mock((effect: Effect.Effect<unknown>) =>
   Effect.runPromise(effect)
 )
@@ -121,20 +123,32 @@ mock.module('./client', () => ({
           secret: 'secret-b',
         })
       },
+      ListMachineAgents: () => Effect.fail(new AgentsNotAllowed()),
       UnpairBrowser: () =>
         Effect.sync(() => {
           unpaired.push(address.secret)
         }),
     }
   },
-  mapCalls: (client: object) => client,
+  mapCalls: (
+    client: Record<string, (...args: unknown[]) => unknown>,
+    wrap: (call: unknown) => unknown
+  ) =>
+    Object.fromEntries(
+      Object.entries(client).map(([name, call]) => [
+        name,
+        (...args: unknown[]) => wrap(call(...args)),
+      ])
+    ),
   parseMachineUrl,
   toMachineAddress: () => ({}),
 }))
 mock.module('./status', () => ({
   ensureConnected: () => Effect.succeed(null),
   forget: () => null,
-  statusQueryOptions: () => ({}),
+  statusQueryOptions: (paired: { browserId: string }) => ({
+    queryKey: ['machine', paired.browserId],
+  }),
   toStatus: () => null,
 }))
 
@@ -356,4 +370,24 @@ test('a teammate pairs only over the link, with the computer its owner signed in
     name: 'Valerii’s computer',
     teammateOf: 'Valerii',
   })
+})
+
+test('a paired call failing inside a query under the machine’s key settles that query instead of refetching it forever', async () => {
+  const observer = new QueryObserver(queryClient, {
+    queryFn: () =>
+      runPaired(machine.client(pairing as never).ListMachineAgents()),
+    queryKey: ['machine', pairing.browserId, 'agents'],
+    retry: false,
+  })
+  const settled = Promise.withResolvers<unknown>()
+  const unsubscribe = observer.subscribe((result) => {
+    if (result.status !== 'pending') {
+      unsubscribe()
+      settled.resolve(result.error)
+    }
+  })
+
+  expect(
+    await Promise.race([settled.promise, sleep(1000, 'still fetching')])
+  ).toBeInstanceOf(AgentsNotAllowed)
 })
