@@ -19,14 +19,14 @@ import { SecureRandom } from 'effect/crypto'
 import { Publisher } from '~/platform/publisher'
 
 import { Machines } from './machines'
+import RELEASE from './release.lua' with { type: 'text' }
+import RENEW from './renew.lua' with { type: 'text' }
 
 const LINK_SECONDS = 60
 const RENEW_EVERY = '20 seconds'
 const IDLE = '45 seconds'
 const RELAY_LENGTH = 64 * 1024 * 1024
 const RELAYS_PER_USER = 16
-const RENEW = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[1], 'EX', ARGV[2]) return 1 end return 0`
-const RELEASE = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('del', KEYS[1]) end return 0`
 
 const linkKey = (machineId: string) => `machine-link:${machineId}`
 

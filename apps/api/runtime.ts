@@ -11,6 +11,7 @@ import {
   ManagedRuntime,
   Redacted,
 } from 'effect'
+import { FetchHttpClient } from 'effect/http'
 import { RateLimiter } from 'effect/persistence'
 
 import { SessionActivity } from '~/auth/session-activity'
@@ -106,6 +107,7 @@ export const runtime = ManagedRuntime.make(
         Layer.provideMerge(RateLimiter.layer),
         Layer.provideMerge(RateLimiter.layerStoreRedis()),
         Layer.provideMerge(redisLayer),
+        Layer.provideMerge(FetchHttpClient.layer),
         Layer.provideMerge(loggerLayer),
         Layer.provideMerge(tracingLayer),
         Layer.provideMerge(ApiConfig.layer)
