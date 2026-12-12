@@ -6,6 +6,7 @@ import { Effect, Predicate, Result } from 'effect'
 
 import { posthog } from '../analytics/posthog'
 import { getCollections } from '../collections'
+import { AVAILABILITY_LABELS } from '../connection/availability'
 import type { Connection } from '../connection/sync'
 import type { EngineFailure, EngineTarget } from '../engine'
 import {
@@ -16,6 +17,8 @@ import {
   ProxyRefused,
   ProxyUnreachable,
 } from '../engine'
+import { MachineFailed, MachineUnreachable } from '../machine/errors'
+import { getRunsOn } from '../machine/runs-on'
 import { isOnline } from '../network/online'
 import { runtime } from '../runtime'
 import { RunFailed } from './errors'
@@ -25,7 +28,9 @@ const isEngineFailure = (failure: unknown): failure is EngineFailure =>
   failure instanceof NotOnPhone ||
   failure instanceof PrivateCertificateUnsupported ||
   failure instanceof ProxyRefused ||
-  failure instanceof ProxyUnreachable
+  failure instanceof ProxyUnreachable ||
+  failure instanceof MachineFailed ||
+  failure instanceof MachineUnreachable
 
 const toMessage = (failure: unknown) => {
   if (isDriverError(failure)) {
@@ -43,10 +48,9 @@ const toRunFailed = Effect.fn(function* toRunFailed(
   connectionString: Redacted.Redacted<string> | null
 ) {
   const online = yield* isOnline
-  const diagnosis =
-    connectionString && isEngineFailure(failure)
-      ? diagnoseFailure(failure, connectionString, { online })
-      : null
+  const diagnosis = isEngineFailure(failure)
+    ? diagnoseFailure(failure, connectionString, { online })
+    : null
   const message = toMessage(failure)
   if (diagnosis) {
     void posthog.capture('connection_failed', {
@@ -62,6 +66,28 @@ const toRunFailed = Effect.fn(function* toRunFailed(
   })
 })
 
+const toDeviceTarget = Effect.fn(function* toDeviceTarget(
+  connection: Connection,
+  resourceName: string | null
+) {
+  const secrets = yield* Effect.result(
+    getCollections().connectionStringsCollection.utils.decrypt(connection.id)
+  )
+  if (Result.isFailure(secrets)) {
+    return yield* Effect.andThen(
+      toRunFailed(secrets.failure, connection, null),
+      Effect.fail
+    )
+  }
+  return {
+    connectionId: connection.id,
+    connectionString: secrets.success,
+    resourceName,
+    syncType: connection.syncType,
+    type: connection.type,
+  } satisfies EngineTarget
+})
+
 interface RunInput {
   query: string
   readOnly?: boolean
@@ -73,22 +99,31 @@ export const execute = Effect.fn(function* execute(
   connection: Connection,
   { query, readOnly, resourceName, values }: RunInput
 ) {
-  const secrets = yield* Effect.result(
-    getCollections().connectionStringsCollection.utils.decrypt(connection.id)
-  )
-  if (Result.isFailure(secrets)) {
-    return yield* Effect.andThen(
-      toRunFailed(secrets.failure, connection, null),
-      Effect.fail
-    )
+  const runsOn = getRunsOn(connection.id)
+  if (
+    runsOn.kind === 'unknown' ||
+    (runsOn.kind === 'machine' && !runsOn.pairing)
+  ) {
+    const { detail, label } =
+      AVAILABILITY_LABELS[
+        runsOn.kind === 'unknown' ? 'resolving' : 'needs-machine'
+      ]
+    return yield* new RunFailed({
+      hint: detail,
+      message: detail,
+      offline: false,
+      title: label,
+    })
   }
-  const target = {
-    connectionId: connection.id,
-    connectionString: secrets.success,
-    resourceName,
-    syncType: connection.syncType,
-    type: connection.type,
-  } satisfies EngineTarget
+  const target: EngineTarget =
+    runsOn.kind === 'machine' && runsOn.pairing
+      ? {
+          connectionId: connection.id,
+          machine: runsOn.pairing,
+          resourceName,
+          type: connection.type,
+        }
+      : yield* toDeviceTarget(connection, resourceName)
   const engine = yield* Engine
   const queryId = crypto.randomUUID()
   return yield* engine
@@ -97,7 +132,11 @@ export const execute = Effect.fn(function* execute(
       Effect.onInterrupt(() => Effect.ignore(engine.cancel(target, queryId))),
       Effect.catch((error) =>
         Effect.andThen(
-          toRunFailed(error, connection, secrets.success),
+          toRunFailed(
+            error,
+            connection,
+            target.machine ? null : target.connectionString
+          ),
           Effect.fail
         )
       )

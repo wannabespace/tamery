@@ -21,8 +21,8 @@ export const LiveApi = Layer.effect(ApiClient, RpcClient.make(ApiRpcs)).pipe(
           : undefined,
       })),
       onUpdateRequired: () => updateRequired.set(true),
-      // WARN(security): A cookie jar entry would turn a bearer request into a cookie request, which the API refuses without an Origin.
-      requestInit: { credentials: 'omit' },
+      // WARN(security): No cookie jar (the API refuses a bearer request with a cookie and no Origin), no redirect: it could carry the bearer elsewhere.
+      requestInit: { credentials: 'omit', redirect: 'error' },
       // WARN(engine): React Native's global fetch buffers the body, so streaming rpcs (sync events, sign-in listen) need expo's fetch.
       transformClient: (client) =>
         HttpClient.transformResponse(

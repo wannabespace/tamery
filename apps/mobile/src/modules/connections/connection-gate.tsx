@@ -24,6 +24,19 @@ export const ConnectionGate = ({
   if (availability.status === 'resolving') {
     return <Skeleton rows={3} />
   }
+  if (availability.status === 'needs-machine') {
+    return (
+      <EmptyState
+        action={{
+          label: 'Open Settings',
+          onPress: () => router.push('/settings'),
+        }}
+        description={AVAILABILITY_LABELS['needs-machine'].detail}
+        icon="desktopcomputer"
+        title={AVAILABILITY_LABELS['needs-machine'].label}
+      />
+    )
+  }
   if (availability.status === 'unsupported') {
     return (
       <EmptyState

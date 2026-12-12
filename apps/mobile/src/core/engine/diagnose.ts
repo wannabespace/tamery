@@ -11,7 +11,7 @@ import type { EngineFailure } from './engine'
 
 export const diagnoseFailure = (
   failure: EngineFailure,
-  connectionString: Redacted.Redacted<string>,
+  connectionString: Redacted.Redacted<string> | null,
   { online = true }: { online?: boolean } = {}
 ): Diagnosis | null => {
   switch (failure._tag) {
@@ -33,7 +33,18 @@ export const diagnoseFailure = (
     case 'ProxyUnreachable': {
       return online ? null : OFFLINE_DIAGNOSIS
     }
+    case 'MachineFailed': {
+      return { hint: failure.message, title: 'The machine refused this' }
+    }
+    case 'MachineUnreachable': {
+      return online
+        ? { hint: failure.message, title: 'Can’t reach the machine' }
+        : OFFLINE_DIAGNOSIS
+    }
     default: {
+      if (!connectionString) {
+        return null
+      }
       return diagnoseConnectionError({
         desktop: false,
         error: failure,

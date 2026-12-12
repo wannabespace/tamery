@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { toRelations } from '~/core/browse/relations'
 import { runQuery } from '~/core/browse/run'
 import type { Connection } from '~/core/connection/sync'
+import { getRouteKey, useRunsOn } from '~/core/machine/runs-on'
 
 export const useRelations = ({
   connection,
@@ -14,8 +15,9 @@ export const useRelations = ({
   enabled: boolean
   resourceName: string | null
   sql: string
-}) =>
-  useQuery({
+}) => {
+  const route = getRouteKey(useRunsOn()(connection.id))
+  return useQuery({
     enabled,
     queryFn: async ({ signal }) => {
       const { result } = await runQuery(
@@ -29,6 +31,8 @@ export const useRelations = ({
       'relations',
       connection.id,
       connection.updatedAt.getTime(),
+      route,
       resourceName,
     ],
   })
+}

@@ -4,14 +4,27 @@ import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Effect } from 'effect'
 
+void mock.module('expo-sqlite/kv-store', () => ({
+  default: {
+    getItemSync: (key: string) => (key === 'runs-on-synced' ? 'true' : null),
+    setItemSync: () => null,
+  },
+}))
+
 const connections = new Map<string, unknown>()
 const strings = new Map<string, unknown>()
 
 void mock.module('../collections', () => ({
   cleanCollections: () => null,
   getCollections: () => ({
+    connectionMachinesCollection: {
+      isReady: () => true,
+      toArray: [],
+      utils: { isSynced: () => true },
+    },
     connectionStringsCollection: { get: (id: string) => strings.get(id) },
     connectionsCollection: { get: (id: string) => connections.get(id) },
+    machinesCollection: { toArray: [] },
   }),
   resetCollections: () => null,
 }))

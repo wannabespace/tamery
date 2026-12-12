@@ -2,12 +2,14 @@ import { NativeTabs } from 'expo-router/native-tabs'
 
 import { useResumeChats } from '~/modules/chat/use-resume-chats'
 import { useResolveConnections } from '~/modules/connections/use-resolve-connections'
+import { useUnpairRemovedMachines } from '~/modules/machines/use-unpair-removed-machines'
 import { fonts, useTheme } from '~/ui/theme'
 
 export default function TabsLayout() {
   const { colors } = useTheme()
   useResolveConnections()
   useResumeChats()
+  useUnpairRemovedMachines()
 
   return (
     <NativeTabs

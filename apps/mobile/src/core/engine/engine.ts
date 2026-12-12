@@ -5,25 +5,35 @@ import { queryLayer } from '@tamery/connection/queries/executors'
 import { resourceConnectionString } from '@tamery/connection/utils'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { getDialect } from '@tamery/shared/enums/connection-type'
 import type { SyncType } from '@tamery/shared/enums/sync-type'
 import { dialects, readsOnly } from '@tamery/sql'
 import { Context, Effect, Layer, Redacted, ScopedRef } from 'effect'
 
+import type { MachinePairing } from '../machine/pairings'
 import type { NotOnPhone, PrivateCertificateUnsupported } from './errors'
 import { ProxyRefused, ProxyUnreachable } from './errors'
 import { PHONE_MAX_ROWS } from './limits'
 import { ProxyClient } from './proxy-client'
+import type { RemoteCalls, RemoteFailure } from './remote-calls'
+import { MachineQueries } from './remote-calls'
 import type { Route } from './route'
 import { getRoute } from './route'
 import { assertSystemTrust } from './system-trust'
 
-export interface EngineTarget {
+interface TargetBase {
   connectionId: string
-  connectionString: Redacted.Redacted<string>
   resourceName?: string | null
-  syncType: SyncType
   type: ConnectionType
 }
+
+export type EngineTarget =
+  | (TargetBase & {
+      connectionString: Redacted.Redacted<string>
+      machine?: undefined
+      syncType: SyncType
+    })
+  | (TargetBase & { machine: MachinePairing })
 
 export interface EngineQuery {
   maxRows?: number
@@ -34,11 +44,9 @@ export interface EngineQuery {
 }
 
 export type EngineFailure =
-  | DriverError
   | NotOnPhone
   | PrivateCertificateUnsupported
-  | ProxyRefused
-  | ProxyUnreachable
+  | RemoteFailure
 
 type ProxyError = Effect.Error<
   ReturnType<typeof ProxyClient.Service.ExecuteQuery>
@@ -75,6 +83,16 @@ const proxyInput = ({ connectionId, resourceName }: EngineTarget) => ({
 const make = (services: Layer.Layer<Executors>) =>
   Effect.gen(function* makeEngine() {
     const proxy = yield* ProxyClient
+    const machines = yield* MachineQueries
+    const cloud: RemoteCalls = {
+      BeginTransaction: (input) => proxyFailure(proxy.BeginTransaction(input)),
+      CancelQuery: (input) => proxyFailure(proxy.CancelQuery(input)),
+      ExecuteQuery: (input) => proxyFailure(proxy.ExecuteQuery(input)),
+      ExecuteTransactionQuery: (input) =>
+        proxyFailure(proxy.ExecuteTransactionQuery(input)),
+      RollbackTransaction: (input) =>
+        proxyFailure(proxy.RollbackTransaction(input)),
+    }
     const build = Effect.map(Layer.build(services), (context) => ({
       context,
       warmed: new Set<string>(),
@@ -132,12 +150,24 @@ const make = (services: Layer.Layer<Executors>) =>
       })
 
     const resolve = Effect.fn(function* resolve(target: EngineTarget) {
+      if (target.machine) {
+        return {
+          calls: machines.calls(target.machine),
+          dialect: getDialect(target.type),
+          kind: 'remote' as const,
+        }
+      }
       const connectionString = Redacted.value(target.connectionString)
       const route = yield* getRoute({ ...target, connectionString })
-      if (route.kind === 'device') {
-        yield* assertSystemTrust(connectionString)
+      if (route.kind === 'cloud-proxy') {
+        return {
+          calls: cloud,
+          dialect: route.dialect,
+          kind: 'remote' as const,
+        }
       }
-      return { connectionString, route }
+      yield* assertSystemTrust(connectionString)
+      return { connectionString, kind: 'device' as const, route }
     })
 
     return {
@@ -145,60 +175,54 @@ const make = (services: Layer.Layer<Executors>) =>
         target: EngineTarget,
         queryId: string
       ) {
-        const { connectionString, route } = yield* resolve(target)
-        return yield* route.kind === 'device'
-          ? onDevice(route, (executor) =>
-              executor.cancel({
-                connectionString: resourceConnectionString(
-                  connectionString,
-                  target.resourceName ?? null
-                ),
-                queryId,
-              })
-            )
-          : proxyFailure(
-              proxy.CancelQuery({
-                ...proxyInput(target),
-                dialect: route.dialect,
-                queryId,
-              })
-            )
+        const resolved = yield* resolve(target)
+        if (resolved.kind === 'remote') {
+          return yield* resolved.calls.CancelQuery({
+            ...proxyInput(target),
+            dialect: resolved.dialect,
+            queryId,
+          })
+        }
+        return yield* onDevice(resolved.route, (executor) =>
+          executor.cancel({
+            connectionString: resourceConnectionString(
+              resolved.connectionString,
+              target.resourceName ?? null
+            ),
+            queryId,
+          })
+        )
       }),
 
       execute: Effect.fn(function* execute(
         target: EngineTarget,
         { maxRows, query, queryId, readOnly = false, values }: EngineQuery
       ) {
-        const { connectionString, route } = yield* resolve(target)
+        const resolved = yield* resolve(target)
         const run = {
           maxRows: Math.min(maxRows ?? PHONE_MAX_ROWS, PHONE_MAX_ROWS),
           query,
           queryId,
         }
-        if (route.kind === 'cloud-proxy') {
-          const input = { ...proxyInput(target), dialect: route.dialect }
-          return yield* proxyFailure(
-            readOnly
-              ? Effect.acquireUseRelease(
-                  proxy.BeginTransaction({ ...input, accessMode: READ_ONLY }),
-                  ({ txId }) =>
-                    proxy.ExecuteTransactionQuery({
-                      ...run,
-                      dialect: route.dialect,
-                      txId,
-                      values: values ?? [],
-                    }),
-                  ({ txId }) =>
-                    Effect.ignore(
-                      proxy.RollbackTransaction({
-                        dialect: route.dialect,
-                        txId,
-                      })
-                    )
-                )
-              : proxy.ExecuteQuery({ ...input, ...run, values })
-          )
+        if (resolved.kind === 'remote') {
+          const { calls, dialect } = resolved
+          const input = { ...proxyInput(target), dialect }
+          return yield* readOnly
+            ? Effect.acquireUseRelease(
+                calls.BeginTransaction({ ...input, accessMode: READ_ONLY }),
+                ({ txId }) =>
+                  calls.ExecuteTransactionQuery({
+                    ...run,
+                    dialect,
+                    txId,
+                    values: values ?? [],
+                  }),
+                ({ txId }) =>
+                  Effect.ignore(calls.RollbackTransaction({ dialect, txId }))
+              )
+            : calls.ExecuteQuery({ ...input, ...run, values })
         }
+        const { connectionString, route } = resolved
         const resourceString = resourceConnectionString(
           connectionString,
           target.resourceName ?? null

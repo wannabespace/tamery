@@ -8,7 +8,7 @@
     "bundle": "expo export --platform ios --output-dir .expo/dist",
     "beta": "npx --yes eas-cli@28 build --platform ios --profile production --auto-submit",
     "check-types": "bun check",
-    "test": "bun test"
+    "test": "bun test --isolate"
   },
   "dependencies": {
     "@clickhouse/client-web": "catalog:",
@@ -18,8 +18,10 @@
     "@tamery/ai": "workspace:*",
     "@tamery/api-contract": "workspace:*",
     "@tamery/chat": "workspace:*",
+    "@tamery/cli": "workspace:*",
     "@tamery/connection": "workspace:*",
     "@tamery/proxy": "workspace:*",
+    "@tamery/query-proxy": "workspace:*",
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "@tanstack/db-sqlite-persistence-core": "catalog:",

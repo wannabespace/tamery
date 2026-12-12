@@ -23,7 +23,8 @@ import { SecureRandom } from 'effect/crypto'
 import { Base64 } from 'effect/encoding'
 
 import { challenge } from './auth/challenge'
-import { MachineRefused } from './errors/machine'
+import { MachineOffline, MachineRefused } from './errors/machine'
+import { toLinkResponse } from './machine-link-response'
 import { RPC_PATH } from './net/ports'
 import { Uuid7 } from './schemas'
 
@@ -312,6 +313,16 @@ const readAnswer = <E>(
     Stream.takeUntil(({ end }) => end)
   )
 
+// WARN(engine): The fetch's own failure sits a few causes deep in the RPC client's error, so it is looked up there.
+export const findLinkFailure = (
+  error: unknown
+): MachineOffline | MachineRefused | null => {
+  if (error instanceof MachineOffline || error instanceof MachineRefused) {
+    return error
+  }
+  return error instanceof Error ? findLinkFailure(error.cause) : null
+}
+
 export const makeLinkFetch = Effect.fn(function* makeLinkFetch<E>({
   machineId,
   machineKey,
@@ -393,7 +404,7 @@ export const makeLinkFetch = Effect.fn(function* makeLinkFetch<E>({
     if (head.value.end) {
       yield* Scope.close(scope, Exit.void)
     }
-    return new Response(
+    return toLinkResponse(
       head.value.end
         ? null
         : Stream.toReadableStream(
@@ -408,12 +419,13 @@ export const makeLinkFetch = Effect.fn(function* makeLinkFetch<E>({
   })
 
   const send = Effect.fn(function* send(request: Request) {
-    const body = request.body
-      ? new Uint8Array(yield* Effect.promise(() => request.arrayBuffer()))
-      : null
+    // WARN(engine): Read through `arrayBuffer`: React Native's `Request` has no `body`.
+    const body = new Uint8Array(
+      yield* Effect.promise(() => request.arrayBuffer())
+    )
     const payload = utf8ToBytes(
       yield* Schema.encodeUnknownEffect(SealedRequest)({
-        body: body && Base64.encode(body),
+        body: body.byteLength > 0 ? Base64.encode(body) : null,
         headers: withoutHopHeaders(request.headers),
         id: SecureRandom.uuidV7Unsafe(),
         method: request.method,

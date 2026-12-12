@@ -12,8 +12,8 @@ import { QueryScreen } from './query-screen'
 
 export const ConnectionQueryScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { availability, connection, string } = useConnection(id)
-  const { resourceName } = useDatabase(string, useResources(id))
+  const { availability, connection, defaultResourceName } = useConnection(id)
+  const { resourceName } = useDatabase(defaultResourceName, useResources(id))
 
   if (!connection || !availability) {
     return <ConnectionNotFound />

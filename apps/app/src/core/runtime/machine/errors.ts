@@ -47,7 +47,3 @@ export class FoundPasswordNotKept extends Schema.TaggedError<FoundPasswordNotKep
     "The machine couldn't keep this database's saved password. Enter it in the connection."
   )
 ) {}
-
-export class PairingFailed extends Data.TaggedError('PairingFailed')<{
-  message: string
-}> {}

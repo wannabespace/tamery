@@ -1,5 +1,6 @@
 import { Effect, Result } from 'effect'
 
+import { forgetPairings, restorePairings } from '../machine/pairings'
 import { Keychain } from '../storage/keychain'
 import { sessionUser } from '../storage/preferences'
 import { wipeLocalData } from '../storage/wipe'
@@ -15,6 +16,7 @@ export const restoreSession = Effect.gen(function* restoreSession() {
   const token = yield* keychain.get(BEARER_TOKEN_ITEM)
 
   if (token === null) {
+    yield* forgetPairings
     const notice = yield* wipeLocalData.pipe(
       Effect.as(null),
       Effect.catchTag('LocalDataNotErased', (failure) =>
@@ -26,6 +28,7 @@ export const restoreSession = Effect.gen(function* restoreSession() {
   }
 
   bearerToken.set(token)
+  yield* restorePairings
   const cached = sessionUser.get()
   if (cached !== null) {
     sessionStore.set({ status: 'signedIn', user: cached })

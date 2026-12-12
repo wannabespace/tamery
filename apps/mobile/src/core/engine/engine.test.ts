@@ -12,6 +12,8 @@ import type { EngineTarget } from './engine'
 import { Engine } from './engine'
 import { PHONE_MAX_ROWS } from './limits'
 import { ProxyClient } from './proxy-client'
+import type { RemoteCalls } from './remote-calls'
+import { MachineQueries } from './remote-calls'
 
 const RESULT = { duration: 1, result: [] }
 
@@ -28,6 +30,7 @@ const setup = (
   const calls = {
     builds: 0,
     device: [] as Record<string, unknown>[],
+    machine: [] as Record<string, unknown>[],
     proxy: [] as Record<string, unknown>[],
     steps: [] as string[],
   }
@@ -60,6 +63,17 @@ const setup = (
     ExecuteTransactionQuery: proxyRun,
     RollbackTransaction: step('rollback', undefined),
   } as unknown as typeof ProxyClient.Service
+  const machineRun = (payload: Record<string, unknown>) => {
+    calls.machine.push(payload)
+    return Effect.succeed(RESULT)
+  }
+  const machine = {
+    BeginTransaction: step('machine begin', { txId: 'mtx' }),
+    CancelQuery: machineRun,
+    ExecuteQuery: machineRun,
+    ExecuteTransactionQuery: machineRun,
+    RollbackTransaction: step('machine rollback', undefined),
+  } as unknown as RemoteCalls
   const executors = Layer.effect(
     Executors,
     Effect.sync(() => {
@@ -71,7 +85,10 @@ const setup = (
   )
   const runtime = ManagedRuntime.make(
     Engine.layerWith(executors).pipe(
-      Layer.provide(Layer.succeed(ProxyClient, proxy))
+      Layer.provide([
+        Layer.succeed(ProxyClient, proxy),
+        Layer.succeed(MachineQueries, { calls: () => machine }),
+      ])
     )
   )
   const run = <A, E>(
@@ -354,4 +371,56 @@ test('a read nobody confirmed goes through the proxy in a read-only transaction 
   ])
   expect(calls.proxy[0]).toMatchObject({ query: 'select 1', txId: 'tx' })
   expect(JSON.stringify(calls.steps)).not.toContain('u:p@')
+})
+
+const PAIRING = {
+  browserId: 'b1',
+  key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  machineId: 'm1',
+  name: 'Work laptop',
+  secret: 'secret',
+}
+
+test('a connection that runs on a machine goes there by id: never a string, the device or the proxy', async () => {
+  const { calls, run } = setup()
+  const outcome = await run((engine) =>
+    engine.execute(
+      {
+        connectionId: 'c1',
+        machine: PAIRING,
+        resourceName: null,
+        type: ConnectionType.MongoDB,
+      },
+      { query: 'db.users.find()' }
+    )
+  )
+  expect(outcome).toEqual({ success: RESULT })
+  expect(calls.machine).toEqual([
+    {
+      connectionId: 'c1',
+      dialect: Dialect.MongoDB,
+      maxRows: PHONE_MAX_ROWS,
+      query: 'db.users.find()',
+      queryId: undefined,
+      resourceName: null,
+      values: undefined,
+    },
+  ])
+  expect(calls.device).toHaveLength(0)
+  expect(calls.proxy).toHaveLength(0)
+})
+
+test('a read nobody confirmed runs on the machine in a read-only transaction that rolls back', async () => {
+  const { calls, run } = setup()
+  await run((engine) =>
+    engine.execute(
+      { connectionId: 'c1', machine: PAIRING, type: ConnectionType.Postgres },
+      { query: 'select 1', readOnly: true }
+    )
+  )
+  expect(calls.steps).toEqual([
+    `machine begin ${JSON.stringify({ connectionId: 'c1', dialect: Dialect.Postgres, accessMode: 'read only' })}`,
+    `machine rollback ${JSON.stringify({ dialect: Dialect.Postgres, txId: 'mtx' })}`,
+  ])
+  expect(calls.machine[0]).toMatchObject({ txId: 'mtx' })
 })

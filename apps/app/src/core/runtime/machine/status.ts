@@ -1,4 +1,5 @@
 import { machineKey, MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
+import { readHello } from '@tamery/shared/machine-pairing'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect, Option, Result } from 'effect'
@@ -106,14 +107,18 @@ const check = Effect.fn(function* check(pairing: MachinePairing) {
   if (Result.isFailure(hello)) {
     return yield* toUnreachable(pairing)
   }
-  const { proof, ...info } = hello.success
-  if (proof === null) {
-    return yield* Effect.fail(forget(pairing))
+  const { proof: _proof, ...info } = hello.success
+  switch (readHello(hello.success, { nonce, secret: pairing.secret })) {
+    case 'forgotten': {
+      return yield* Effect.fail(forget(pairing))
+    }
+    case 'unproven': {
+      return yield* toUnreachable(pairing)
+    }
+    default: {
+      return toStatus(info)
+    }
   }
-  if (proof !== machineKey.proof(machineKey.hash(pairing.secret), nonce)) {
-    return yield* toUnreachable(pairing)
-  }
-  return toStatus(info)
 })
 
 export const statusQueryOptions = (pairing: MachinePairing | null) =>

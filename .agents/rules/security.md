@@ -25,20 +25,20 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 ## Machine
 
 - A connection runs where its user chose (**Runs on**, per user); a teammate's on `workspaceMachineId`. **Turn off** is checked in main: no renderer call starts it.
-- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in.
+- **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's sign-in.
 - **Pairing needs approval at the machine**, unless Tamery vouches a teammate for a connection in `sharedConnections`; teammates get only `TEAMMATE_RPCS`, rechecked per call and step; viewers only read.
 - Machine and CLI commands are separate processes: one file per entry, re-read per call; a `machine-requests/` answer is created once.
-- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches beyond database and secrets (`isSameServer`); CLI commands saving or running it ask at the terminal, never a pipe. A string runs only under its own dialect's executor; SQLite can't `ATTACH`.
+- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches beyond database and secrets (`isSameServer`); CLI commands saving or running it ask at the terminal, never a pipe. A string runs only under its dialect's executor; SQLite can't `ATTACH`.
 - `confinement.ts` binds even a paired browser, by real path, so a symlinked home still matches.
-- Link traps: `WARN(security)` in `machine-link.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`; agents in desktop `agent-host.ts`.
+- Link traps: `WARN(security)` in `machine-link.ts`, `machine-pairing.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`; agents in desktop `agent-host.ts`.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
 ## Machine (app side)
 
-- One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
+- One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out revoke the secret first (`machine.unpair`).
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
-- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link (Link traps): `info.id` checked, owner confirms the code; teammates' attestations bind the transcript.
+- Pair at a listed machine whose `hello` `id` matches at `https://` without userinfo or `http://127.0.0.1` (not `localhost`), else over the link: `info.id` checked, owner confirms the code; teammates' attestations bind the transcript.
 - **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user and origin.
 - **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. Below `MIN_MACHINE_PROTOCOL` a machine is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines or the route: a pairing is a credential, never a route.
@@ -54,7 +54,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Device key
 
-- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
+- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token, pairings), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
 - **A device keeps its starting key** until sign-out; `fullSignOut` resets it only after collections are cleared.
 - Async `safeStorage` only (sync blocks main; gone in Electron 46).
 - A refused keychain read fails `KeychainLocked`, never `DeviceKeyUnusable` (that signs out and orphans every string). A decrypted string stays `Redacted` until a promise boundary or parser needs it.

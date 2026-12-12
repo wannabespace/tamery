@@ -9,6 +9,10 @@ import {
   createConnectionsCollection,
   createConnectionsResourcesCollection,
 } from './connection/sync'
+import {
+  createConnectionMachinesCollection,
+  createMachinesCollection,
+} from './machine/sync'
 import { createSavedQueriesCollection } from './saved/sync'
 import { createWorkspacesCollection } from './workspace/sync'
 
@@ -23,6 +27,9 @@ const createCollections = () => {
     chatsMessagesPartsCollection: createChatsMessagesPartsCollection(() =>
       expireSession()
     ),
+    connectionMachinesCollection: createConnectionMachinesCollection(() =>
+      expireSession()
+    ),
     connectionStringsCollection,
     connectionsCollection: createConnectionsCollection(
       connectionStringsCollection,
@@ -31,6 +38,7 @@ const createCollections = () => {
     connectionsResourcesCollection: createConnectionsResourcesCollection(() =>
       expireSession()
     ),
+    machinesCollection: createMachinesCollection(() => expireSession()),
     savedQueriesCollection: createSavedQueriesCollection(() => expireSession()),
     workspacesCollection: createWorkspacesCollection(() => expireSession()),
   }

@@ -1652,12 +1652,18 @@ importers:
       '@tamery/chat':
         specifier: workspace:*
         version: link:../../packages/chat
+      '@tamery/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@tamery/connection':
         specifier: workspace:*
         version: link:../../packages/connection
       '@tamery/proxy':
         specifier: workspace:*
         version: link:../proxy
+      '@tamery/query-proxy':
+        specifier: workspace:*
+        version: link:../../packages/query-proxy
       '@tamery/shared':
         specifier: workspace:*
         version: link:../../packages/shared
