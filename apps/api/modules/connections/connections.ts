@@ -1,13 +1,22 @@
-import { connections, connectionsResources } from '@tamery/db/schema'
+import {
+  connections,
+  connectionsResources,
+  machines as machinesTable,
+  members,
+} from '@tamery/db/schema'
 import { decrypt, encrypt } from '@tamery/shared/crypto/node'
 import {
   ConnectionNotFound,
+  NotMachineOwner,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
+import { machineIdSchema } from '@tamery/shared/machine'
+import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import type { SQL } from 'drizzle-orm'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { Machines } from '~/modules/machines/machines'
 import {
   EncryptionKeys,
   inEditableWorkspace,
@@ -34,6 +43,7 @@ const make = Effect.gen(function* makeConnections() {
   const connectionEvents = yield* connectionsPublisher
   const resourceEvents = yield* resourcesPublisher
   const keys = yield* EncryptionKeys
+  const machines = yield* Machines
   const workspaces = yield* Workspaces
 
   const publishToWorkspace = (
@@ -43,6 +53,23 @@ const make = Effect.gen(function* makeConnections() {
     Effect.andThen(workspaces.memberIds(workspaceId), (userIds) =>
       publishToUsers(connectionEvents, userIds, [change])
     )
+
+  const clearRoutes = Effect.fn(function* clearRoutes(where: SQL | undefined) {
+    const cleared = yield* db
+      .update(connections)
+      .set({ workspaceMachineId: null })
+      .where(where)
+      .returning(syncedColumns)
+    yield* Effect.forEach(
+      cleared,
+      (connection) =>
+        publishToWorkspace(connection.workspaceId, {
+          type: 'update',
+          value: connection,
+        }),
+      { discard: true }
+    )
+  })
 
   const publish = Effect.fn(function* publish({
     type,
@@ -162,6 +189,7 @@ const make = Effect.gen(function* makeConnections() {
                   }),
                 }),
               workspaceId: input.workspaceId,
+              workspaceMachineId: null,
             })
             .where(where)
           return found.workspaceId
@@ -289,6 +317,35 @@ const make = Effect.gen(function* makeConnections() {
         ...missingIds.map((key) => ({ key, type: 'delete' as const })),
       ]
     }),
+    clearWorkspaceMachine: (machineId: string) =>
+      clearRoutes(eq(connections.workspaceMachineId, machineId)),
+    /** WARN(security): After any membership change, so a route never outlives its owner's right to edit the workspace. */
+    clearStaleRoutes: (workspaceId: string) =>
+      clearRoutes(
+        and(
+          eq(connections.workspaceId, workspaceId),
+          inArray(
+            connections.workspaceMachineId,
+            db
+              .select({ id: machinesTable.id })
+              .from(machinesTable)
+              .where(
+                notInArray(
+                  machinesTable.userId,
+                  db
+                    .select({ id: members.userId })
+                    .from(members)
+                    .where(
+                      and(
+                        eq(members.workspaceId, workspaceId),
+                        inArray(members.role, EDITOR_ROLES)
+                      )
+                    )
+                )
+              )
+          )
+        )
+      ),
     update: Effect.fn(function* update(
       userId: string,
       input: Partial<
@@ -299,6 +356,14 @@ const make = Effect.gen(function* makeConnections() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
+      const routesTo = changes.workspaceMachineId ?? null
+      // WARN(security): Only a machine's owner routes teammates through it; anyone who can edit may stop it.
+      if (
+        routesTo &&
+        !(yield* machines.canRunOn(userId, machineIdSchema.parse(routesTo)))
+      ) {
+        return yield* new NotMachineOwner()
+      }
       const [connection] = yield* db.transaction(() =>
         Effect.gen(function* write() {
           // WARN(race): Locked until the write lands, or a racing move leaves this string under the old workspace's key.
@@ -314,6 +379,18 @@ const make = Effect.gen(function* makeConnections() {
             .for('update')
           if (!found) {
             return yield* Effect.fail(new ConnectionNotFound())
+          }
+          // WARN(security): Never over another editor's machine, or teammates connected to it would run through the caller's unasked.
+          if (
+            routesTo &&
+            found.workspaceMachineId &&
+            found.workspaceMachineId !== routesTo &&
+            !(yield* machines.canRunOn(
+              userId,
+              machineIdSchema.parse(found.workspaceMachineId)
+            ))
+          ) {
+            return yield* new NotMachineOwner()
           }
           const secret = yield* keys.getLocked(found.workspaceId)
           const connectionString =
@@ -350,5 +427,7 @@ export class Connections extends Context.Service<
   Connections,
   Effect.Success<typeof make>
 >()('connections/Connections') {
-  static readonly layer = Layer.effect(this, make)
+  static readonly layer = Layer.effect(this, make).pipe(
+    Layer.provide(Machines.layer)
+  )
 }

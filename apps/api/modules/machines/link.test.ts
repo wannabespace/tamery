@@ -71,6 +71,7 @@ const publisher = (channel: string) => ({
 })
 
 const OWNER = 'owner'
+const TEAMMATE = 'teammate'
 const MACHINE = '0190a000-0000-7000-8000-000000000001'
 const RELAY = '0190a000-0000-7000-8000-000000000002'
 const KEY = 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc='
@@ -83,6 +84,9 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(Publisher, publisher as never),
         Layer.succeed(Machines, {
           canRunOn: (userId: string) => Effect.succeed(userId === OWNER),
+          getOwner: () => Effect.succeed({ id: OWNER, name: 'Owner' }),
+          getTeammateRoles: ({ userId }: { userId: string }) =>
+            Effect.succeed(userId === TEAMMATE ? [{ role: 'viewer' }] : []),
         } as never)
       )
     )
@@ -342,12 +346,62 @@ test('the link announces its key while it lives and forgets it after', async () 
     Effect.scoped(
       Effect.andThen(linkMachine, () =>
         Effect.map(links.key(OWNER, MACHINE), (key) =>
-          expect(key).toEqual({ publicKey: KEY })
+          expect(key).toEqual({
+            ownerId: OWNER,
+            ownerName: 'Owner',
+            publicKey: KEY,
+          })
         )
       )
     )
   )
-  expect(await Effect.runPromise(links.key(OWNER, MACHINE))).toBeNull()
+  expect(await Effect.runPromise(links.key(OWNER, MACHINE))).toEqual({
+    ownerId: OWNER,
+    ownerName: 'Owner',
+    publicKey: null,
+  })
+})
+
+test('a teammate reaches the machine, and its answer comes from the owner', async () => {
+  const frames = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* relayedToTeammate() {
+        const link = yield* linkMachine
+        expect((yield* links.key(TEAMMATE, MACHINE))?.publicKey).toBe(KEY)
+        const answer = yield* Effect.forkScoped(
+          Stream.runCollect(links.relay(TEAMMATE, MACHINE, request))
+        )
+        yield* Queue.take(link.commands)
+        const push = (userId: string) =>
+          links.push(userId, {
+            frames: [frame(0, true)],
+            linkId: link.linkId,
+            machineId: MACHINE,
+            refused: null,
+            relayId: RELAY,
+          })
+        yield* push(TEAMMATE)
+        yield* push(OWNER)
+        return yield* Fiber.join(answer)
+      })
+    )
+  )
+  expect(frames.map(({ seq }) => seq)).toEqual([0])
+})
+
+test('a stranger neither learns the key nor reaches the machine', async () => {
+  const exit = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* stranger() {
+        yield* linkMachine
+        expect(yield* links.key('stranger', MACHINE)).toBeNull()
+        return yield* Effect.exit(
+          Stream.runCollect(links.relay('stranger', MACHINE, request))
+        )
+      })
+    )
+  )
+  expect(failureOf(exit)).toContain('MachineOffline')
 })
 
 test('what a later CLI or API adds decodes, so neither side drops the link over it', () => {

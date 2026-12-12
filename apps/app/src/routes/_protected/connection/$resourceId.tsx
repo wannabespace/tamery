@@ -182,7 +182,9 @@ const ResourcePage = () => {
   }
 
   if (machineRoute && !machineRoute.pairing) {
-    return <MachineNotPaired route={machineRoute} />
+    return (
+      <MachineNotPaired connectionId={connection.id} route={machineRoute} />
+    )
   }
 
   if (locked) {

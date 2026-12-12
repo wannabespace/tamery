@@ -15,11 +15,18 @@ import { useRunsOnOptions } from '~/modules/machine/runs-on-options'
 import type { ConnectionForm } from '../connection-form'
 import { isFormReachableFromWeb } from '../connection-form'
 
-export const RunsOnField = ({ form }: { form: ConnectionForm }) => {
+export const RunsOnField = ({
+  connectionId,
+  form,
+}: {
+  connectionId: string | null
+  form: ConnectionForm
+}) => {
   const runsOn = useSelector(form.store, ({ values }) => values.runsOn)
   const items = useRunsOnOptions(
     runsOn,
-    useSelector(form.store, ({ values }) => isFormReachableFromWeb(values))
+    useSelector(form.store, ({ values }) => isFormReachableFromWeb(values)),
+    connectionId
   )
   if (items.length === 0) {
     return null
@@ -31,6 +38,7 @@ export const RunsOnField = ({ form }: { form: ConnectionForm }) => {
         <field.Field orientation="row">
           <field.Label>Runs on</field.Label>
           <Select<RunsOn>
+            disabled={items.length === 1}
             items={items}
             value={runsOn}
             onValueChange={(next) => {

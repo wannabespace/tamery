@@ -13,6 +13,7 @@ export type FormMode =
   | { kind: 'create' }
   | {
       kind: 'edit'
+      connectionId: string
       name: string
       values: ConnectionFormValues
       passwordElsewhere: boolean
@@ -63,6 +64,7 @@ export const getEditMode = (
   stored: ConnectionString | undefined,
   scope: Extract<FormMode, { kind: 'edit' }>['scope']
 ): FormMode => ({
+  connectionId: connection.id,
   kind: 'edit',
   missingSecrets: stored?.missingSecrets ?? [],
   name: connection.name,

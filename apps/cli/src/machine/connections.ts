@@ -71,6 +71,17 @@ const getUnconfirmedAccess = (before: string | null, after: string) => {
   return access.filter((item) => !known.includes(item))
 }
 
+// WARN(security): A teammate runs only the server the owner saved here, as the machine's network is the owner's.
+const isUnconfirmed = (
+  local: string | null,
+  server: string | null,
+  isTeammate: boolean
+) =>
+  isTeammate
+    ? !(local && (!server || connectionSecrets.isSameServer(local, server))) ||
+      (!!server && getUnconfirmedAccess(local, server).length > 0)
+    : !!server && getUnconfirmedAccess(local, server).length > 0
+
 const make = Effect.gen(function* makeConnections() {
   const api = yield* Api
   const duckdb = yield* Duckdb
@@ -120,7 +131,8 @@ const make = Effect.gen(function* makeConnections() {
   return {
     resolve: Effect.fn(function* resolve(
       input: ConnectionInput,
-      dialect: Dialect
+      dialect: Dialect,
+      isTeammate = false
     ) {
       if (!('connectionId' in input)) {
         return yield* new BadRequest({
@@ -145,10 +157,7 @@ const make = Effect.gen(function* makeConnections() {
         })
       }
       // WARN(security): Any workspace editor can change the server's copy, so a file or machine login it names runs only as saved here.
-      if (
-        server.connectionString &&
-        getUnconfirmedAccess(local, server.connectionString).length > 0
-      ) {
+      if (isUnconfirmed(local, server.connectionString, isTeammate)) {
         return yield* new Unconfirmed({ connectionId })
       }
       const connectionString =

@@ -70,6 +70,7 @@ export const membershipChanges = Effect.gen(function* makeMembershipChanges() {
       [
         workspaces.rows(userId, eq(workspacesTable.id, workspaceId)),
         workspaces.revokeNonEditorShares(workspaceId),
+        connectionsService.clearStaleRoutes(workspaceId),
       ],
       { concurrency: 'unbounded' }
     )

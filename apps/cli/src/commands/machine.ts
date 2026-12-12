@@ -112,6 +112,7 @@ export const machine = Effect.fn(function* machine(options: {
 
       const connectUrl = `${env.WEB_URL}${MACHINE_PAIR_PATH}`
       const paired = [...new Set(pairings.labels())]
+      const teammates = pairings.teammates()
       yield* analytics.capture('machine_started', {
         custom_port: port !== PORTS.MACHINE,
         paired_browsers: paired.length,
@@ -125,6 +126,11 @@ export const machine = Effect.fn(function* machine(options: {
           ...(paired.length > 0
             ? [
                 `Paired with ${paired.map((label) => paint.bold(label)).join(', ')}`,
+              ]
+            : []),
+          ...(teammates.length > 0
+            ? [
+                `Teammates: ${teammates.map(({ label }) => paint.bold(label)).join(', ')} ${paint.dim(`(remove with ${paint.accent('tamery machine teammates')})`)}`,
               ]
             : []),
           `${paint.dim(paired.length > 0 ? 'Connect another browser at' : 'Connect a browser at')} ${paint.link(connectUrl)}`,

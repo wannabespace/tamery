@@ -15,7 +15,7 @@ import { runtime } from '~/core/runtime/runtime'
 export const useLocalMachine = (runsOn: RunsOn) => {
   const route = useMachineRouteById(runsOn)
   const pairing = route?.pairing
-  if (route && pairing) {
+  if (route && pairing && !pairing.teammateOf) {
     const client = machine.client(pairing)
     return {
       findDatabases: () => runtime.runPromise(client.FindLocalDatabases()),

@@ -180,7 +180,10 @@ const saveConnection = Effect.fn(function* saveConnection(
     ...details
   }: ConnectionDetails,
   writeRow: (
-    row: Omit<Connection, 'createdAt' | 'id' | 'syncType' | 'workspaceId'>
+    row: Omit<
+      Connection,
+      'createdAt' | 'id' | 'syncType' | 'workspaceId' | 'workspaceMachineId'
+    >
   ) => void
 ) {
   const updatedAt = new Date()
@@ -222,6 +225,7 @@ export const createConnection = Effect.fn(function* createConnection({
       id,
       syncType,
       workspaceId,
+      workspaceMachineId: null,
     })
   })
   return { id, resourceId }

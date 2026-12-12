@@ -31,14 +31,23 @@ import {
   useMachineStatus,
 } from '~/core/runtime/machine/status'
 
-import { pickRunsOn, useConnectionRunsOnOptions } from './runs-on-options'
+import {
+  pickRunsOn,
+  THIS_COMPUTER_OPTION,
+  useConnectionRunsOnOptions,
+} from './runs-on-options'
+import { TeammateSharingItem } from './teammate-sharing-item'
+import { useTeammateSharing } from './use-teammate-sharing'
 
 export const RunsOn = () => {
   const connectionId = useOpenConnectionId()
   const runsOn = useConnectionRunsOn(connectionId)
-  const options = useConnectionRunsOnOptions(connectionId)
+  const listed = useConnectionRunsOnOptions(connectionId)
   const route = useMachineRouteById(runsOn, connectionId)
   const status = useMachineStatus(route?.pairing ?? null)
+  const sharing = useTeammateSharing(connectionId)
+  const options =
+    listed.length === 0 && sharing ? [THIS_COMPUTER_OPTION] : listed
   const current = options.find(({ value }) => value === runsOn)
   if (!connectionId || !current) {
     return null
@@ -86,7 +95,7 @@ export const RunsOn = () => {
                 <FetchingReason
                   reason={
                     status
-                      ? getMachineStatusMessage(status)
+                      ? getMachineStatusMessage(status, route.isTeammate)
                       : 'This browser is not connected to it.'
                   }
                 />
@@ -117,6 +126,7 @@ export const RunsOn = () => {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {sharing && <TeammateSharingItem sharing={sharing} />}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           render={

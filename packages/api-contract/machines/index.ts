@@ -7,6 +7,8 @@ import { CreateConnectionMachine } from './create-connection-machine'
 import { ExchangeSignInChallenge } from './exchange-sign-in-challenge'
 import { GetMachineLink } from './get-machine-link'
 import { GetSignInDevice } from './get-sign-in-device'
+import { GetTeammateAccess } from './get-teammate-access'
+import { IdentifyMachineAttestation } from './identify-machine-attestation'
 import { LinkMachine } from './link-machine'
 import { ListenSignInChallenge } from './listen-sign-in-challenge'
 import { MachineEvents } from './machine-events'
@@ -40,5 +42,7 @@ export const MachinesRpcs = RpcGroup.make(
   GetMachineLink,
   LinkMachine,
   PushMachineRelay,
-  RelayMachine
+  RelayMachine,
+  IdentifyMachineAttestation,
+  GetTeammateAccess
 ).middleware(RequestLog)

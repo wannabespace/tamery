@@ -70,9 +70,11 @@ const handlersFor = (connectionString: string) =>
     connection: () =>
       Effect.map(Effect.service(User), (ownerId) => ({
         connectionString,
+        guardWrite: null,
         ownerId,
+        recheck: null,
       })),
-    owner: Effect.service(User),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: false })),
   })
 
 const as =
@@ -341,3 +343,121 @@ test('an explicit cancel still stops a statement in a transaction', async () => 
     )
   }
 }, 20_000)
+
+test('a read-only connection checks every statement and never writes', async () => {
+  const readOnly = queryHandlers({
+    connection: () =>
+      Effect.map(Effect.service(User), (ownerId) => ({
+        connectionString: DATABASE_URL,
+        guardWrite: (query: string) =>
+          query.startsWith('select')
+            ? Effect.void
+            : Effect.fail(new Error('Only reads')),
+        ownerId,
+        recheck: null,
+      })),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: false })),
+  })
+  const owner = as('owner')
+  const input = { connectionId: 'shared', dialect: Dialect.Postgres }
+  const { result } = await owner(
+    readOnly.ExecuteQuery({
+      ...input,
+      query: "select current_setting('transaction_read_only')",
+    })
+  )
+  expect(result[0]?.rows).toStrictEqual([['on']])
+  await expect(
+    owner(readOnly.ExecuteQuery({ ...input, query: 'drop table x' }))
+  ).rejects.toThrow('Only reads')
+  const { txId } = await owner(readOnly.OpenSession(input))
+  await expect(
+    owner(
+      readOnly.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
+        query: 'commit',
+        txId,
+        values: [],
+      })
+    )
+  ).rejects.toThrow('Only reads')
+  await owner(readOnly.RollbackTransaction({ dialect: Dialect.Postgres, txId }))
+})
+
+test('a read-only commit rolls back, so a session setting never outlives it', async () => {
+  const lenient = queryHandlers({
+    connection: () =>
+      Effect.map(Effect.service(User), (ownerId) => ({
+        connectionString: DATABASE_URL,
+        guardWrite: () => Effect.void,
+        ownerId,
+        recheck: null,
+      })),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: false })),
+  })
+  const viewer = as('viewer')
+  const input = { connectionId: 'shared', dialect: Dialect.Postgres }
+  const { txId } = await viewer(lenient.OpenSession(input))
+  await viewer(
+    lenient.ExecuteTransactionQuery({
+      dialect: Dialect.Postgres,
+      query: "select set_config('application_name', 'poisoned', false)",
+      txId,
+      values: [],
+    })
+  )
+  await viewer(lenient.CommitTransaction({ dialect: Dialect.Postgres, txId }))
+  const { result } = await as('owner')(
+    postgres.ExecuteQuery({
+      connectionString: DATABASE_URL,
+      dialect: Dialect.Postgres,
+      query: "select current_setting('application_name')",
+    })
+  )
+  expect(result[0]?.rows).not.toStrictEqual([['poisoned']])
+})
+
+test('a rechecked caller loses an open transaction once the recheck fails, and reaches none it did not open', async () => {
+  let allowed = true
+  const rechecked = queryHandlers({
+    connection: () =>
+      Effect.map(Effect.service(User), (ownerId) => ({
+        connectionString: DATABASE_URL,
+        guardWrite: null,
+        ownerId,
+        recheck: Effect.suspend(() =>
+          allowed ? Effect.succeed(null) : Effect.fail(new Error('Revoked'))
+        ),
+      })),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: true })),
+  })
+  const teammate = as('teammate')
+  const { txId } = await teammate(
+    rechecked.BeginTransaction({
+      connectionId: 'shared',
+      dialect: Dialect.Postgres,
+    })
+  )
+  const step = () =>
+    teammate(
+      rechecked.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
+        query: 'select 1',
+        txId,
+        values: [],
+      })
+    )
+  await step()
+  allowed = false
+  await expect(step()).rejects.toThrow('Revoked')
+  allowed = true
+  await expect(step()).rejects.toThrow('no longer open')
+  await expect(
+    teammate(
+      rechecked.GetTransactionStatus({
+        dialect: Dialect.Postgres,
+        txId: 'forged',
+      })
+    )
+  ).rejects.toThrow('no longer open')
+})

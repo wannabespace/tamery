@@ -15,6 +15,7 @@ export const connectMachineMutation = (
   trackMutation(
     'machine_paired',
     (_onCode: (code: string) => void, pairing) => ({
+      teammate: !!pairing?.teammateOf,
       transport: pairing?.linkKey ? 'link' : 'address',
     }),
     {

@@ -9,6 +9,9 @@ const OWN_ID = machineIdSchema.parse('own')
 const OTHER_ID = machineIdSchema.parse('other')
 const PREVIOUS_ID = machineIdSchema.parse('previous')
 let rows: ConnectionMachine[] = []
+let workspaceMachineId: string | null = null
+const connectionsCollection = { get: () => ({ workspaceMachineId }) }
+const machinesCollection = { has: (id: string) => id === PREVIOUS_ID }
 const capture = mock((_event: string, _properties: object) => null)
 
 const connectionMachinesCollection = {
@@ -33,7 +36,11 @@ const connectionMachinesCollection = {
 }
 
 mock.module('~/core/collections', () => ({
-  getCollections: () => ({ connectionMachinesCollection }),
+  getCollections: () => ({
+    connectionMachinesCollection,
+    connectionsCollection,
+    machinesCollection,
+  }),
   mutateOffline: (mutate: () => void) => mutate(),
   useCollections: () => ({ connectionMachinesCollection }),
 }))
@@ -78,6 +85,7 @@ const storeRow = (
 
 beforeEach(() => {
   rows = []
+  workspaceMachineId = null
   capture.mockClear()
 })
 
@@ -136,5 +144,20 @@ test.each([
     writeRunsOn('c', runsOn)
     expect(rows.map((row) => row.machineId)).toEqual([machineId])
     expect(capture).not.toHaveBeenCalled()
+  }
+)
+
+test.each([
+  ['web', OTHER_ID, OTHER_ID],
+  ['web', PREVIOUS_ID, CLOUD],
+  ['desktop', OTHER_ID, OTHER_ID],
+  ['desktop', OWN_ID, CLOUD],
+] as const)(
+  'on %s a connection teammates run on %p runs on %p',
+  (platform, shared, runsOn) => {
+    on(platform)
+    storeRow(TAMERY_CLOUD)
+    workspaceMachineId = shared
+    expect(getConnectionRunsOn('c')).toBe(runsOn)
   }
 )

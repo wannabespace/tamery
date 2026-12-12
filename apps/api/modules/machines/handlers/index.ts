@@ -6,6 +6,8 @@ import { createConnectionMachineHandler } from './create-connection-machine'
 import { exchangeSignInChallengeHandler } from './exchange-sign-in-challenge'
 import { getMachineLinkHandler } from './get-machine-link'
 import { getSignInDeviceHandler } from './get-sign-in-device'
+import { getTeammateAccessHandler } from './get-teammate-access'
+import { identifyMachineAttestationHandler } from './identify-machine-attestation'
 import { linkMachineHandler } from './link-machine'
 import { listenSignInChallengeHandler } from './listen-sign-in-challenge'
 import { machineEventsHandler } from './machine-events'
@@ -27,6 +29,8 @@ export const machinesHandlers = Layer.mergeAll(
   exchangeSignInChallengeHandler,
   getMachineLinkHandler,
   getSignInDeviceHandler,
+  getTeammateAccessHandler,
+  identifyMachineAttestationHandler,
   linkMachineHandler,
   listenSignInChallengeHandler,
   machineEventsHandler,

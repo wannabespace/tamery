@@ -56,6 +56,16 @@ Answers for a machine without a terminal, such as a service or container.
 
 Steps 2 and 3 can go in either order. At most 3 requests wait at a time.
 
+## tamery machine teammates
+
+```bash
+tamery machine teammates
+tamery machine teammates --remove <id>
+tamery machine teammates --allow <id>
+```
+
+Lists the teammates who run queries through the CLI's machine. In a terminal, pick the ones who may not: they are disconnected, also from a running machine, and can't connect again until you run the command again and unpick them. Without a terminal it prints each teammate with their id; `--remove` and `--allow` take that id. The desktop app keeps its own list, in **Settings → Machines**. See [Let teammates use a connection](/cli/overview#let-teammates-use-a-connection).
+
 ## tamery machine unpair-all
 
 ```bash

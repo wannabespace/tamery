@@ -29,3 +29,11 @@ export class NotWorkspaceEditor extends Schema.TaggedError<NotWorkspaceEditor>()
     return new NotWorkspaceEditor({ message: NOT_EDITOR_MESSAGES[action] })
   }
 }
+
+export class NotMachineOwner extends Schema.TaggedError<NotMachineOwner>()(
+  'NotMachineOwner',
+  withMessage(
+    'Only the owner of the computer it runs through can let teammates use it.'
+  ),
+  { httpApiStatus: 403 }
+) {}

@@ -44,9 +44,8 @@ export {
   connectionMachines,
   connectionMachinesInsertSchema,
   connectionMachinesSelectSchema,
-  machines,
-  machinesSelectSchema,
-} from './machines'
+} from './connection-machines'
+export { machines, machinesSelectSchema } from './machines'
 export { queries, queriesRelations } from './queries'
 export { schemaNotes } from './schema-notes'
 export { mcpServers } from './mcp-servers'
