@@ -96,7 +96,8 @@ mock.module('~/core/runtime/runtime', () => ({
   ),
 }))
 
-const { fetchingConfig } = await import('~/core/connection/fetching-config')
+const { canOpenConnection, fetchingConfig } =
+  await import('~/core/connection/fetching-config')
 const { runtime } = await import('~/core/runtime/runtime')
 const { createDialectProvider, createStatementRunner } =
   await import('./driver')
@@ -161,6 +162,19 @@ test('the form tests no string on a machine, which runs saved connections only',
       runsOn: paired.machineId,
     }).reason
   ).toStartWith('Saved connections run on valerii-mbp')
+})
+
+test('a connection on a teammate’s machine this browser has not connected still opens, so its Connect is reachable', () => {
+  const notConnected = fetchingConfig(
+    { isPasswordExists: true, syncType: SyncType.CloudWithoutSecrets },
+    {
+      connectionString: null,
+      machine: { ...paired, isTeammate: true, pairing: null },
+      runsOn: paired.machineId,
+    }
+  )
+  expect(notConnected.canSend).toBe(false)
+  expect(canOpenConnection(notConnected)).toBe(true)
 })
 
 test('a connection the machine asked secrets for waits for them instead of falling back to the cloud', () => {

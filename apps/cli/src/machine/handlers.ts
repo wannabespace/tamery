@@ -40,6 +40,7 @@ import { printable, toLabel } from './printable'
 import { readsOnly } from './reads-only'
 import { MachineRpcs } from './rpcs'
 import { sharedConnections } from './shared-connections'
+import { sayInTerminal } from './terminal-question'
 
 export interface Approver {
   /** WARN(security): `agents` only from a separate yes at this computer, never implied by `allowed`. */
@@ -224,8 +225,10 @@ export const machineHandlers = MachineRpcs.toLayer(
         return
       }
       const [verb = ''] = printable(input.query).trim().split(/\s/u, 1)
-      log.info(
-        `${paint.bold(teammate.label)} ran ${verb.slice(0, 32).toUpperCase()} on ${input.connectionId ?? `transaction ${input.txId}`} (${input.dialect}).`
+      yield* sayInTerminal(() =>
+        log.info(
+          `${paint.bold(teammate.label)} ran ${verb.slice(0, 32).toUpperCase()} on ${input.connectionId ?? `transaction ${input.txId}`} (${input.dialect}).`
+        )
       )
     })
 
@@ -427,7 +430,9 @@ export const machineHandlers = MachineRpcs.toLayer(
               })
             }
             yield* analytics.capture('machine_teammate_paired', {})
-            log.success(`Let in your teammate ${paint.bold(teammate.label)}.`)
+            yield* sayInTerminal(() =>
+              log.success(`Let in your teammate ${paint.bold(teammate.label)}.`)
+            )
             return { ...added, info: yield* getInfo }
           }
           const label = input.label || UNNAMED_BROWSER
@@ -444,10 +449,14 @@ export const machineHandlers = MachineRpcs.toLayer(
             allowed,
           })
           if (!allowed) {
-            log.info(`Did not allow ${paint.bold(label)}.`)
+            yield* sayInTerminal(() =>
+              log.info(`Did not allow ${paint.bold(label)}.`)
+            )
             return yield* new PairingDeclined()
           }
-          log.success(`Allowed ${paint.bold(label)}.`)
+          yield* sayInTerminal(() =>
+            log.success(`Allowed ${paint.bold(label)}.`)
+          )
           return {
             ...pairings.add(label, allowed && agents),
             info: yield* getInfo,

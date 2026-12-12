@@ -461,3 +461,41 @@ test('a rechecked caller loses an open transaction once the recheck fails, and r
     )
   ).rejects.toThrow('no longer open')
 })
+
+test('a rechecked caller who loses write access loses the writable transaction too, so a read never runs in it', async () => {
+  let guardWrite: ((query: string) => Effect.Effect<void, Error>) | null = null
+  const rechecked = queryHandlers({
+    connection: () =>
+      Effect.map(Effect.service(User), (ownerId) => ({
+        connectionString: DATABASE_URL,
+        guardWrite: null,
+        ownerId,
+        recheck: Effect.sync(() => guardWrite),
+      })),
+    owner: Effect.map(Effect.service(User), (id) => ({ id, rechecked: true })),
+  })
+  const teammate = as('teammate')
+  const { txId } = await teammate(
+    rechecked.BeginTransaction({
+      connectionId: 'shared',
+      dialect: Dialect.Postgres,
+    })
+  )
+  const step = () =>
+    teammate(
+      rechecked.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
+        query: 'select 1',
+        txId,
+        values: [],
+      })
+    )
+  await step()
+  guardWrite = (query) =>
+    query.startsWith('select')
+      ? Effect.void
+      : Effect.fail(new Error('Only reads'))
+  await expect(step()).rejects.toThrow('Only reads')
+  guardWrite = null
+  await expect(step()).rejects.toThrow('no longer open')
+})

@@ -626,6 +626,15 @@ describe('requests', () => {
     expect(response.status).toBe(403)
   })
 
+  test('a refused origin reaches the terminal without control characters', async () => {
+    const response = await fetch(`${machineUrl}/rpc/machine/hello`, {
+      headers: { origin: 'https://evil.example\u009B2J' },
+      method: 'POST',
+    })
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('https://evil.example2J:')
+  })
+
   test('a preflight from the app is answered without the secret', async () => {
     const response = await fetch(`${machineUrl}/rpc/machine/hello`, {
       headers: { origin: WEB_URL },
@@ -1429,7 +1438,7 @@ describe('teammates', () => {
     await step('create table demoted (a)')
     teammateAccess.set(`${TEAMMATE_ID} ${ids.full}`, 'read')
     await expectError(step('insert into demoted values (1)'), 'BadRequest')
-    await expectError(commit(), 'BadRequest')
+    await expectError(commit(), 'DriverFailed')
     expect(await tableExists('demoted')).toBe(false)
   })
 
