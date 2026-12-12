@@ -21,7 +21,8 @@ import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { agentsQuery } from '~/modules/chat/agent/agents'
+import type { AgentPlaces } from '~/modules/chat/agent/agents'
+import { agentsQuery, useAgentPlaces } from '~/modules/chat/agent/agents'
 
 import {
   ADD_PROVIDER_TRIGGER,
@@ -29,10 +30,25 @@ import {
   addProviderMenu,
   providerChoices,
 } from './add-ai-provider'
+import type { AgentReach } from './ai-provider-description'
 import { ProviderRow } from './ai-provider-row'
 import type { Editing } from './edit-ai-provider-dialog'
 import { EditAiProviderDialog } from './edit-ai-provider-dialog'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
+
+const getReach = (
+  agentId: string | null,
+  places: AgentPlaces | undefined
+): AgentReach => {
+  if (!places) {
+    return 'checking'
+  }
+  const place = places.get(agentId ?? '')
+  if (!place) {
+    return 'offline'
+  }
+  return place.kind === 'here' ? 'here' : 'online'
+}
 
 const NO_AGENTS: never[] = []
 const NO_PROVIDERS: AiProvider[] = []
@@ -48,6 +64,7 @@ export const ProvidersSettings = () => {
     ...agentsQuery,
     enabled: !!window.electron,
   })
+  const places = useAgentPlaces(aiProviders)
   const [dragged, setDragged] = useState<string[] | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -168,9 +185,7 @@ export const ProvidersSettings = () => {
                     isFirst={index === 0}
                     isLast={index === order.length - 1}
                     isReordering={dragged !== null}
-                    isLocal={agents.some(
-                      (agent) => agent.id === provider.agentId
-                    )}
+                    reach={getReach(provider.agentId, places)}
                     onMove={(delta) => move(id, delta)}
                     onEdit={(kind) => setEditing({ kind, provider })}
                     onDragEnd={() => {

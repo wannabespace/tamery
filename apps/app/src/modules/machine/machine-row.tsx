@@ -13,11 +13,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { formatDistanceStrict } from 'date-fns'
+import { Predicate } from 'effect'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
 import { posthog } from '~/core/analytics/posthog'
+import { queryClient, trackMutation } from '~/core/api/query-client'
 import { mutateOffline, useCollections } from '~/core/collections'
 import { FetchingReason } from '~/core/connection/fetching-reason'
 import { machine } from '~/core/runtime/machine/machine'
@@ -26,6 +29,12 @@ import {
   getMachineStatusMessage,
   useMachineStatus,
 } from '~/core/runtime/machine/status'
+import { runtime } from '~/core/runtime/runtime'
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import {
+  hasAgentProvider,
+  machineAgentsQuery,
+} from '~/modules/chat/agent/agents'
 
 import { OnlineStatus } from './online-status'
 import { useConnectMachine } from './use-connect-machine'
@@ -67,6 +76,77 @@ const UnpairedStatus = ({
   return now - seenAt.getTime() < RUNNING_WITHIN_MS
     ? 'Running. Choose it under Runs on in a connection.'
     : `Last seen ${formatDistanceStrict(seenAt, now, { addSuffix: true })}.`
+}
+
+const MachineAgentsRow = ({
+  name,
+  pairing,
+}: {
+  name: ReactNode
+  pairing: MachinePairing
+}) => {
+  const { data: aiProviders } = useQuery(aiProvidersQueryOptions)
+  const agentsQuery = machineAgentsQuery(pairing)
+  const agents = useQuery({
+    ...agentsQuery,
+    enabled: !!aiProviders && hasAgentProvider(aiProviders),
+  })
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: agentsQuery.queryKey })
+  const allow = useMutation(
+    trackMutation(
+      'machine_agents_allowed',
+      (_: undefined, allowed) => ({ allowed: allowed === true }),
+      {
+        mutationFn: () =>
+          runtime.runPromise(machine.client(pairing).AllowMachineAgents()),
+        mutationKey: ['machine', 'agents-allow'],
+        onSettled: refresh,
+      }
+    )
+  )
+  const forget = useMutation({
+    meta: { event: 'machine_agents_forgotten' },
+    mutationFn: () =>
+      runtime.runPromise(machine.client(pairing).ForgetMachineAgents()),
+    mutationKey: ['machine', 'agents-forget'],
+    onSettled: refresh,
+  })
+  const isNotAllowed = Predicate.isTagged(agents.error, 'AgentsNotAllowed')
+  if (!isNotAllowed && !agents.data?.length) {
+    return null
+  }
+
+  return (
+    <SettingsRow
+      title={<>Agents on {name}</>}
+      description={
+        isNotAllowed
+          ? 'This app can’t chat with agents there yet. Allow it, then confirm on that computer.'
+          : 'This app can chat with agents added there.'
+      }
+    >
+      {isNotAllowed ? (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={allow.isPending}
+          onClick={() => allow.mutate(undefined)}
+        >
+          <LoadingContent loading={allow.isPending}>Allow…</LoadingContent>
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={forget.isPending}
+          onClick={() => forget.mutate()}
+        >
+          Stop
+        </Button>
+      )}
+    </SettingsRow>
+  )
 }
 
 export const MachineRow = ({
@@ -164,6 +244,9 @@ export const MachineRow = ({
           </TooltipContent>
         </Tooltip>
       </SettingsRow>
+      {pairing?.linkKey && listed.isListed && (
+        <MachineAgentsRow name={name} pairing={pairing} />
+      )}
       <RemoveDialog
         open={isConfirming}
         title={<>Remove {name}</>}

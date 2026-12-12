@@ -25,6 +25,7 @@ import { z } from 'zod'
 
 import { McpFailed } from '../errors'
 import { askRenderer } from './mcp-renderer'
+import type { DecideWrite } from './mcp-token'
 
 const DATABASE_DATA_TOOLS = new Set<McpTool>([
   'column_values',
@@ -91,9 +92,11 @@ const connectionOf = (connectionId: string) =>
 
 export const createMcpServer = ({
   access,
+  decideWrite,
   record,
 }: {
   access: () => Record<string, McpAccess>
+  decideWrite: DecideWrite | null
   record: (call: AgentCallInput) => Effect.Effect<void>
 }) => {
   const server = new McpServer(
@@ -290,6 +293,25 @@ export const createMcpServer = ({
             })
           }
           const approve = connectionAccess === 'ask'
+          if (approve && decideWrite) {
+            const connection = yield* connectionOf(args.connectionId)
+            const allowed = yield* decideWrite(
+              {
+                connection: connection.name ?? args.connectionId,
+                statement: args.statement,
+              },
+              signal
+            )
+            if (!allowed) {
+              return yield* new McpFailed({
+                message: 'The user declined to run this statement.',
+              })
+            }
+            return yield* askRenderer({
+              args: { ...args, approve: false },
+              method: 'execute',
+            })
+          }
           return yield* Effect.acquireUseRelease(
             Effect.sync(() =>
               approve ? app.dock?.bounce('critical') : undefined

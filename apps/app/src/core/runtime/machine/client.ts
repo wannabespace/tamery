@@ -1,5 +1,6 @@
 import { ApiClient } from '@tamery/api-contract/client'
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
+import type { RemoteAgentPrompt } from '@tamery/shared/ai/remote-agent'
 import type { MachineId } from '@tamery/shared/machine'
 import {
   findLinkFailure,
@@ -8,7 +9,7 @@ import {
 } from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
-import { Context, Effect, Layer, pipe, RcMap, Record } from 'effect'
+import { Context, Effect, Layer, pipe, RcMap, Record, Stream } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcClientError } from 'effect/rpc'
@@ -132,26 +133,38 @@ const makeMachineClient = Effect.fn(function* makeMachineClient({
       ? `The machine${at} runs another version of Tamery. Update Tamery there and here to the latest version.`
       : `Tamery can’t reach the machine${at}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`
   }
+  const toUnreachable = (failure: unknown) => {
+    if (!(failure instanceof RpcClientError.RpcClientError)) {
+      return failure
+    }
+    return new MachineUnreachable({
+      cause: failure,
+      message:
+        findLinkFailure(failure.reason)?.message ??
+        unreachable(getRpcFailure(failure) === 'answered'),
+    })
+  }
   return yield* RpcClient.make(MachineRpcs).pipe(
     Effect.map((client) =>
-      mapCalls<MachineClient>(client, (call) =>
-        (customFetch
-          ? Effect.provideService(call, FetchHttpClient.Fetch, customFetch)
-          : call
-        ).pipe(
-          Effect.mapError((failure) => {
-            if (!(failure instanceof RpcClientError.RpcClientError)) {
-              return failure
-            }
-            return new MachineUnreachable({
-              cause: failure,
-              message:
-                findLinkFailure(failure.reason)?.message ??
-                unreachable(getRpcFailure(failure) === 'answered'),
-            })
-          })
-        )
-      )
+      mapCalls<MachineClient>(client, (call) => {
+        // WARN(cast): A streamed call is a Stream, which takes the same fetch and failures as an Effect call.
+        if (Stream.isStream(call)) {
+          const stream = call as unknown as Stream.Stream<unknown, unknown>
+          return (customFetch
+            ? Stream.provideService(
+                stream,
+                FetchHttpClient.Fetch,
+                customFetch as typeof fetch
+              )
+            : stream
+          ).pipe(Stream.mapError(toUnreachable)) as unknown as Call
+        }
+        return (
+          customFetch
+            ? Effect.provideService(call, FetchHttpClient.Fetch, customFetch)
+            : call
+        ).pipe(Effect.mapError(toUnreachable))
+      })
     ),
     Effect.provide(
       rpcProtocol({
@@ -208,3 +221,15 @@ export const machineCalls = (address: MachineAddress) =>
         Effect.scoped
       ),
   ]) as unknown as MachineCalls
+
+/** WARN(contract): The stream holds its client while it runs, so a turn never loses its link midway. */
+export const runMachineAgent = (
+  address: MachineAddress,
+  prompt: RemoteAgentPrompt
+) =>
+  Stream.unwrap(
+    Effect.map(
+      Effect.andThen(MachineClients, (clients) => RcMap.get(clients, address)),
+      (client) => client.RunMachineAgent(prompt)
+    )
+  )

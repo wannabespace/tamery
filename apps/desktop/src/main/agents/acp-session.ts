@@ -1,36 +1,39 @@
 import { once } from 'node:events'
-import { homedir } from 'node:os'
 import { Readable, Writable } from 'node:stream'
 
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionUpdate,
 } from '@agentclientprotocol/sdk'
+import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
 import { silently } from '@tamery/shared/utils'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { app } from 'electron'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import type { Mcp } from '../mcp/mcp'
+import type { DecideWrite } from '../mcp/mcp-token'
 import { lendToken } from '../mcp/mcp-token'
 import type { AcpAgent } from './acp-agents'
 import { spawnAgent } from './acp-agents'
 import { createAgentReport } from './acp-report'
 
-export type AcpEvent =
-  | { kind: 'update'; update: SessionUpdate }
-  | {
-      id: string
-      kind: 'permission'
-      toolCall: RequestPermissionRequest['toolCall']
-    }
-  | { approved: boolean; id: string; kind: 'decision'; toolCallId: string }
-
 export type Send = (event: AcpEvent) => void
 
+/** WARN(security): A turn from another device decides its asks here, in main, never there. */
+export type Decide = (
+  toolCall: RequestPermissionRequest['toolCall'],
+  signal: AbortSignal
+) => Effect.Effect<boolean>
+
+export interface Watched {
+  decide: Decide | null
+  send: Send
+}
+
 type Ask = (
-  send: Send | null,
+  watched: Watched | null,
   chatId: string | null,
   params: RequestPermissionRequest,
   signal: AbortSignal
@@ -48,7 +51,11 @@ export const openAcpSession = ({
   mcp: Mcp['Service']
   shellEnv: Effect.Effect<NodeJS.ProcessEnv>
 }) =>
-  Effect.fn(function* openSession(agent: AcpAgent, chatId: string | null) {
+  Effect.fn(function* openSession(
+    agent: AcpAgent,
+    chatId: string | null,
+    { folder, remote }: { folder: string; remote: boolean }
+  ) {
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
     let stderr = ''
     const failed = () =>
@@ -63,7 +70,7 @@ export const openAcpSession = ({
       Effect.try({
         catch: failed,
         try: () => {
-          const running = spawnAgent(agent, env)
+          const running = spawnAgent(agent, env, folder)
           return { child: running, crashed: once(running, 'error') }
         },
       }),
@@ -72,7 +79,27 @@ export const openAcpSession = ({
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
     })
-    let send: Send | null = null
+    let watched: Watched | null = null
+    // WARN(security): A session for turns from another device never runs a write on "ask" without main's box, even between its turns.
+    const decideWrite: DecideWrite | null = remote
+      ? ({ connection, statement }, signal) =>
+          watched?.decide
+            ? watched.decide(
+                {
+                  content: [
+                    {
+                      content: { text: statement, type: 'text' },
+                      type: 'content',
+                    },
+                  ],
+                  kind: 'execute',
+                  title: `change ${connection}`,
+                  toolCallId: SecureRandom.uuidV7Unsafe(),
+                },
+                signal
+              )
+            : Effect.succeed(false)
+      : null
     const connection = yield* Effect.acquireRelease(
       Effect.sync(() =>
         acp
@@ -80,7 +107,7 @@ export const openAcpSession = ({
           .onRequest(
             acp.methods.client.session.requestPermission,
             ({ params, signal }) =>
-              Effect.runPromise(ask(send, chatId, params, signal))
+              Effect.runPromise(ask(watched, chatId, params, signal))
           )
           .connect(
             acp.ndJsonStream(
@@ -120,7 +147,7 @@ export const openAcpSession = ({
               headers: [
                 {
                   name: 'Authorization',
-                  value: `Bearer ${yield* lendToken}`,
+                  value: `Bearer ${yield* lendToken(decideWrite)}`,
                 },
               ],
               name: 'tamery',
@@ -140,7 +167,7 @@ export const openAcpSession = ({
               ...(chatId === null && {
                 _meta: { claudeCode: { options: { persistSession: false } } },
               }),
-              cwd: homedir(),
+              cwd: folder,
               mcpServers,
             })
             .start(),
@@ -163,14 +190,14 @@ export const openAcpSession = ({
         ),
       report: createAgentReport(session.newSessionResponse.configOptions),
       session,
-      watch: (turnSend: Send) =>
+      watch: (turn: Watched) =>
         Effect.acquireRelease(
           Effect.sync(() => {
-            send = turnSend
+            watched = turn
           }),
           () =>
             Effect.sync(() => {
-              send = null
+              watched = null
             })
         ),
     }

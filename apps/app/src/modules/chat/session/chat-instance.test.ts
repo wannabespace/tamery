@@ -54,8 +54,18 @@ mock.module('../folder/folder', () => ({
   getFolder: () => Effect.succeed(null),
 }))
 mock.module('../agent/agents', () => ({
-  agentsQuery: { queryKey: ['agents'] },
+  AGENT_REACH_HINT: 'Open Tamery there.',
+  findAgentPlaces: Effect.sync(
+    () =>
+      new Map(
+        (agents as { id: string; place?: object }[]).map(({ id, place }) => [
+          id,
+          place ?? { kind: 'here' },
+        ])
+      )
+  ),
 }))
+mock.module('~/core/runtime/machine/machine', () => ({ machine: {} }))
 let catalogFails = false
 const catalogReads: string[][] = []
 mock.module('../model/chat-models', () => ({
@@ -115,9 +125,11 @@ const sentToAgent: {
   fresh: boolean
   history: string | null
   provider: { id: string }
+  runner: { isRemote: boolean }
 }[] = []
 mock.module('../agent/agent-transport', () => ({
   getResetsAt: () => Effect.succeed(null),
+  localAgent: () => ({ isRemote: false }),
   saveAgentAnswer: () => Effect.void,
   sendToAgent: (turn: (typeof sentToAgent)[number]) => {
     sentToAgent.push(turn)
@@ -210,6 +222,16 @@ beforeEach(() => {
   waits.length = 0
   streamed.length = 0
   attached.length = 0
+})
+
+test('an agent reachable only on a paired computer runs there, never here', async () => {
+  agents = [{ id: 'claude', place: { kind: 'machine', pairing: {} } }]
+  await transportOf('remote').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent.map(({ runner }) => runner.isRemote)).toEqual([true])
 })
 
 test('a chat pinned to one provider skips the agents above it and sends the pin', async () => {
@@ -586,9 +608,7 @@ test('a pinned agent that cannot take the turn says why here instead of asking t
     })
   ).rejects.toMatchObject({
     _tag: 'PinnedProviderUnavailable',
-    message: expect.stringContaining(
-      'Claude Code is not set up on this computer'
-    ),
+    message: expect.stringContaining('Claude Code is not reachable here'),
   })
   expect(streamed).toHaveLength(before)
 })

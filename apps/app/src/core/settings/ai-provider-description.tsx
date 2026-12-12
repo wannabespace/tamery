@@ -6,6 +6,7 @@ import {
 import { format } from 'date-fns'
 
 import type { AiProvider } from '~/core/user/ai-providers'
+import { AGENT_REACH_HINT } from '~/modules/chat/agent/agents'
 import { formatResetTime } from '~/utils/reset-time'
 
 import type { ProviderLimit } from './provider-limit'
@@ -81,7 +82,9 @@ export const getStatusText = (provider: AiProvider) => {
   }
 }
 
-const getDetails = (provider: AiProvider, isLocal: boolean) => {
+export type AgentReach = 'checking' | 'here' | 'offline' | 'online'
+
+const getDetails = (provider: AiProvider, reach: AgentReach) => {
   switch (provider.kind) {
     case 'tamery': {
       return 'Every model, paid with your plan and Tamery credits'
@@ -98,15 +101,16 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
       )
     }
     case 'agent': {
-      if (!window.electron) {
-        return 'Runs only in the desktop app'
+      if (reach === 'checking') {
+        return 'Looking for the computer it runs on…'
       }
-      if (!isLocal) {
-        return 'Added on another computer'
+      if (reach === 'offline') {
+        return `Not reachable here. ${AGENT_REACH_HINT}`
       }
+      const where = reach === 'here' ? 'this computer' : 'another computer'
       return provider.family
-        ? `${provider.family} models, on this computer`
-        : 'Answers Auto, on this computer'
+        ? `${provider.family} models, on ${where}`
+        : `Answers Auto, on ${where}`
     }
     default: {
       return (
@@ -147,8 +151,8 @@ const getCurrentText = (
 
 export const getProviderDescription = (
   provider: AiProvider,
-  isLocal: boolean,
+  reach: AgentReach,
   limits: ProviderLimit[] | null
 ) =>
   (provider.enabled && getCurrentText(provider, limits)) ||
-  getDetails(provider, isLocal)
+  getDetails(provider, reach)

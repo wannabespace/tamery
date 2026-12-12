@@ -1,13 +1,15 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { makeRemoteAgent } from '@tamery/chat/remote-agent'
 import type { AgentReport } from '@tamery/shared/ai/agent-report'
 import {
   AGENT_BUSY_ERROR,
   AGENT_SIGNED_OUT_ERROR,
 } from '@tamery/shared/ai/provider'
+import type { RemoteAgentItem } from '@tamery/shared/ai/remote-agent'
 import { Conflict } from '@tamery/shared/errors/http'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 const limitsModule = await import('@tamery/ai/limits')
 mock.module('@tamery/ai/limits', () => ({
@@ -18,6 +20,7 @@ const saved: unknown[] = []
 const recorded: unknown[] = []
 let saveFails = false
 let saveRefusal: unknown = null
+let saveWait: Promise<void> | null = null
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatProviderPinsValue: { get: () => pins },
@@ -47,7 +50,12 @@ mock.module('~/core/runtime/runtime', () => ({
           if (saveRefusal) {
             return Effect.fail(saveRefusal)
           }
-          return saveFails ? Effect.fail(new Error('offline')) : Effect.void
+          if (saveFails) {
+            return Effect.fail(new Error('offline'))
+          }
+          return saveWait
+            ? Effect.promise(() => saveWait ?? Promise.resolve())
+            : Effect.void
         }),
     } as never)
   ),
@@ -92,7 +100,7 @@ Object.assign(globalThis, {
 })
 
 const { runtime } = await import('~/core/runtime/runtime')
-const { getResetsAt, saveAgentAnswer, sendToAgent } =
+const { getResetsAt, localAgent, remoteAsks, saveAgentAnswer, sendToAgent } =
   await import('./agent-transport')
 
 const provider = { agentId: 'claude', id: 'agent-row', name: 'Claude Code' }
@@ -121,10 +129,11 @@ const codexFailed = {
   name: 'Codex',
   status: 'invalid',
 } as const
-const send = (fresh = false) =>
+const send = (fresh = false, runner = localAgent()) =>
   runtime.runPromise(
     sendToAgent({
       ...turn,
+      runner: runner ?? Effect.runSync(Effect.die('no agent runner')),
       abortSignal: undefined,
       failedProviders: [codexFailed],
       fallBack,
@@ -150,6 +159,7 @@ const say = (text: string) =>
 beforeEach(() => {
   played.length = 0
   saveRefusal = null
+  saveWait = null
   saved.length = 0
   prompts.length = 0
   toasts.length = 0
@@ -487,4 +497,82 @@ test('a permission request from the agent plays the Allow sound', async () => {
   await Array.fromAsync(await send())
 
   expect(played).toEqual(['warning'])
+})
+
+const said = (text: string): RemoteAgentItem => ({
+  event: {
+    kind: 'update',
+    update: {
+      content: { text, type: 'text' },
+      sessionUpdate: 'agent_message_chunk',
+    },
+  },
+  kind: 'event',
+})
+
+test('an agent on another computer answers through its stream, and only that computer answers its asks', async () => {
+  const ran: unknown[] = []
+  const remote = makeRemoteAgent((prompt) => {
+    ran.push(prompt)
+    return Stream.make<RemoteAgentItem[]>(
+      {
+        event: {
+          id: 'ask-remote',
+          kind: 'permission',
+          toolCall: { kind: 'execute', title: 'rm -rf build', toolCallId: 'c' },
+        },
+        kind: 'event',
+      },
+      said('Done.'),
+      { answer: { kind: 'answered', report: {} }, kind: 'answer' }
+    )
+  })
+
+  const chunks = await Array.fromAsync(await send(false, remote))
+
+  expect(ran).toHaveLength(1)
+  expect(prompts).toHaveLength(0)
+  expect(remoteAsks.get().has('ask-remote')).toBe(true)
+  expect(chunks).toContainEqual(expect.objectContaining({ delta: 'Done.' }))
+  expect(saved).toHaveLength(1)
+})
+
+test('Stop ends the turn on the other computer', async () => {
+  const stopped = Promise.withResolvers<boolean>()
+  const remote = makeRemoteAgent(() =>
+    Stream.make(said('Thinking')).pipe(
+      Stream.concat(Stream.never),
+      Stream.ensuring(Effect.sync(() => stopped.resolve(true)))
+    )
+  )
+  const answering = await send(false, remote)
+  await Bun.sleep(5)
+  await answering.cancel()
+
+  expect(await stopped.promise).toBe(true)
+})
+
+test('Stop while the question is still saving never starts the agent on the other computer', async () => {
+  const saving = Promise.withResolvers<undefined>()
+  saveWait = saving.promise
+  let runs = 0
+  const remote = makeRemoteAgent(() => {
+    runs += 1
+    return Stream.never
+  })
+  const answering = await send(false, remote)
+  await answering.cancel()
+  saving.resolve(undefined)
+  await Bun.sleep(5)
+
+  expect(saved).toHaveLength(1)
+  expect(runs).toBe(0)
+})
+
+test('a turn the other computer ends without an answer fails and hands the turn on', async () => {
+  const remote = makeRemoteAgent(() => Stream.empty)
+
+  expect(await Array.fromAsync(await send(false, remote))).toEqual([
+    ...fallbackChunks,
+  ])
 })

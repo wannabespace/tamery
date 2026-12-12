@@ -6,7 +6,7 @@ import { decodeURIComponentOrRaw } from '../utils'
 /** WARN(security): Up to the userinfo's last `@`: a password may hold a raw `@`, a host never does. */
 const URL_PASSWORD = /(?<user>\/\/[^\s/:@]*:)\S*?@(?=[^\s/?#@]*(?:[\s/?#]|$))/gu
 const SECRET_NAME =
-  /password|passphrase|pwd|token|authorization|ssh_key|sslpfx|authmechanismproperties/iu
+  /password|passphrase|pwd|token|secret|api[-_]?key|authorization|ssh_key|sslpfx|authmechanismproperties/iu
 /** WARN(security): A query value runs to the next `&` or `#`: a `;` or a quote is part of it. */
 const QUERY_PARAM = /(?<key>[?&](?<name>[^\s&#=]+)=)[^\s&#]*/gu
 const AUTHORIZATION =

@@ -10,7 +10,8 @@ import { Api } from '../api'
 const FRAMES_PER_PUSH = 64
 // WARN(sync): The relay refuses a push past `PUSH_LENGTH` in packages/api-contract/machines/schemas.ts.
 const PUSH_LENGTH = 1024 * 1024
-const BATCH_WITHIN = '20 millis'
+// WARN(sync): A streamed answer pushes at most this often; with `MAX_TURNS` in desktop agent-host.ts it stays under the `PushMachineRelay` limit.
+const BATCH_WITHIN = '250 millis'
 const RELINK_AFTER = '1 second'
 const PUSH_RETRIES = 3
 const RECONNECT = Schedule.min([
@@ -88,6 +89,8 @@ export const holdLink = Effect.fn(function* holdLink({
       Effect.catchTag('MachineRefused', (refused) =>
         push([], isMachineRefusal(refused.reason) ? refused.reason : 'broken')
       ),
+      // WARN(contract): A push that never lands ends the answer at once, not after the relay's idle wait.
+      Effect.catch(() => push([], 'broken')),
       Effect.ignore
     )
   }
