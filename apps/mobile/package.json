@@ -8,7 +8,7 @@
     "bundle": "expo export --platform ios --output-dir .expo/dist",
     "beta": "npx --yes eas-cli@28 build --platform ios --profile production --auto-submit",
     "check-types": "bun check",
-    "test": "bun test"
+    "test": "bun test --isolate"
   },
   "dependencies": {
     "@clickhouse/client-web": "catalog:",
