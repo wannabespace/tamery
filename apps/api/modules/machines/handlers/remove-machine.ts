@@ -4,6 +4,7 @@ import { machineIdSchema } from '@tamery/shared/machine'
 import { Effect } from 'effect'
 
 import { Connections } from '~/modules/connections'
+import { Db } from '~/platform/db'
 
 import { Machines } from '../machines'
 import { machineEvents } from '../publishers'
@@ -22,6 +23,6 @@ export const removeMachineHandler = MachinesRpcs.toLayerHandler(
         }
         yield* machines.remove(user.id, id)
         yield* machineChanges.publish(user.id, { key: id, type: 'delete' })
-      })
+      }).pipe(Db.orDie)
   })
 )

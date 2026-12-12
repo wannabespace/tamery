@@ -7,6 +7,7 @@ import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { Effect, Schema, Stream } from 'effect'
 
 import { Db } from '~/platform/db'
+import type { DatabaseFailure } from '~/platform/db'
 
 import { idIn, syncDiff } from './sync-diff'
 
@@ -22,7 +23,9 @@ export const createSync = <
   queries: (
     db: Db['Service'],
     userId: string
-  ) => Parameters<typeof syncDiff<S['Type'], never, never>>[0]['queries']
+  ) => Parameters<
+    typeof syncDiff<S['Type'], DatabaseFailure, never>
+  >[0]['queries']
 ) => {
   const strip = Schema.decodeUnknownEffect(
     Schema.toType(Schema.mutable(Schema.Array(SyncChange(row))))
@@ -43,7 +46,7 @@ export const createSync = <
       ...newItems.map((value) => ({ type: 'insert', value })),
       ...missingIds.map((key) => ({ key, type: 'delete' })),
     ]).pipe(Effect.orDie)
-  })
+  }, Db.orDie)
 }
 
 export const createUserScopedSync = <

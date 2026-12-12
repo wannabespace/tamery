@@ -6,6 +6,8 @@ import {
 } from '@tamery/shared/errors/mcp-servers'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { McpServers } from '../mcp-servers'
 
 export const addMcpServerHandler = McpServersRpcs.toLayerHandler(
@@ -27,6 +29,6 @@ export const addMcpServerHandler = McpServersRpcs.toLayerHandler(
           return yield* new McpServersFull()
         }
         return added
-      })
+      }).pipe(Db.orDie)
   })
 )

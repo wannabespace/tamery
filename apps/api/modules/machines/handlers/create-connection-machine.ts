@@ -3,6 +3,8 @@ import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { ConnectionMachines } from '../connection-machines'
 import { toMachineId } from '../machine-id'
 import { connectionMachineEvents, changeType } from '../publishers'
@@ -29,6 +31,6 @@ export const createConnectionMachineHandler = MachinesRpcs.toLayerHandler(
           value: row,
         })
         return row
-      })
+      }).pipe(Db.orDie)
   })
 )

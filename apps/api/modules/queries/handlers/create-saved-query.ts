@@ -2,6 +2,8 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { QueriesRpcs } from '@tamery/api-contract/queries'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { Queries } from '../queries'
 
 export const createSavedQueryHandler = QueriesRpcs.toLayerHandler(
@@ -11,6 +13,6 @@ export const createSavedQueryHandler = QueriesRpcs.toLayerHandler(
     return (input) =>
       Effect.andThen(CurrentSession, ({ user }) =>
         queries.create(user.id, input)
-      )
+      ).pipe(Db.orDie)
   })
 )

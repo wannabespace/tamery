@@ -5,6 +5,7 @@ import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
 import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
 import { permissions } from '~/rpc/permissions'
 
 import { Credits } from '../credits'
@@ -44,6 +45,6 @@ export const setAutoTopUpHandler = BillingRpcs.toLayerHandler(
           return yield* new AutoTopUpNeedsCard()
         }
         return saved
-      })
+      }).pipe(Db.orDie)
   })
 )

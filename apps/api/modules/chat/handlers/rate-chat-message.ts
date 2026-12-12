@@ -36,6 +36,6 @@ export const rateChatMessageHandler = ChatRpcs.toLayerHandler(
         if (!updated) {
           return yield* new NotFound({ message: 'Chat message not found' })
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

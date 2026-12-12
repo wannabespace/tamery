@@ -3,6 +3,7 @@ import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
 import { auth } from '~/auth/auth'
+import { Db } from '~/platform/db'
 import { authApi } from '~/rpc/auth-api'
 
 import { memberEvents } from '../membership'
@@ -21,6 +22,6 @@ export const rejectWorkspaceInvitationHandler = WorkspacesRpcs.toLayerHandler(
           yield* notify.members(invitation.organizationId)
           yield* notify.invitation(invitation.email, invitation.id)
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

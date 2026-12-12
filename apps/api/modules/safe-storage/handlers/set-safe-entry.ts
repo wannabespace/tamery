@@ -3,6 +3,8 @@ import { SafeStorageRpcs } from '@tamery/api-contract/safe-storage'
 import { Conflict } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { SafeEntries } from '../safe-entries'
 
 export const setSafeEntryHandler = SafeStorageRpcs.toLayerHandler(
@@ -21,6 +23,6 @@ export const setSafeEntryHandler = SafeStorageRpcs.toLayerHandler(
               'An entry already has this name. To change its value, use Replace value in its menu.',
           })
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

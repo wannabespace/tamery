@@ -17,6 +17,6 @@ export const getAiMemoryHandler = AiRpcs.toLayerHandler(
           .from(aiMemories)
           .where(eq(aiMemories.userId, user.id))
           .pipe(Effect.map(([row]) => row?.memory ?? ''))
-      )
+      ).pipe(Db.orDie)
   })
 )

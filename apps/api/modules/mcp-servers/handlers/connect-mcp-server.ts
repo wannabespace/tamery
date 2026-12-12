@@ -2,6 +2,8 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { McpServersRpcs } from '@tamery/api-contract/mcp-servers'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { McpServers } from '../mcp-servers'
 
 export const connectMcpServerHandler = McpServersRpcs.toLayerHandler(
@@ -12,6 +14,6 @@ export const connectMcpServerHandler = McpServersRpcs.toLayerHandler(
       Effect.gen(function* connect() {
         const { user } = yield* CurrentSession
         return yield* mcpServers.connect(user.id, id)
-      })
+      }).pipe(Db.orDie)
   })
 )

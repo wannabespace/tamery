@@ -3,6 +3,7 @@ import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders, Credits } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 const VISIBLE_CHARS = 4
 
@@ -31,6 +32,6 @@ export const listAiProvidersHandler = AiRpcs.toLayerHandler(
           status:
             row.kind === 'tamery' && !tameryPays ? tameryStatus : row.status,
         }))
-      })
+      }).pipe(Db.orDie)
   })
 )

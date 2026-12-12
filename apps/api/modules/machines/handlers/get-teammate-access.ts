@@ -52,6 +52,6 @@ export const getTeammateAccessHandler = MachinesRpcs.toLayerHandler(
               : []
           ),
         }))
-      })
+      }).pipe(Db.orDie)
   })
 )

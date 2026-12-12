@@ -3,6 +3,8 @@ import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Forbidden } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { memberEvents } from '../membership'
 import { Workspaces } from '../workspaces'
 
@@ -20,6 +22,6 @@ export const renameWorkspaceHandler = WorkspacesRpcs.toLayerHandler(
           })
         }
         yield* notify.members(workspaceId)
-      })
+      }).pipe(Db.orDie)
   })
 )

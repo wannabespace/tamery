@@ -5,7 +5,7 @@
 | API layer | Effect RPC, not REST or tRPC (`api.md`). |
 | Effect | All non-UI logic, app included (`effect.md`). |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
-| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (2nd pool). Published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
+| Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `drizzle-orm/effect-postgres` on `@effect/sql-pg` (`platform/db.ts`); Better Auth keeps its own `pg` pool in `@tamery/db`. |
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |
 | Schemas | zod, except Effect code (Effect Schema). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |

@@ -58,6 +58,7 @@ export const callMcpToolHandler = ChatRpcs.toLayerHandler(
         const call = yield* persist
           .loadMessages({ chatId: input.chatId, userId: user.id })
           .pipe(
+            Db.orDie,
             Effect.map((messages) =>
               findPendingCall(messages, input.toolCallId)
             ),
@@ -83,6 +84,6 @@ export const callMcpToolHandler = ChatRpcs.toLayerHandler(
           })
         }
         return called.result
-      })
+      }).pipe(Db.orDie)
   })
 )

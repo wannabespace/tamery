@@ -40,6 +40,6 @@ export const listWorkspaceInvitationsHandler = WorkspacesRpcs.toLayerHandler(
           role: invitableRole.parse(role),
           workspaceName: organizationName,
         }))
-      })
+      }).pipe(Db.orDie)
   })
 )

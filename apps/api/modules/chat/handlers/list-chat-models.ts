@@ -10,6 +10,7 @@ import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 export const listChatModelsHandler = ChatRpcs.toLayerHandler(
   'ListChatModels',
@@ -45,6 +46,6 @@ export const listChatModelsHandler = ChatRpcs.toLayerHandler(
             }
           }),
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

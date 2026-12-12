@@ -2,6 +2,8 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { ConnectionMachines } from '../connection-machines'
 import { connectionMachineEvents } from '../publishers'
 
@@ -18,6 +20,6 @@ export const removeConnectionMachineHandler = MachinesRpcs.toLayerHandler(
           key: id,
           type: 'delete',
         })
-      })
+      }).pipe(Db.orDie)
   })
 )

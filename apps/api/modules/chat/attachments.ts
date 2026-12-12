@@ -94,6 +94,7 @@ const make = Effect.gen(function* makeAttachments() {
         where: { id: { eq: ref.chatId } },
       })
       .pipe(
+        Db.orDie,
         Effect.map((chat): Keys | null => {
           if (!chat) {
             return null

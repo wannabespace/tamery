@@ -3,6 +3,8 @@ import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Conflict } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { Machines } from '../machines'
 import { machineEvents, changeType } from '../publishers'
 
@@ -24,6 +26,6 @@ export const registerMachineHandler = MachinesRpcs.toLayerHandler(
           type: changeType(row),
           value: row,
         })
-      })
+      }).pipe(Db.orDie)
   })
 )

@@ -8,6 +8,7 @@ import { Effect, Option } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { withAbortSignal } from '~/platform/abort-signal'
+import { Db } from '~/platform/db'
 
 import { payForChat } from '../payer'
 import { ChatSession } from '../session'
@@ -54,6 +55,6 @@ export const searchWebHandler = ChatRpcs.toLayerHandler(
           return yield* new WebSearchNotSupported()
         }
         return found.value
-      })
+      }).pipe(Db.orDie)
   })
 )

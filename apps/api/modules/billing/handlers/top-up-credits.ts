@@ -62,6 +62,6 @@ export const topUpCreditsHandler = BillingRpcs.toLayerHandler(
           })
         }
         return { url: session.url }
-      })
+      }).pipe(Db.orDie)
   })
 )

@@ -3,6 +3,7 @@ import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
 import { auth } from '~/auth/auth'
+import { Db } from '~/platform/db'
 
 import { membershipChanges } from '../membership'
 
@@ -25,6 +26,6 @@ export const removeWorkspaceMemberHandler = WorkspacesRpcs.toLayerHandler(
             (removed) => [removed.member.userId, workspaceId]
           )
         )
-      )
+      ).pipe(Db.orDie)
   })
 )

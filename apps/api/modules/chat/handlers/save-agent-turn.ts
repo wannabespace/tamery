@@ -163,6 +163,6 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
             { discard: true }
           )
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

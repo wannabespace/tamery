@@ -76,6 +76,6 @@ export const resolveConnectionStringHandler = SharesRpcs.toLayerHandler(
         return input.withUserId
           ? { connectionString: resolved, userId: user.id }
           : resolved
-      })
+      }).pipe(Db.orDie)
   })
 )

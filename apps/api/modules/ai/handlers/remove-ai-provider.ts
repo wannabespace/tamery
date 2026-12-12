@@ -3,6 +3,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 export const removeAiProviderHandler = AiRpcs.toLayerHandler(
   'RemoveAiProvider',
@@ -11,6 +12,6 @@ export const removeAiProviderHandler = AiRpcs.toLayerHandler(
     return ({ id }) =>
       Effect.andThen(CurrentSession, ({ user }) =>
         Effect.asVoid(aiProviders.remove(user.id, id))
-      )
+      ).pipe(Db.orDie)
   })
 )

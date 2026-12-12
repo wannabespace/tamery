@@ -3,6 +3,7 @@ import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
 import { requirePermission } from '~/rpc/permissions'
 
 import { ChatSession } from '../session'
@@ -20,6 +21,6 @@ export const isChatRunningHandler = ChatRpcs.toLayerHandler(
           return false
         }
         return yield* chatStream.isRunning(chatId)
-      })
+      }).pipe(Db.orDie)
   })
 )

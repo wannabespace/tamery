@@ -3,6 +3,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 export const recordAgentFailureHandler = AiRpcs.toLayerHandler(
   'RecordAgentFailure',
@@ -21,6 +22,6 @@ export const recordAgentFailureHandler = AiRpcs.toLayerHandler(
           input.status,
           new Date(Math.min(input.startedAt, Date.now()))
         )
-      })
+      }).pipe(Db.orDie)
   })
 )

@@ -4,6 +4,7 @@ import { AiProvidersFull } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 import { verifyAiProvider } from '../verify-ai-provider'
 
@@ -32,6 +33,6 @@ export const addAiProviderHandler = AiRpcs.toLayerHandler(
         if (!added) {
           return yield* new AiProvidersFull()
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

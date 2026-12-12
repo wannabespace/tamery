@@ -8,6 +8,7 @@ import { Effect } from 'effect'
 import { AiUsage, Usage } from '~/modules/billing'
 import { withAbortSignal } from '~/platform/abort-signal'
 import { BackgroundWork } from '~/platform/background'
+import { Db } from '~/platform/db'
 
 import { providerFailed } from '../provider-failed'
 
@@ -45,6 +46,6 @@ export const completeQueryHandler = AiRpcs.toLayerHandler(
             AiRequestFailed.of('complete')
           )
         )
-      })
+      }).pipe(Db.orDie)
   })
 )

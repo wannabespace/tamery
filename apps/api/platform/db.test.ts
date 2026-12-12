@@ -48,12 +48,16 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
   })
 })
 
-// WARN(race): Last in the file: it ends the pool every test above uses.
-test('disposing the runtime ends the shared pool', async () => {
-  await runtime.dispose()
+test('a query inside db.transaction rolls back with it, with no tx passed', async () => {
+  const user = newUser()
+  const exit = await runtime.runPromiseExit(
+    db.transaction(() =>
+      Effect.andThen(db.insert(users).values(user), Effect.fail('rollback'))
+    )
+  )
 
-  expect([promiseDb.$client.ending, promiseDb.$client.totalCount]).toEqual([
-    true,
-    0,
-  ])
+  expect(Exit.isFailure(exit)).toBe(true)
+  expect(
+    await promiseDb.select().from(users).where(eq(users.id, user.id))
+  ).toEqual([])
 })

@@ -3,6 +3,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { auth } from '~/auth/auth'
+import { Db } from '~/platform/db'
 
 import { Sessions } from '../sessions'
 
@@ -20,6 +21,6 @@ export const revokeSessionHandler = AccountRpcs.toLayerHandler(
             await authContext.internalAdapter.deleteSession(token)
           })
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

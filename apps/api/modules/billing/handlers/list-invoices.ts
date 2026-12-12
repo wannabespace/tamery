@@ -39,6 +39,6 @@ export const listInvoicesHandler = BillingRpcs.toLayerHandler(
           status: invoice.status,
           url: invoice.hosted_invoice_url,
         }))
-      })
+      }).pipe(Db.orDie)
   })
 )

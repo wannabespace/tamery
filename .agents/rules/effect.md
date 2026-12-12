@@ -16,7 +16,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery, no side ta
 
 - A failure a caller answers is a `Schema.TaggedError` with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is, never mapped. Clients match its `_tag`, never a message.
 - A failure the module recovers itself is a `Schema.TaggedError` in its `errors.ts`.
-- Database, SDK, network failures are defects; recover via `Effect.tryPromise` or `catchDefect` (pg errors: `databaseError`).
+- SDK, network failures are defects (recover via `Effect.tryPromise`, `catchDefect`); DB ones stay typed until `Db.orDie` in the handler.
 
 ## RPC
 

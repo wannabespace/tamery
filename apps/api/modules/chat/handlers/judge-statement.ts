@@ -15,6 +15,7 @@ import { Effect, Option, Schedule } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { withAbortSignal } from '~/platform/abort-signal'
+import { Db } from '~/platform/db'
 
 import { payForChat } from '../payer'
 import { ChatPersist } from '../persist'
@@ -234,6 +235,6 @@ export const judgeStatementHandler = ChatRpcs.toLayerHandler(
           )
         )
         return Option.getOrNull(judged)
-      })
+      }).pipe(Db.orDie)
   })
 )

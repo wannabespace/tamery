@@ -3,6 +3,7 @@ import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
 import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../persist'
@@ -24,6 +25,6 @@ export const abortChatStreamHandler = ChatRpcs.toLayerHandler(
         // WARN(race): Flag first: the stopped answer's `onFinish` reads the flag to skip its paid suggestion.
         yield* persist.markStopped({ chatId, userId: user.id })
         yield* chatStream.stop(chatId)
-      })
+      }).pipe(Db.orDie)
   })
 )

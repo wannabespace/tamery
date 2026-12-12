@@ -3,6 +3,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect, Equal } from 'effect'
 
 import { AiProviders, getAiKey } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 import { verifyAiProvider } from '../verify-ai-provider'
 
@@ -41,6 +42,6 @@ export const updateAiProviderHandler = AiRpcs.toLayerHandler(
             statusAt: new Date(),
           }),
         })
-      })
+      }).pipe(Db.orDie)
   })
 )

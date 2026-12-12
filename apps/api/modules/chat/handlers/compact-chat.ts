@@ -5,6 +5,7 @@ import { InternalError } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 import { Attachments } from '../attachments'
 import { ChatCompaction } from '../compaction'
@@ -57,6 +58,6 @@ export const compactChatHandler = ChatRpcs.toLayerHandler(
             !!compacted &&
             compacted.throughMessageId !== previous?.throughMessageId
         )
-      })
+      }).pipe(Db.orDie)
   })
 )

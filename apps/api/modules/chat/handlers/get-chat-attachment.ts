@@ -3,6 +3,8 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { Attachments } from '../attachments'
 import { ChatSession } from '../session'
 
@@ -24,6 +26,6 @@ export const getChatAttachmentHandler = ChatRpcs.toLayerHandler(
           return yield* new NotFound({ message: 'Attachment not found' })
         }
         return Buffer.from(bytes).toString('base64')
-      })
+      }).pipe(Db.orDie)
   })
 )

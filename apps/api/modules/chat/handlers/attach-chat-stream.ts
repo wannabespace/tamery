@@ -72,6 +72,6 @@ export const attachChatStreamHandler = ChatRpcs.toLayerHandler(
           })
           return restarted ?? (yield* chatStream.resume(input.chatId))
         }).pipe(Effect.map(fromAnswer))
-      )
+      ).pipe(Db.orDieStream)
   })
 )

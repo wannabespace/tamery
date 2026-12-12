@@ -193,6 +193,6 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
             (yield* busy())
           )
         }).pipe(Effect.map(fromAnswer))
-      )
+      ).pipe(Db.orDieStream)
   })
 )

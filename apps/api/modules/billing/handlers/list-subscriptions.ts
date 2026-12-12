@@ -2,6 +2,8 @@ import { BillingRpcs } from '@tamery/api-contract/billing'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { Subscriptions } from '../subscription'
 
 export const listSubscriptionsHandler = BillingRpcs.toLayerHandler(
@@ -9,6 +11,8 @@ export const listSubscriptionsHandler = BillingRpcs.toLayerHandler(
   Effect.gen(function* makeListSubscriptions() {
     const subscriptions = yield* Subscriptions
     return () =>
-      Effect.andThen(CurrentSession, ({ user }) => subscriptions.list(user.id))
+      Effect.andThen(CurrentSession, ({ user }) =>
+        subscriptions.list(user.id)
+      ).pipe(Db.orDie)
   })
 )

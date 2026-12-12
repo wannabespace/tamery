@@ -26,6 +26,6 @@ export const updateChatHandler = ChatRpcs.toLayerHandler(
         if (chat) {
           yield* chatEvents.publish(user.id, { type: 'update', value: chat })
         }
-      })
+      }).pipe(Db.orDie)
   })
 )

@@ -38,6 +38,7 @@ import { SessionActivity } from '~/auth/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
 import { Emails } from '~/platform/emails'
 import { PostHog } from '~/platform/posthog'
 import { safeEqual } from '~/platform/safe-equal'
@@ -244,7 +245,7 @@ const permissionsWith = (readsAiProviders: boolean) =>
             subscription,
           })
         )
-      })
+      }).pipe(Db.orDie)
     return middleware
   })
 
@@ -274,7 +275,7 @@ const paidAiLayer = Layer.effect(
         return yield* access.aiProviders
           ? paid
           : credits.inPaidSlot(user.id, paid)
-      })
+      }).pipe(Db.orDie)
   })
 )
 

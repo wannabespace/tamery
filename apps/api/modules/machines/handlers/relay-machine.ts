@@ -2,6 +2,8 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Effect, Stream } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { MachineLinks } from '../link'
 
 export const relayMachineHandler = MachinesRpcs.toLayerHandler(
@@ -14,6 +16,6 @@ export const relayMachineHandler = MachinesRpcs.toLayerHandler(
           const { user } = yield* CurrentSession
           return links.relay(user.id, machineId, request)
         })
-      )
+      ).pipe(Db.orDieStream)
   })
 )

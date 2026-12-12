@@ -43,6 +43,6 @@ export const removeChatHandler = ChatRpcs.toLayerHandler(
           .delete(chats)
           .where(and(eq(chats.id, input.id), eq(chats.userId, user.id)))
         yield* chatEvents.publish(user.id, { key: input.id, type: 'delete' })
-      })
+      }).pipe(Db.orDie)
   })
 )

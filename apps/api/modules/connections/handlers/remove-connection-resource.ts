@@ -2,6 +2,8 @@ import { ConnectionsRpcs } from '@tamery/api-contract/connections'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
+
 import { ConnectionResources } from '../resources'
 
 export const removeConnectionResourceHandler = ConnectionsRpcs.toLayerHandler(
@@ -11,6 +13,6 @@ export const removeConnectionResourceHandler = ConnectionsRpcs.toLayerHandler(
     return ({ id }) =>
       Effect.andThen(CurrentSession, ({ user }) =>
         resources.remove(user.id, id)
-      )
+      ).pipe(Db.orDie)
   })
 )

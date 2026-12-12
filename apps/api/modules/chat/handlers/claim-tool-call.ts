@@ -5,6 +5,7 @@ import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
+import { Db } from '~/platform/db'
 import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../persist'
@@ -35,6 +36,6 @@ export const claimToolCallHandler = ChatRpcs.toLayerHandler(
           return false
         }
         return yield* chatStream.claimToolCall({ ...input, resumes: stopped })
-      })
+      }).pipe(Db.orDie)
   })
 )

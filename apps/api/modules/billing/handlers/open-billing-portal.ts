@@ -58,6 +58,6 @@ export const openBillingPortalHandler = BillingRpcs.toLayerHandler(
           })
         )
         return { url: portalSession.url }
-      })
+      }).pipe(Db.orDie)
   })
 )

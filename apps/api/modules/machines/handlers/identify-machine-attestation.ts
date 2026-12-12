@@ -23,6 +23,6 @@ export const identifyMachineAttestationHandler = MachinesRpcs.toLayerHandler(
           .from(users)
           .where(eq(users.id, userId))
         return user ?? null
-      })
+      }).pipe(Db.orDie)
   })
 )

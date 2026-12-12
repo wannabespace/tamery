@@ -7,6 +7,7 @@ import { Effect } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
 import { withAbortSignal } from '~/platform/abort-signal'
+import { Db } from '~/platform/db'
 
 import { providerFailed } from '../provider-failed'
 
@@ -44,6 +45,6 @@ export const generateFiltersHandler = AiRpcs.toLayerHandler(
             )
           )
         ).pipe(providerFailed('filters', () => AiRequestFailed.of('filters')))
-      })
+      }).pipe(Db.orDie)
   })
 )

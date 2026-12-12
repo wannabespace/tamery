@@ -3,6 +3,7 @@ import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
 export const setAiProviderEnabledHandler = AiRpcs.toLayerHandler(
   'SetAiProviderEnabled',
@@ -11,6 +12,6 @@ export const setAiProviderEnabledHandler = AiRpcs.toLayerHandler(
     return ({ enabled, id }) =>
       Effect.andThen(CurrentSession, ({ user }) =>
         Effect.asVoid(aiProviders.setEnabled(user.id, id, enabled))
-      )
+      ).pipe(Db.orDie)
   })
 )

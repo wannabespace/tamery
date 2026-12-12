@@ -20,6 +20,6 @@ export const setAiMemoryHandler = AiRpcs.toLayerHandler(
               target: aiMemories.userId,
             })
         )
-      )
+      ).pipe(Db.orDie)
   })
 )

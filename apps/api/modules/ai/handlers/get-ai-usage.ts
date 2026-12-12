@@ -33,6 +33,6 @@ export const getAiUsageHandler = AiRpcs.toLayerHandler(
           )
           .groupBy(month, aiUsageTable.ownKey)
           .orderBy(desc(month), aiUsageTable.ownKey)
-      )
+      ).pipe(Db.orDie)
   })
 )

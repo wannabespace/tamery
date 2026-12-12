@@ -306,7 +306,7 @@ const make = Effect.gen(function* makeChatTurn() {
                 })
               )
             }
-          }),
+          }, Db.orDie),
           onProviderFailed: (provider, error, status) => {
             Effect.runForkWith(services)(
               Effect.andThen(

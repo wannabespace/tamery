@@ -26,6 +26,6 @@ export const getChatCostHandler = ChatRpcs.toLayerHandler(
             )
           )
         return row?.cost ?? 0
-      })
+      }).pipe(Db.orDie)
   })
 )
