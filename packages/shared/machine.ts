@@ -6,7 +6,10 @@ import { z } from 'zod'
 import { PORTS } from './net/ports'
 
 // WARN(contract): Bump it with any change to the machine RPCs an older machine cannot serve.
-export const MACHINE_PROTOCOL = 5
+export const MACHINE_PROTOCOL = 6
+
+/** WARN(contract): The oldest machine the app still runs on; one below `MACHINE_PROTOCOL` only lacks letting teammates in. */
+export const MIN_MACHINE_PROTOCOL = 5
 
 /** WARN(security): Not `localhost`: it may resolve to `::1`, where any other process can listen. */
 export const MACHINE_URL = `http://127.0.0.1:${PORTS.MACHINE}`

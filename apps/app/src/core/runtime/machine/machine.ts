@@ -10,7 +10,7 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
-import { machineKey } from '@tamery/shared/machine'
+import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { pairMachine } from '@tamery/shared/machine-pairing'
 import { omit, silently, toError } from '@tamery/shared/utils'
@@ -194,11 +194,12 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 /** WARN(security): An address the machine lists comes first, so a machine on this computer or at its own https:// address never touches the relay. */
 const findRoute = Effect.fn(function* findRoute(
   urls: readonly string[],
-  machineId: MachineId
+  machineId: MachineId,
+  userId: string
 ) {
   const direct = yield* Effect.result(findMachineUrl(urls, machineId))
   if (Result.isSuccess(direct)) {
-    return { link: null, url: direct.success }
+    return { link: null, owner: null, url: direct.success }
   }
   const link = yield* Effect.tryPromise({
     catch: () =>
@@ -208,11 +209,21 @@ const findRoute = Effect.fn(function* findRoute(
       }),
     try: () => rpc.GetMachineLink.call({ machineId }),
   })
-  if (!link) {
+  const owner =
+    link && link.ownerId !== userId
+      ? { id: link.ownerId, name: link.ownerName }
+      : null
+  if (owner && !link?.publicKey) {
+    return yield* new PairingFailed({
+      message: 'Its owner’s computer is offline.',
+    })
+  }
+  if (!link?.publicKey) {
     return yield* Effect.fail(direct.failure)
   }
   return {
     link: { key: link.publicKey, machineId },
+    owner,
     url: machineLink.origin(machineId),
   }
 })
@@ -277,7 +288,8 @@ export const machine = {
     connectionString: string
     found: string
   }) {
-    const pairing = getMachineRoute(input.connectionId)?.pairing
+    const route = getMachineRoute(input.connectionId)
+    const pairing = route?.isTeammate ? null : route?.pairing
     const kept =
       !!pairing && (yield* getPairedClient(pairing).KeepFoundPassword(input))
     if (!kept) {
@@ -300,7 +312,7 @@ export const machine = {
         message: 'Sign in to connect a machine.',
       })
     }
-    const { link, url } = yield* findRoute(urls, machineId)
+    const { link, owner, url } = yield* findRoute(urls, machineId, user.id)
     const { info, ...paired } = yield* pairMachine({
       attest: (attestation) =>
         Effect.tryPromise({
@@ -310,24 +322,26 @@ export const machine = {
       calls: machineCalls({ link, secret: null, url }),
       confirmCode: (question) =>
         Effect.promise(() => machinePairingCodes.confirm(question)),
+      identify: (attestation) =>
+        Effect.tryPromise({
+          catch: toError,
+          try: () => rpc.IdentifyMachineAttestation.call(attestation),
+        }),
       label: formatBrowserName(navigator.userAgent),
       link,
       machineId,
       onCode,
+      owner,
       revoke: (secret) => machineCalls({ link, secret, url }).UnpairBrowser(),
       url,
       userId: user.id,
-      verify: (attestation) =>
-        Effect.tryPromise({
-          catch: toError,
-          try: () => rpc.VerifyMachineAttestation.call(attestation),
-        }),
     })
     const pairing: MachinePairing = {
       ...paired,
       ...(link && { linkKey: link.key }),
+      ...(owner && { teammateOf: owner.name }),
       machineId,
-      name: info.name,
+      name: owner ? `${owner.name}’s computer` : info.name,
       url,
     }
     const replaced = machinePairings.get()[info.id]
@@ -350,7 +364,8 @@ export const machine = {
     return pairing
   }),
   saveSecrets: Effect.fn(function* saveSecrets(connectionId: string) {
-    const pairing = getMachineRoute(connectionId)?.pairing
+    const route = getMachineRoute(connectionId)
+    const pairing = route?.isTeammate ? null : route?.pairing
     const connectionString =
       pairing && (yield* getCompleteString(connectionId, true))
     if (!(pairing && connectionString)) {
@@ -363,6 +378,37 @@ export const machine = {
     })
     posthog.capture('machine_secrets_saved')
     return true
+  }),
+  /** WARN(security): The machine's own list bounds what teammates run there, so it changes before the synced route does. */
+  shareConnection: Effect.fn(function* shareConnection({
+    connectionId,
+    machineId,
+    shared,
+  }: {
+    connectionId: string
+    machineId: MachineId
+    shared: boolean
+  }) {
+    if (window.electron && machineId === getThisMachineId()) {
+      const { share } = window.electron.machine
+      return yield* Effect.tryPromise({
+        catch: toError,
+        try: () => share({ connectionId, shared }),
+      })
+    }
+    const pairing = machinePairings.get()[machineId]
+    if (!pairing) {
+      return yield* new PairingFailed({
+        message: 'Connect this app to that machine first.',
+      })
+    }
+    const info = yield* ensureConnected(pairing)
+    if (shared && info.protocol < MACHINE_PROTOCOL) {
+      return yield* new PairingFailed({
+        message: 'Update the machine on that computer to let teammates use it.',
+      })
+    }
+    yield* getPairedClient(pairing).ShareConnection({ connectionId, shared })
   }),
   /** WARN(security): Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,

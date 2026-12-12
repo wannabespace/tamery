@@ -31,7 +31,12 @@ export const ConnectionError = (props: ErrorComponentProps) => {
     return <MachineFailure error={props.error} retry={retry} />
   }
   if (props.error instanceof MachineNotPairedError) {
-    return <MachineNotPaired route={props.error.route} />
+    return (
+      <MachineNotPaired
+        connectionId={props.error.connectionId}
+        route={props.error.route}
+      />
+    )
   }
   if (props.error instanceof UnconfirmedConnectionError) {
     return <MachineUnconfirmed error={props.error} retry={retry} />

@@ -194,8 +194,9 @@ const SESSION_COMMANDS = new Set([
   'WAITFOR',
 ])
 
+// WARN(security): Also what reads the database server's files, changes its settings or reaches its network: a viewer sharing a machine passes only this check.
 const SIDE_EFFECT_FUNCTION =
-  /^(?:DBLINK\w*|GET_LOCK|LO_EXPORT|OPEN(?:DATASOURCE|QUERY|ROWSET)|PG_(?:CANCEL|TERMINATE)_BACKEND|PG_(?:TRY_)?ADVISORY_LOCK(?:_SHARED)?|PG_FILE_(?:RENAME|UNLINK|WRITE))$/u
+  /^(?:AZUREBLOBSTORAGE|DBLINK\w*|EXECUTABLE|FILE|GET_LOCK|HDFS\w*|JDBC|LO_(?:EXPORT|IMPORT)|LOAD_FILE|ODBC|OPEN(?:DATASOURCE|QUERY|ROWSET)|PG_(?:CANCEL|TERMINATE)_BACKEND|PG_(?:TRY_)?ADVISORY_LOCK(?:_SHARED)?|PG_FILE_(?:RENAME|UNLINK|WRITE)|PG_LS_\w+|PG_NOTIFY|PG_READ_(?:BINARY_)?FILE|PG_RELOAD_CONF|PG_ROTATE_LOGFILE|PG_STAT_FILE|REMOTE(?:SECURE)?|S3\w*|SET_CONFIG|URL|XP_\w+)$/u
 
 export const readsOnly = (text: string, dialect: DialectSpec) => {
   const { tokens } = tokenize(text, dialect)

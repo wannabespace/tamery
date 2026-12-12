@@ -104,6 +104,7 @@ const { dialects } = await import('./index')
 
 const paired: MachineRoute = {
   asks: null,
+  isTeammate: false,
   machineId: pairing.machineId,
   name: pairing.name,
   pairing,

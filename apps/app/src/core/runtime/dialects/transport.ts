@@ -70,8 +70,11 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
       draft: !connectionId,
     })
 
-    if (machineRoute && !machineRoute.pairing) {
-      return yield* new MachineNotPairedError({ route: machineRoute })
+    if (connectionId && machineRoute && !machineRoute.pairing) {
+      return yield* new MachineNotPairedError({
+        connectionId,
+        route: machineRoute,
+      })
     }
 
     if (!config.canSend) {

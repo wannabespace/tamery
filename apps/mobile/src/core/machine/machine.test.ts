@@ -6,7 +6,11 @@ import {
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
 import type { MachineId } from '@tamery/shared/machine'
-import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
+import {
+  MACHINE_PROTOCOL,
+  machineKey,
+  MIN_MACHINE_PROTOCOL,
+} from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { Effect, Layer, RcMap, Result } from 'effect'
 
@@ -110,7 +114,7 @@ const layers = Layer.mergeAll(
   Layer.succeed(ApiClient, {
     AttestMachine: () => Effect.void,
     GetMachineLink: () => Effect.succeed({ publicKey: KEY }),
-    VerifyMachineAttestation: () => Effect.succeed(true),
+    IdentifyMachineAttestation: () => Effect.succeed({ id: 'u1' }),
   } as never)
 )
 
@@ -154,7 +158,7 @@ test('a machine that cannot prove the pairing is unreachable, and one that forgo
 
 test('a machine below the protocol minimum is outdated, and proven ones are connected', async () => {
   expect(await status()).toEqual({ state: 'connected' })
-  machineSide.protocol = MACHINE_PROTOCOL - 1
+  machineSide.protocol = MIN_MACHINE_PROTOCOL - 1
   expect(await status()).toEqual({ state: 'outdated' })
   expect(captured).toContainEqual(['machine_outdated', undefined])
 })
@@ -188,7 +192,7 @@ test.each([
 )
 
 test('disconnecting revokes on the machine first, even one below the protocol minimum', async () => {
-  machineSide.protocol = MACHINE_PROTOCOL - 1
+  machineSide.protocol = MIN_MACHINE_PROTOCOL - 1
   const result = await run(machine.disconnect(pairing))
   expect(result).toEqual(Result.succeed(true))
   expect(machineSide.unpaired).toEqual([SECRET])
@@ -232,7 +236,7 @@ test('a pairing is kept once Tamery vouches and the user confirms the code', asy
 
 test('a machine below the protocol minimum is revoked before anything is kept', async () => {
   machinePairings.set({})
-  machineSide.protocol = MACHINE_PROTOCOL - 1
+  machineSide.protocol = MIN_MACHINE_PROTOCOL - 1
   const result = await pair()
   expect(Result.isFailure(result)).toBe(true)
   expect(String(Result.isFailure(result) && result.failure.message)).toContain(

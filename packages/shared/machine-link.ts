@@ -33,6 +33,7 @@ export const LINK_VERSION = 1
 const PROTOCOL = utf8ToBytes(`tamery machine link ${LINK_VERSION}`)
 const PAIRING = utf8ToBytes(`tamery machine pairing ${LINK_VERSION}`)
 const COMMITMENT = utf8ToBytes(`tamery pairing commitment ${LINK_VERSION}`)
+const ATTESTED = utf8ToBytes(`tamery pairing attestation ${LINK_VERSION}`)
 const KEY_LENGTH = 32
 const NONCE_LENGTH = 24
 const REQUEST_LENGTH = 4 * 1024 * 1024
@@ -221,7 +222,33 @@ const withoutHopHeaders = (headers: Iterable<readonly [string, string]>) =>
     value,
   ]).filter(([name]) => !STRIPPED_HEADERS.has(name.toLowerCase()))
 
+interface PairingTranscript {
+  browserNonce: string
+  machineId: string
+  machineKey: string
+  machineNonce: string
+}
+
+const transcriptBytes = (transcript: PairingTranscript) =>
+  concatBytes(
+    utf8ToBytes(transcript.browserNonce),
+    utf8ToBytes(transcript.machineNonce),
+    keyBytes(transcript.machineKey),
+    utf8ToBytes(transcript.machineId)
+  )
+
 export const machineLink = {
+  /** WARN(security): What each side attests over the link: a swapped key changes it, so Tamery confirms no teammate, who never sees a code, through a relay's key. */
+  attestedNonce: (transcript: PairingTranscript, nonce: string) =>
+    bytesToHex(
+      hkdf(
+        sha256,
+        concatBytes(transcriptBytes(transcript), utf8ToBytes(nonce)),
+        undefined,
+        ATTESTED,
+        32
+      )
+    ),
   /** WARN(security): A hash of the browser's nonce: the machine sends its own only after this, so a relay cannot steer the code to match. */
   commitment: (browserNonce: string) =>
     bytesToHex(sha256(concatBytes(COMMITMENT, utf8ToBytes(browserNonce)))),
@@ -232,25 +259,9 @@ export const machineLink = {
   },
   origin: (machineId: string) => `tamery-link://${machineId}`,
   /** WARN(security): Both sides show it; it binds both nonces, the machine's key as each side sees it and the machine id, so a swapped key gives another code. */
-  pairingCode: (input: {
-    browserNonce: string
-    machineId: string
-    machineKey: string
-    machineNonce: string
-  }) =>
+  pairingCode: (transcript: PairingTranscript) =>
     challenge.getLinkCode(
-      hkdf(
-        sha256,
-        concatBytes(
-          utf8ToBytes(input.browserNonce),
-          utf8ToBytes(input.machineNonce),
-          keyBytes(input.machineKey),
-          utf8ToBytes(input.machineId)
-        ),
-        undefined,
-        PAIRING,
-        64
-      )
+      hkdf(sha256, transcriptBytes(transcript), undefined, PAIRING, 64)
     ),
 }
 

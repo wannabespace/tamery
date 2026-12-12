@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import { challenge } from './auth/challenge'
 import { PairingFailed } from './errors/machine'
 import type { MachineId } from './machine'
-import { MACHINE_PROTOCOL, machineKey } from './machine'
+import { machineKey, MIN_MACHINE_PROTOCOL } from './machine'
 import { machineLink } from './machine-link'
 
 export interface MachineLinkTarget {
@@ -48,10 +48,10 @@ export const readHello = (
   if (proof !== machineKey.proof(machineKey.hash(secret), nonce)) {
     return 'unproven'
   }
-  return protocol >= MACHINE_PROTOCOL ? 'connected' : 'outdated'
+  return protocol >= MIN_MACHINE_PROTOCOL ? 'connected' : 'outdated'
 }
 
-/** WARN(security): Over the link the code binds the key this pairing pins, so a key the relay swapped shows another code than the machine's. */
+/** WARN(security): Over the link the code and both attestations bind the key this pairing pins, so a key the relay swapped shows another code and fails Tamery's check. */
 export const pairMachine = Effect.fn(function* pairMachine<
   Info extends { readonly id: string; readonly name: string },
   E,
@@ -61,14 +61,15 @@ export const pairMachine = Effect.fn(function* pairMachine<
   attest,
   calls,
   confirmCode,
+  identify,
   label,
   link,
   machineId,
   onCode,
+  owner,
   revoke,
   url,
   userId,
-  verify,
 }: {
   attest: (attestation: Attestation) => Effect.Effect<unknown, TE>
   calls: PairingCalls<Info, E, R>
@@ -76,31 +77,41 @@ export const pairMachine = Effect.fn(function* pairMachine<
     code: string
     name: string
   }) => Effect.Effect<boolean>
+  identify: (
+    attestation: Attestation
+  ) => Effect.Effect<{ readonly id: string } | null, TE>
   label: string
   link: MachineLinkTarget | null
   machineId: MachineId
   onCode: (code: string) => void
+  owner: { readonly id: string } | null
   revoke: (secret: string) => Effect.Effect<unknown, unknown, R>
   url: string
   userId: string
-  verify: (attestation: Attestation) => Effect.Effect<boolean, TE>
 }) {
   const browserNonce = machineKey.nonce()
   // WARN(security): Over the link the code takes its own nonce, which Tamery never sees, so the relay learns it only once the machine's nonce is fixed.
   const codeNonce = machineKey.nonce()
-  const code = link
-    ? machineLink.pairingCode({
+  const transcript = link
+    ? {
         browserNonce: codeNonce,
         machineId,
         machineKey: link.key,
         machineNonce: (yield* calls.OfferPairing({
           commitment: machineLink.commitment(codeNonce),
         })).machineNonce,
-      })
+      }
+    : null
+  const bind = (attested: string) =>
+    transcript ? machineLink.attestedNonce(transcript, attested) : attested
+  const code = transcript
+    ? machineLink.pairingCode(transcript)
     : challenge.getUserCode(browserNonce)
-  onCode(code)
+  if (!owner) {
+    onCode(code)
+  }
   // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
-  yield* attest({ nonce: browserNonce, origin: url })
+  yield* attest({ nonce: bind(browserNonce), origin: url })
   const nonce = machineKey.nonce()
   const paired = yield* calls.PairBrowser({
     browserNonce,
@@ -116,15 +127,19 @@ export const pairMachine = Effect.fn(function* pairMachine<
         message: 'Another machine answered than the one you picked.',
       })
     }
+    const attester = yield* identify({ nonce: bind(nonce), origin: url })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
-    if (!(yield* verify({ nonce, origin: url }))) {
+    if (attester?.id !== (owner?.id ?? userId)) {
       return yield* new PairingFailed({
-        message:
-          'This machine is not signed in to your Tamery account, or answered from another address.',
+        message: owner
+          ? 'This computer is not signed in to its owner’s Tamery account.'
+          : 'This machine is not signed in to your Tamery account, or answered from another address.',
       })
     }
     const confirmed =
-      !link || (yield* confirmCode({ code, name: paired.info.name }))
+      !link ||
+      owner !== null ||
+      (yield* confirmCode({ code, name: paired.info.name }))
     if (!confirmed) {
       return yield* new PairingFailed({
         message:

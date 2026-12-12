@@ -6,11 +6,9 @@ import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import type { ResultSet } from '@tamery/connection/queries'
 import { NO_ROW_COUNT } from '@tamery/connection/queries'
 import { Executor } from '@tamery/connection/queries/executor'
-import { readsOnly as mongoReadsOnly } from '@tamery/mongo/effects'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
+import { getDialect } from '@tamery/shared/enums/connection-type'
 import { NotFound } from '@tamery/shared/errors/http'
-import { dialects, readsOnly as sqlReadsOnly } from '@tamery/sql'
 import { csvFormatRow } from 'd3-dsv'
 import { Effect, Exit, Predicate, Result } from 'effect'
 
@@ -19,6 +17,7 @@ import { Api } from '../api'
 import { NeedsTerminal, NotAllowed, queryFailed, UsageError } from '../errors'
 import { Connections } from '../machine/connections'
 import { printable } from '../machine/printable'
+import { readsOnly } from '../machine/reads-only'
 import { enableSshTunnels } from '../machine/ssh'
 import { askInTerminal } from '../machine/terminal-question'
 import { paint } from '../paint'
@@ -114,11 +113,7 @@ const run = Effect.fn(function* run({
   write: boolean
 }) {
   const executor = yield* Executor
-  const readOnly =
-    write ||
-    (isSqlDialect(dialect)
-      ? sqlReadsOnly(sql, dialects[dialect])
-      : mongoReadsOnly(sql))
+  const readOnly = write || readsOnly(dialect, sql)
   if (!readOnly) {
     return yield* new UsageError({
       message: `Without ${paint.flag('--write')}, one read-only statement runs at a time, such as SELECT, SHOW, EXPLAIN, or a MongoDB find or aggregate.`,

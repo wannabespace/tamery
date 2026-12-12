@@ -7,7 +7,13 @@ import { Auth, RateLimit, UserRateLimit } from '../middleware'
 
 export const GetMachineLink = makeRpc('GetMachineLink', {
   payload: { machineId: Uuid7 },
-  success: Schema.NullOr(Schema.Struct({ publicKey: LinkKey })),
+  success: Schema.NullOr(
+    Schema.Struct({
+      ownerId: Schema.String,
+      ownerName: Schema.String,
+      publicKey: Schema.NullOr(LinkKey),
+    })
+  ),
 })
   .middleware(UserRateLimit)
   .middleware(Auth)

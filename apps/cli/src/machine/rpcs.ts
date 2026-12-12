@@ -27,10 +27,9 @@ import { Schema, SchemaTransformation } from 'effect'
 import { RpcGroup } from 'effect/rpc'
 
 import { Paired, Unexpected } from './middleware'
-import { printable } from './printable'
+import { MAX_LABEL_LENGTH, printable } from './printable'
 
 const HEX_64 = /^[\dA-Fa-f]{64}$/u
-const MAX_LABEL_LENGTH = 100
 
 const Nonce = Schema.String.check(Schema.isPattern(HEX_64))
 const ConnectionString = Schema.String.check(Schema.isMinLength(1))
@@ -65,7 +64,7 @@ export const OfferPairing = makeRpc('OfferPairing', {
 
 /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
 export const PairBrowser = makeRpc('PairBrowser', {
-  error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
+  error: Schema.Union([NotAttested, NotFound, OtherAccount, PairingDeclined]),
   payload: {
     browserNonce: Nonce,
     /** WARN(security): Over the link the code's nonce is never `browserNonce`, which Tamery sees when the browser attests it. */
@@ -99,6 +98,10 @@ export const TrustHostKey = makeRpc('TrustHostKey', {
 }).middleware(Paired)
 
 export const UnpairBrowser = makeRpc('UnpairBrowser', {}).middleware(Paired)
+
+export const ShareConnection = makeRpc('ShareConnection', {
+  payload: { connectionId: Uuid7, shared: Schema.Boolean },
+}).middleware(Paired)
 
 export const FindLocalDatabases = makeRpc('FindLocalDatabases', {
   success: Schema.Array(
@@ -160,6 +163,23 @@ export const RunMachineAgent = makeRpc('RunMachineAgent', {
   success: RemoteAgentItemSchema,
 }).middleware(Paired)
 
+const QueryRpcs = makeQueryRpcs(
+  Schema.Union([
+    BadRequest,
+    NeedsSecrets,
+    NotFound,
+    Unconfirmed,
+    UnknownHostKey,
+    ...VaultErrors,
+  ])
+).middleware(Paired)
+
+/** WARN(security): All a teammate's browser may call; which connections it runs is checked per call. */
+export const TEAMMATE_RPCS: ReadonlySet<string> = new Set([
+  ...QueryRpcs.requests.keys(),
+  UnpairBrowser._tag,
+])
+
 export const MachineRpcs = RpcGroup.make(
   GreetMachine,
   OfferPairing,
@@ -167,6 +187,7 @@ export const MachineRpcs = RpcGroup.make(
   SaveSecrets,
   TrustHostKey,
   UnpairBrowser,
+  ShareConnection,
   FindLocalDatabases,
   KeepFoundPassword,
   ListLocalSkills,
@@ -175,16 +196,5 @@ export const MachineRpcs = RpcGroup.make(
   ListMachineAgents,
   RunMachineAgent
 )
-  .merge(
-    makeQueryRpcs(
-      Schema.Union([
-        BadRequest,
-        NeedsSecrets,
-        NotFound,
-        Unconfirmed,
-        UnknownHostKey,
-        ...VaultErrors,
-      ])
-    ).middleware(Paired)
-  )
+  .merge(QueryRpcs)
   .middleware(Unexpected)

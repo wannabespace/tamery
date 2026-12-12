@@ -44,7 +44,12 @@ export const proxyHandlers = ProxyRpcs.toLayer(
           if ('connectionString' in input) {
             const ownerId = yield* authenticate()
             yield* assertReachable(input.connectionString)
-            return { connectionString: input.connectionString, ownerId }
+            return {
+              connectionString: input.connectionString,
+              guardWrite: null,
+              ownerId,
+              recheck: null,
+            }
           }
           const { connectionString, userId } = yield* resolveConnection(
             'connectionId' in input
@@ -52,9 +57,14 @@ export const proxyHandlers = ProxyRpcs.toLayer(
               : { resourceId: input.resourceId }
           )
           yield* assertReachable(connectionString)
-          return { connectionString, ownerId: userId }
+          return {
+            connectionString,
+            guardWrite: null,
+            ownerId: userId,
+            recheck: null,
+          }
         }),
-        owner: authenticate(),
+        owner: Effect.map(authenticate(), (id) => ({ id, rechecked: false })),
       }),
       CheckShare: ({ dialect, resourceId, ...view }) =>
         Effect.gen(function* checkShare() {

@@ -3,7 +3,7 @@ import { PairingFailed } from '@tamery/shared/errors/machine'
 import type { MachineId } from '@tamery/shared/machine'
 import {
   MACHINE_INSTALL_COMMANDS,
-  MACHINE_PROTOCOL,
+  MIN_MACHINE_PROTOCOL,
 } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { pairMachine } from '@tamery/shared/machine-pairing'
@@ -101,7 +101,7 @@ export const machine = {
           })
       )
     )
-    if (!listed) {
+    if (!listed?.publicKey) {
       return yield* new PairingFailed({
         message:
           'This iPhone reaches a machine only through Tamery. Update Tamery on that computer and keep it open, then try again.',
@@ -123,14 +123,15 @@ export const machine = {
           ),
       },
       confirmCode,
+      identify: (attestation) => api.IdentifyMachineAttestation(attestation),
       label: 'Tamery on iPhone',
       link,
       machineId,
       onCode,
+      owner: null,
       revoke: revokeIssued,
       url: machineLink.origin(machineId),
       userId: user.id,
-      verify: (attestation) => api.VerifyMachineAttestation(attestation),
     })
     const pairing: MachinePairing = {
       ...paired,
@@ -139,7 +140,7 @@ export const machine = {
       name: info.name,
     }
     yield* Effect.gen(function* keepPairing() {
-      if (info.protocol < MACHINE_PROTOCOL) {
+      if (info.protocol < MIN_MACHINE_PROTOCOL) {
         return yield* new PairingFailed({
           message: `${info.name} runs an older Tamery. Update it there with \`${MACHINE_INSTALL_COMMANDS[info.installer]}\`, then connect again.`,
         })

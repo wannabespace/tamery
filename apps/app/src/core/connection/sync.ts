@@ -79,11 +79,17 @@ export const createConnectionsCollection = (
                 )
               )
             ),
-          update: (_id, _changes, row) =>
+          // WARN(security): The route goes only when changed: the server refuses one naming another member's machine, which would undo an unrelated edit.
+          update: (_id, changes, row) =>
             prepareConnectionToCloud(strings, row).pipe(
-              Effect.andThen((connection) =>
+              Effect.andThen(({ workspaceMachineId, ...connection }) =>
                 Effect.andThen(ApiClient, (api) =>
-                  api.UpdateConnection(connection)
+                  api.UpdateConnection({
+                    ...connection,
+                    ...('workspaceMachineId' in changes && {
+                      workspaceMachineId,
+                    }),
+                  })
                 )
               )
             ),

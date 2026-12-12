@@ -19,6 +19,7 @@ import type { ListedMachine } from './machine-row'
 import { MachineRow } from './machine-row'
 import { ThisComputerRow } from './this-computer'
 import { ThisComputerAddress } from './this-computer-address'
+import { ThisComputerTeammates } from './this-computer-teammates'
 
 export const MachineSettings = () => {
   const ownId = useThisMachineId()
@@ -79,6 +80,7 @@ export const MachineSettings = () => {
           {window.electron && <ThisComputerAddress />}
         </SettingsDisclosure>
       </SettingsGroup>
+      {window.electron && <ThisComputerTeammates />}
       <InstallMachine />
     </>
   )

@@ -6,6 +6,7 @@ import * as d from 'drizzle-orm/pg-core'
 import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
 import { users, workspaces } from './auth'
+import { machines } from './machines'
 
 export const connectionType = d.pgEnum('connection_type', ConnectionType)
 
@@ -26,6 +27,9 @@ export const connections = d.snakeCase.table(
     syncType: syncType().notNull(),
     type: connectionType().notNull(),
     userId: d.uuid().references(() => users.id, { onDelete: 'set null' }),
+    workspaceMachineId: d
+      .uuid()
+      .references(() => machines.id, { onDelete: 'set null' }),
     workspaceId: d
       .uuid()
       .references(() => workspaces.id, { onDelete: 'cascade' })
@@ -34,6 +38,7 @@ export const connections = d.snakeCase.table(
   (t) => [
     d.index('connections_workspaceId_idx').on(t.workspaceId),
     d.index().on(t.userId),
+    d.index().on(t.workspaceMachineId),
   ]
 )
 

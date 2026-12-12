@@ -2,6 +2,7 @@ import { Context, Effect, Layer } from 'effect'
 
 import { machineIdentity } from './machine/identity'
 import { pairings } from './machine/pairings'
+import { sharedConnections } from './machine/shared-connections'
 import type { VaultAccount } from './vault'
 import { Vault } from './vault'
 
@@ -10,6 +11,8 @@ const make = Effect.gen(function* makeLocalAccount() {
   const reset = Effect.gen(function* resetLocalAccount() {
     yield* vault.reset
     pairings.reset()
+    sharedConnections.reset()
+    pairings.resetTeammates()
     machineIdentity.reset()
   })
   return {

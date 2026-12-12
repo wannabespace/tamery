@@ -84,7 +84,8 @@ const resolveFlags = (
   return {
     connectionStringMissing:
       connection?.syncType === SyncType.CloudWithoutConnectionString &&
-      !connectionString,
+      !connectionString &&
+      !options.machine?.isTeammate,
     isCloudOnDesktop: !!window.electron && options.runsOn === CLOUD,
     isInternal: !!connectionString?.isInternal,
     isThisComputer: options.runsOn === THIS_COMPUTER,
@@ -97,10 +98,8 @@ const resolveFlags = (
   }
 }
 
-const machineConfig = (
-  { asks, name, pairing }: MachineRoute,
-  draft: boolean
-): FetchingConfig => {
+const machineConfig = (route: MachineRoute, draft: boolean): FetchingConfig => {
+  const { asks, name, pairing } = route
   if (draft) {
     return blocked(
       'machine',
@@ -108,7 +107,7 @@ const machineConfig = (
     )
   }
   if (!pairing) {
-    return blocked('machine', getNotPairedMessage(name))
+    return blocked('machine', getNotPairedMessage(route))
   }
   if (asks === ALL_SECRET_FIELDS) {
     return blocked('waiting-for-details', REASONS.connectionStringNotStored)

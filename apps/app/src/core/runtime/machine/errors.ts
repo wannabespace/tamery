@@ -13,6 +13,7 @@ export type MachineTrouble =
   | { reason: 'denied' | 'stopped'; state: 'unreachable' }
 
 export class MachineError extends Data.TaggedError('MachineError')<{
+  isTeammate: boolean
   machineName: string
   message: string
   status: MachineTrouble
@@ -20,9 +21,9 @@ export class MachineError extends Data.TaggedError('MachineError')<{
 
 export class MachineNotPairedError extends Data.TaggedError(
   'MachineNotPairedError'
-)<{ route: MachineRoute }> {
+)<{ connectionId: string; route: MachineRoute }> {
   override get message() {
-    return getNotPairedMessage(this.route.name)
+    return getNotPairedMessage(this.route)
   }
 }
 

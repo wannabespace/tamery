@@ -38,21 +38,35 @@ const THIS_COMPUTER_PLACE = {
   label: 'This computer',
 }
 
+export const THIS_COMPUTER_OPTION: RunsOnOption = {
+  ...THIS_COMPUTER_PLACE,
+  value: THIS_COMPUTER,
+}
+
 export const useRunsOnOptions = (
   runsOn: RunsOn,
-  isReachableFromWeb: boolean
+  isReachableFromWeb: boolean,
+  connectionId: string | null
 ): RunsOnOption[] => {
   const pairings = useSubscription(machinePairings)
   const ownId = useThisMachineId()
   const machines = useMachines().filter(({ id }) => id !== ownId)
-  const route = useMachineRouteById(runsOn)
+  const route = useMachineRouteById(runsOn, connectionId)
+  if (route?.isTeammate) {
+    return [
+      {
+        description: 'Its owner lets teammates run it there.',
+        icon: ComputerIcon,
+        label: route.name,
+        value: route.machineId,
+      },
+    ]
+  }
   const isRemoved =
     !!route && !machines.some(({ id }) => id === route.machineId)
   const offersCloud = !window.electron || isReachableFromWeb || runsOn === CLOUD
   const options = [
-    ...(window.electron
-      ? [{ ...THIS_COMPUTER_PLACE, value: THIS_COMPUTER }]
-      : []),
+    ...(window.electron ? [THIS_COMPUTER_OPTION] : []),
     ...(offersCloud ? [{ ...CLOUD_PLACE, value: CLOUD }] : []),
     ...machines.map(({ id, name }) => ({
       description: pairings[id]
@@ -79,7 +93,8 @@ export const useRunsOnOptions = (
 export const useConnectionRunsOnOptions = (connectionId: string | null) =>
   useRunsOnOptions(
     useConnectionRunsOn(connectionId),
-    useIsReachableFromWeb(connectionId)
+    useIsReachableFromWeb(connectionId),
+    connectionId
   )
 
 export const pickRunsOn = (connectionId: string, runsOn: RunsOn) => {
@@ -90,7 +105,7 @@ export const pickRunsOn = (connectionId: string, runsOn: RunsOn) => {
 export const useRunsOnMenu = (connectionId: string): AppMenuNode | null => {
   const runsOn = useConnectionRunsOn(connectionId)
   const options = useConnectionRunsOnOptions(connectionId)
-  const route = useMachineRouteById(runsOn)
+  const route = useMachineRouteById(runsOn, connectionId)
   if (options.length === 0) {
     return null
   }
