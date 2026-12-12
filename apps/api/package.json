@@ -39,7 +39,7 @@
     "better-auth": "catalog:",
     "better-auth-harmony": "catalog:",
     "date-fns": "catalog:",
-    "drizzle-effect": "workspace:*",
+    "drizzle-effect": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "hono": "catalog:",
