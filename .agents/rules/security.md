@@ -38,7 +38,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out revoke the secret first (`machine.unpair`).
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
-- Pair at a listed machine whose `hello` `id` matches at `http://127.0.0.1` (not `localhost`), else over the link; a stored pairing at any other address is forgotten unseen: `info.id` checked, owner confirms the code; teammates' attestations bind the transcript.
+- Pair at a listed machine whose `hello` `id` matches at `http://127.0.0.1` (not `localhost`), else over the link: `info.id` checked, owner confirms the code; teammates' attestations bind the transcript. Other stored pairings are revoked only at their address (never an unpinned link), then forgotten.
 - **A pairing is stored only after Tamery vouches**: each side attests a nonce with its own sign-in, kept only if Tamery confirms the expected user and origin.
 - **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials and refuse redirects. Below `MIN_MACHINE_PROTOCOL` a machine is refused. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines or the route: a pairing is a credential, never a route.

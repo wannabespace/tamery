@@ -61,6 +61,16 @@ describe('commands', () => {
     expect(output).toContain('--port must be a number from 1 to 65535.')
   })
 
+  test.each([
+    [['--public-url', 'https://mac.example.com']],
+    [['--public-url=https://mac.example.com']],
+  ])('the removed --public-url fails naming itself (%p)', (args) => {
+    const { exitCode, output } = tamery('machine', ...args)
+    expect(exitCode).toBe(1)
+    expect(output).toContain('--public-url was removed')
+    expect(tamery('machine', '--help').output).not.toContain('--public-url')
+  })
+
   test('a command group without a subcommand prints its help', () => {
     const { exitCode, output } = tamery('connection')
     expect(exitCode).toBe(0)

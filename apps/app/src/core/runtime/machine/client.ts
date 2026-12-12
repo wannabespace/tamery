@@ -106,7 +106,7 @@ const makeMachineClient = Effect.fn(function* makeMachineClient({
   const requestInit: RequestInit & { targetAddressSpace?: 'loopback' } = {
     credentials: 'omit',
     redirect: 'error',
-    ...(!link && { targetAddressSpace: 'loopback' }),
+    ...(isLoopbackUrl(url) && { targetAddressSpace: 'loopback' }),
   }
   const throughMain =
     machineFetch &&

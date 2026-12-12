@@ -76,7 +76,9 @@ export const printHelp = async <T extends ArgsDef>(command: CommandDef<T>) => {
         ? [{ description, label: required === false ? `[${arg}]` : `<${arg}>` }]
         : []
   )
-  const flags = args.filter(([, { type }]) => type !== 'positional')
+  const flags = args.filter(
+    ([, { description, type }]) => type !== 'positional' && description
+  )
   const options: Row[] = [
     ...flags.map(([option, arg]) => {
       const valueHint =

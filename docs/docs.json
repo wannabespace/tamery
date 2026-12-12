@@ -57,5 +57,11 @@
         ]
       }
     ]
-  }
+  },
+  "redirects": [
+    {
+      "source": "/cli/remote",
+      "destination": "/connections/security#how-your-devices-reach-a-machine"
+    }
+  ]
 }

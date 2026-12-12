@@ -16,7 +16,7 @@ export const connectMachineMutation = (
     'machine_paired',
     (_onCode: (code: string) => void, pairing) => ({
       teammate: !!pairing?.teammateOf,
-      transport: pairing?.linkKey ? 'link' : 'address',
+      ...(pairing && { transport: pairing.linkKey ? 'link' : 'loopback' }),
     }),
     {
       mutationFn: (onCode: (code: string) => void) =>

@@ -50,6 +50,8 @@ const KEY_BYTES = 32
 const store = createPrivateStore<{
   accountId?: string
   enabled: boolean
+  /** WARN(deprecated): Desktop 0.99 kept the machine's address here; only sign-out clears it. Remove after 2027-01. */
+  publicUrl?: string
   signedOutToken?: string
   /** WARN(contract): Kept across sign-out, as sign-in starts the machine unless the user turned it off. */
   turnedOff: boolean
@@ -406,6 +408,7 @@ const make = Effect.gen(function* makeMachineHost() {
             Effect.sync(() => {
               store.set('enabled', false)
               store.delete('accountId')
+              store.delete('publicUrl')
               store.delete('wrappedKey')
               rmSync(getConfigDir(), { force: true, recursive: true })
               id = null

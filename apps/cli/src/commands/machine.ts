@@ -32,8 +32,17 @@ const stopSignal = Effect.callback<undefined>((resume) => {
   })
 })
 
-export const machine = Effect.fn(function* machine(options: { port: string }) {
+export const machine = Effect.fn(function* machine(options: {
+  port: string
+  publicUrl: string | null
+}) {
   const analytics = yield* Analytics
+  if (options.publicUrl !== null) {
+    return yield* new UsageError({
+      message:
+        '--public-url was removed: your other devices reach this machine through Tamery’s end-to-end encrypted link. Remove the flag and start it again.',
+    })
+  }
   const port = Number(options.port)
   if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
     return yield* new UsageError({

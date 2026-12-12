@@ -10,6 +10,7 @@ import {
 import { Effect, Stream } from 'effect'
 
 import type { MachineAddress, MachineClients } from './client'
+import { parseMachineUrl } from './client'
 
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
 const turnOn = mock((_input: object) =>
@@ -127,7 +128,7 @@ mock.module('./client', () => ({
     }
   },
   mapCalls: (client: object) => client,
-  parseMachineUrl: (url: string) => url,
+  parseMachineUrl,
   toMachineAddress: () => ({}),
 }))
 mock.module('./status', () => ({
@@ -157,6 +158,7 @@ beforeEach(() => {
   offers.length = 0
   pairInputs.length = 0
   unpaired.length = 0
+  addresses.length = 0
   codeMatches = true
   confirmCode.mockClear()
 })
@@ -234,20 +236,19 @@ test('turn on fails when the worker stopped before it listened', async () => {
   await expect(machine.turnThisComputerOn()).rejects.toThrow('stopped')
 })
 
-const pair = () => {
+const pair = (urls = ['https://mac.example.com', 'http://127.0.0.1:26380']) => {
   const codes: string[] = []
   return runPaired(
-    machine.pair({
-      machineId,
-      onCode: (code) => codes.push(code),
-      urls: ['http://127.0.0.1:26380'],
-    })
+    machine.pair({ machineId, onCode: (code) => codes.push(code), urls })
   ).then((paired) => ({ codes, paired }))
 }
+
+const contacted = () => addresses.map(({ url }) => url)
 
 test('a machine that answers on this computer pairs there, never over the link', async () => {
   const { codes, paired } = await pair()
 
+  expect(contacted()).not.toContain('https://mac.example.com')
   expect(getLink).not.toHaveBeenCalled()
   expect(paired).not.toHaveProperty('linkKey')
   expect(paired.url).toBe('http://127.0.0.1:26380')
@@ -301,6 +302,24 @@ test('over the link a machine’s success is never kept unless the user saw it s
   await expect(pair()).rejects.toThrow('did not show this code')
   expect(stored).toEqual({})
   expect(unpaired).toEqual(['secret-b'])
+})
+
+test('a machine listed only at an https:// address is never contacted there and pairs over the link', async () => {
+  const { paired } = await pair(['https://mac.example.com'])
+
+  expect(contacted()).not.toContain('https://mac.example.com')
+  expect(paired).toMatchObject({ linkKey: LINK_KEY })
+})
+
+test('a machine with no link asks to update Tamery on its computer', async () => {
+  directAnswers = false
+  getLink.mockResolvedValueOnce({
+    ownerId: account.id,
+    ownerName: 'A',
+    publicKey: null,
+  })
+
+  await expect(pair()).rejects.toThrow('Update Tamery on that computer')
 })
 
 test('a failed link lookup fails the pairing instead of passing as no link', async () => {

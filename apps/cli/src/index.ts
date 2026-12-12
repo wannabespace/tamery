@@ -79,6 +79,8 @@ const machineArgs = {
     type: 'string',
     valueHint: 'port',
   },
+  // WARN(deprecated): Undocumented, so 0.99 service units passing it fail with a clear reason; remove after 2027-01.
+  'public-url': { type: 'string' },
 } satisfies ArgsDef
 
 // WARN(engine): citty also runs a parent's `run` after each subcommand's, so plain `tamery machine` is the hidden default `start`.
@@ -101,7 +103,9 @@ const machineCommand = defineCommand({
     start: defineCommand({
       args: machineArgs,
       meta: { hidden: true, name: 'tamery machine' },
-      run: exitingWhenDone(({ args }) => machine({ port: args.port })),
+      run: exitingWhenDone(({ args }) =>
+        machine({ port: args.port, publicUrl: args['public-url'] ?? null })
+      ),
     }),
     teammates: defineCommand({
       args: {

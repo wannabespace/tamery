@@ -78,7 +78,11 @@ const make = Effect.gen(function* makeMachines() {
     ) =>
       Effect.gen(function* register() {
         const seenAt = new Date()
-        const urls = [...machine.urls]
+        // WARN(deprecated): A 0.99 machine also lists its `--public-url`, which no app reaches any more; remove after 2027-01.
+        const urls = machine.urls.filter((url) => {
+          const parsed = URL.parse(url)
+          return parsed?.protocol === 'http:' && parsed.hostname === '127.0.0.1'
+        })
         const [row] = yield* db
           .insert(machines)
           .values({ ...machine, seenAt, urls, userId })
