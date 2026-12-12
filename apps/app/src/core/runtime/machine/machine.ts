@@ -156,42 +156,24 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   urls: readonly string[],
   machineId: MachineId
 ) {
-  const origins = urls.flatMap((url) => parseMachineUrl(url) ?? [])
-  if (origins.length === 0) {
+  const [origin] = urls.flatMap((url) => parseMachineUrl(url) ?? [])
+  if (!origin) {
+    return yield* new PairingFailed({ message: new MachineOffline().message })
+  }
+  const info = yield* machineCalls({
+    link: null,
+    secret: null,
+    url: origin,
+  }).GreetMachine({ browserId: null, nonce: machineKey.nonce() })
+  if (info.id !== machineId) {
     return yield* new PairingFailed({
-      message:
-        urls.length === 0
-          ? new MachineOffline().message
-          : 'Tamery pairs only with a machine on this computer or at an https:// address.',
+      message: `Another machine answers at ${origin}.`,
     })
   }
-  const answers = yield* Effect.forEach(
-    origins,
-    (origin) =>
-      machineCalls({ link: null, secret: null, url: origin })
-        .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
-        .pipe(
-          Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
-          Effect.result
-        ),
-    { concurrency: 'unbounded' }
-  )
-  const reached = answers
-    .filter(Result.isSuccess)
-    .find(({ success }) => !success.isOther)
-  if (reached) {
-    return reached.success.origin
-  }
-  const failed = answers.find(Result.isFailure)
-  if (failed) {
-    return yield* Effect.fail(failed.failure)
-  }
-  return yield* new PairingFailed({
-    message: `Another machine answers at ${origins.join(', ')}.`,
-  })
+  return origin
 })
 
-/** WARN(security): An address the machine lists comes first, so a machine on this computer or at its own https:// address never touches the relay. */
+/** WARN(security): A machine on this computer comes first, so it never touches the relay. */
 const findRoute = Effect.fn(function* findRoute(
   urls: readonly string[],
   machineId: MachineId,
@@ -219,7 +201,13 @@ const findRoute = Effect.fn(function* findRoute(
     })
   }
   if (!link?.publicKey) {
-    return yield* Effect.fail(direct.failure)
+    const localNetwork =
+      direct.failure instanceof MachineUnreachable && !window.electron
+        ? ' If it runs on this computer, allow local network access for this site in the browser’s settings.'
+        : ''
+    return yield* new PairingFailed({
+      message: `Your other devices reach a machine only through its end-to-end encrypted link, which this one hasn’t opened. Update Tamery on that computer to the latest version and keep it running, then try again.${localNetwork}`,
+    })
   }
   return {
     link: { key: link.publicKey, machineId },
@@ -419,24 +407,6 @@ export const machine = {
     if (window.electron && account) {
       await window.electron.machine.enable(account)
     }
-  },
-  saveThisComputerAddress: async ({
-    draftToken,
-    publicUrl,
-  }: {
-    draftToken: string | null
-    publicUrl: string | null
-  }) => {
-    const account = await getThisComputerAccount()
-    if (!window.electron || !account) {
-      throw new Error('Sign in to use this computer from your other devices.')
-    }
-    if (account.token !== draftToken) {
-      throw new Error(
-        'You signed in again since you typed this address. Type it again.'
-      )
-    }
-    await window.electron.machine.setPublicUrl({ account, publicUrl })
   },
   turnThisComputerOn: async () => {
     const account = await getThisComputerAccount()

@@ -349,7 +349,6 @@ const server = await runtime.runPromise(
       userId: USER_ID,
     },
     port: 0,
-    publicUrl: new URL('https://db-box.tail1234.ts.net'),
   }).pipe(Scope.provide(scope))
 )
 const machineUrl = `http://127.0.0.1:${server.port}`
@@ -576,7 +575,7 @@ afterEach(() => {
 })
 
 describe('requests', () => {
-  test('a host other than loopback or the public URL is refused', async () => {
+  test('a host other than loopback is refused', async () => {
     const response = await fetch(`${machineUrl}/rpc`, {
       headers: { host: 'evil.example' },
       method: 'POST',
@@ -902,29 +901,6 @@ describe('pairing', () => {
       attestDown = false
     }
     expect(approvals.waiting()).toHaveLength(0)
-  })
-
-  test('a host in the RPC envelope never changes the attested origin', async () => {
-    const publicHost = 'db-box.tail1234.ts.net'
-    const browserNonce = machineKey.nonce()
-    attesters.set(`https://${publicHost} ${browserNonce}`, USER_ID)
-    const client = machineClient({
-      headers: Effect.succeed({ host: publicHost, origin: WEB_URL }),
-    })
-    const [pairing] = await Promise.all([
-      Effect.runPromise(
-        client
-          .PairBrowser({
-            browserNonce,
-            label: 'Test browser',
-            nonce: machineKey.nonce(),
-            userId: USER_ID,
-          })
-          .pipe(RpcClient.withHeaders({ host: '127.0.0.1' }))
-      ),
-      answer(true),
-    ])
-    expect(pairing.info).toMatchObject({ name: 'test-box' })
   })
 
   test('hello proves the machine holds the browser key', async () => {

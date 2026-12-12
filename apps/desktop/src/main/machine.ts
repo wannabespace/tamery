@@ -28,7 +28,6 @@ export type MachineProcessRequest =
       key: string
       name: string
       port: number
-      publicUrl: string | null
     }
   | { type: 'answer'; id: string; agents: boolean; allowed: boolean }
   | { type: 'agents'; id: string; agentIds: readonly string[] | null }
@@ -156,7 +155,6 @@ const serve = Effect.fn(function* serve({
   key,
   name,
   port,
-  publicUrl,
 }: Extract<MachineProcessRequest, { type: 'start' }>) {
   const vault = yield* Vault
   yield* vault.useKey(key)
@@ -177,7 +175,6 @@ const serve = Effect.fn(function* serve({
     onRegistered: (error) =>
       reply({ registerError: error, type: 'registered' }),
     port,
-    publicUrl: publicUrl === null ? null : new URL(publicUrl),
     userId: signedIn.id,
   })
   reply({ registerError, type: 'started', url })

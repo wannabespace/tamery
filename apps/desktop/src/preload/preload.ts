@@ -245,7 +245,6 @@ contextBridge.exposeInMainWorld('electron', {
       'fetch',
       'forget',
       'renew',
-      'setPublicUrl',
       'setTeammate',
       'share',
       'status',

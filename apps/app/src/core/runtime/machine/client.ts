@@ -2,11 +2,7 @@ import { ApiClient } from '@tamery/api-contract/client'
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
 import type { RemoteAgentPrompt } from '@tamery/shared/ai/remote-agent'
 import type { MachineId } from '@tamery/shared/machine'
-import {
-  findLinkFailure,
-  machineLink,
-  makeLinkFetch,
-} from '@tamery/shared/machine-link'
+import { findLinkFailure, makeLinkFetch } from '@tamery/shared/machine-link'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Effect, Layer, pipe, RcMap, Record, Stream } from 'effect'
@@ -22,8 +18,6 @@ import type { MachinePairing } from './pairing'
 export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
 
 type MachineClient = RpcClient.RpcClient<MachineRpc, MachineUnreachable>
-
-const LINK_PROTOCOL = URL.parse(machineLink.origin('x'))?.protocol
 
 export interface MachineAddress {
   readonly url: string
@@ -46,11 +40,11 @@ export const isLoopbackUrl = (url: string) =>
 /** WARN(security): Never `localhost`, which may resolve to `::1`, where any process can listen. */
 export const parseMachineUrl = (raw: string) => {
   const url = URL.parse(raw.trim())
-  if (!url || url.username || url.password) {
-    return null
-  }
-  return url.protocol === 'https:' ||
-    (url.protocol === 'http:' && url.hostname === '127.0.0.1')
+  return url &&
+    !url.username &&
+    !url.password &&
+    url.protocol === 'http:' &&
+    url.hostname === '127.0.0.1'
     ? url.origin
     : null
 }
@@ -107,13 +101,12 @@ const makeMachineClient = Effect.fn(function* makeMachineClient({
   secret,
   url,
 }: MachineAddress) {
-  const loopback = isLoopbackUrl(url)
   const machineFetch = window.electron?.machine.fetch
   // WARN(cast): Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
   const requestInit: RequestInit & { targetAddressSpace?: 'loopback' } = {
     credentials: 'omit',
     redirect: 'error',
-    ...(loopback && { targetAddressSpace: 'loopback' }),
+    ...(isLoopbackUrl(url) && { targetAddressSpace: 'loopback' }),
   }
   const throughMain =
     machineFetch &&
@@ -124,15 +117,10 @@ const makeMachineClient = Effect.fn(function* makeMachineClient({
     })
   const customFetch = link ? yield* fetchOverLink(link) : throughMain
   const at = link ? '' : ` at ${url}`
-  const lostLinkKey = !link && URL.parse(url)?.protocol === LINK_PROTOCOL
-  const unreachable = (answered: boolean) => {
-    if (lostLinkKey) {
-      return 'This browser lost the key it keeps for this machine, as an older version of Tamery saved its pairing. Disconnect the machine and connect it again.'
-    }
-    return answered
+  const unreachable = (answered: boolean) =>
+    answered
       ? `The machine${at} runs another version of Tamery. Update Tamery there and here to the latest version.`
-      : `Tamery can’t reach the machine${at}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`
-  }
+      : `Tamery can’t reach the machine${at}. Check that \`tamery machine\` runs there${link ? '' : ' and that this browser allows local network access for this site'}.`
   const toUnreachable = (failure: unknown) => {
     if (!(failure instanceof RpcClientError.RpcClientError)) {
       return failure

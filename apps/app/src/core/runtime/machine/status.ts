@@ -1,4 +1,5 @@
 import { machineKey, MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
+import { machineLink } from '@tamery/shared/machine-link'
 import { readHello } from '@tamery/shared/machine-pairing'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
@@ -9,7 +10,12 @@ import { posthog } from '~/core/analytics/posthog'
 import { queryClient } from '~/core/api/query-client'
 import { runtime } from '~/core/runtime/runtime'
 
-import { isLoopbackUrl, machineCalls, toMachineAddress } from './client'
+import {
+  isLoopbackUrl,
+  machineCalls,
+  parseMachineUrl,
+  toMachineAddress,
+} from './client'
 import type { MachineInfo, MachineTrouble } from './errors'
 import { MachineError, MachineForgotten } from './errors'
 import type { MachinePairing } from './pairing'
@@ -84,10 +90,12 @@ const toUnreachable = Effect.fn(function* toUnreachable(
   } satisfies MachineStatus
 })
 
-export const forget = (pairing: MachinePairing) => {
-  const message = pairing.teammateOf
+export const forget = (
+  pairing: MachinePairing,
+  message = pairing.teammateOf
     ? 'Its owner’s computer no longer lets this app in. Open the connection and connect again.'
     : `The machine on ${pairing.name} no longer knows this app. Connect again from Settings → Machines.`
+) => {
   // WARN(race): A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)
@@ -96,7 +104,50 @@ export const forget = (pairing: MachinePairing) => {
   return new MachineForgotten({ message })
 }
 
+/** WARN(security): Only at its own address after a fresh `hello` proof, never over a link key it did not pin: the relay could swap the key and keep the secret. */
+const revokeAtOwnAddress = Effect.fn(
+  function* revokeAtOwnAddress(pairing: MachinePairing) {
+    const nonce = machineKey.nonce()
+    const hello = yield* machineCalls(
+      toMachineAddress(pairing, null)
+    ).GreetMachine({ browserId: pairing.browserId, nonce })
+    const answer = readHello(hello, { nonce, secret: pairing.secret })
+    if (answer === 'unproven') {
+      return false
+    }
+    if (answer !== 'forgotten') {
+      yield* machineCalls(
+        toMachineAddress(pairing, pairing.secret)
+      ).UnpairBrowser()
+    }
+    return true
+  },
+  Effect.orElseSucceed(() => false)
+)
+
+const forgetUnlinked = Effect.fn(function* forgetUnlinked(
+  pairing: MachinePairing
+) {
+  const revoked = yield* revokeAtOwnAddress(pairing)
+  const reconnect = pairing.teammateOf
+    ? 'open the connection and connect again.'
+    : 'connect again from Settings → Machines.'
+  const reason =
+    pairing.url === machineLink.origin(pairing.machineId)
+      ? `This browser lost the key it keeps for ${pairing.teammateOf ? 'its owner’s computer' : `the machine on ${pairing.name}`}, as an older version of Tamery saved its pairing. Now`
+      : `Tamery now reaches the machine on ${pairing.name} only through its end-to-end encrypted link. Update Tamery on that computer to the latest version, then`
+  const kept =
+    revoked || pairing.teammateOf
+      ? ''
+      : ' Until you run `tamery machine unpair-all` there, it still accepts this browser.'
+  return yield* Effect.fail(forget(pairing, `${reason} ${reconnect}${kept}`))
+})
+
 const check = Effect.fn(function* check(pairing: MachinePairing) {
+  // WARN(security): A pairing reached neither over the link nor at http://127.0.0.1 gets no status call: other computers reach a machine only over the link.
+  if (!pairing.linkKey && parseMachineUrl(pairing.url) === null) {
+    return yield* forgetUnlinked(pairing)
+  }
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
     machineCalls(toMachineAddress(pairing, null)).GreetMachine({

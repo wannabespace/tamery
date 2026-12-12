@@ -56,6 +56,17 @@ test('registering again updates the own machine', async () => {
   expect(row?.updatedAt.getTime()).not.toBe(row?.createdAt.getTime())
 })
 
+test('only the address on the machine’s own computer is kept', async () => {
+  const row = await run(
+    machines.register(owner, {
+      ...machine('Mine'),
+      urls: ['https://mac.example.com', 'http://127.0.0.1:26380'],
+    })
+  )
+
+  expect(row?.urls).toEqual(['http://127.0.0.1:26380'])
+})
+
 test('only the owner removes a machine', async () => {
   await run(machines.remove(other, machineId))
   expect(await run(machines.canRunOn(owner, machineId))).toBe(true)

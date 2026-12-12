@@ -164,8 +164,6 @@ const machineHost = {
   enable: (account: VaultAccount) => runtime.runPromise(host.enable(account)),
   forget: (token: string | null) => runtime.runPromise(host.forget(token)),
   renew: (account: VaultAccount) => runtime.runPromise(host.renew(account)),
-  setPublicUrl: (change: Parameters<typeof host.setPublicUrl>[0]) =>
-    runtime.runPromise(host.setPublicUrl(change)),
   status: host.status,
   turnOff: () => runtime.runPromise(host.turnOff),
   turnOn: (account: VaultAccount) => runtime.runPromise(host.turnOn(account)),
@@ -277,75 +275,21 @@ test('every window ends sign-out with no machine id, whatever the worker sends l
   }
 })
 
-test('only the account the machine runs for changes the address, and every window hears it while off', async () => {
-  const save = (publicUrl: string | null, by = account) =>
-    machineHost.setPublicUrl({ account: by, publicUrl })
-  await expect(save('https://mac.example.com')).rejects.toThrow('Sign in')
-
-  await machineHost.turnOff()
-  await machineHost.enable(account)
-  await expect(save('https://other.example.com', nextAccount)).rejects.toThrow(
-    'Sign in'
-  )
-  await save('https://mac.example.com')
-  for (const window of [1, 2]) {
-    expect(lastSentTo(window)).toMatchObject({
-      status: { publicUrl: 'https://mac.example.com', status: 'off' },
-    })
-  }
-
-  await save(null)
-  for (const window of [1, 2]) {
-    expect(lastSentTo(window)).toMatchObject({ status: { publicUrl: null } })
-  }
-  expect(workers).toHaveLength(0)
-})
-
-test('another account signing in without a sign-out clears the address and tells every window, even while off', async () => {
-  await machineHost.turnOff()
-  await machineHost.enable(account)
-  await machineHost.setPublicUrl({
-    account,
-    publicUrl: 'https://mac.example.com',
-  })
-
-  await machineHost.enable(nextAccount)
-
-  expect(machineHost.status()).toMatchObject({ publicUrl: null })
-  for (const window of [1, 2]) {
-    expect(lastSentTo(window)).toMatchObject({ status: { publicUrl: null } })
-  }
-  await expect(
-    machineHost.setPublicUrl({ account, publicUrl: 'https://mac.example.com' })
-  ).rejects.toThrow('Sign in')
-  expect(workers).toHaveLength(0)
-})
-
-test('a new owner signing in while the machine runs restarts it for that owner with no address', async () => {
+test('a new owner signing in while the machine runs restarts it for that owner', async () => {
   const { turnedOn, worker } = await startWorker()
   worker.reply({ type: 'listening', url })
   await turnedOn
-  await machineHost.setPublicUrl({
-    account,
-    publicUrl: 'https://mac.example.com',
-  })
-  workers.at(-1)?.reply({ type: 'listening', url })
 
   await machineHost.enable(account)
-  expect(workers).toHaveLength(2)
+  expect(workers).toHaveLength(1)
 
   await machineHost.enable(nextAccount)
 
-  expect(workers).toHaveLength(3)
+  expect(workers).toHaveLength(2)
   expect(workers.at(-1)?.requests[0]).toMatchObject({
     account: { account: nextAccount, kind: 'switch' },
-    publicUrl: null,
     type: 'start',
   })
-  expect(machineHost.status()).toMatchObject({ publicUrl: null })
-  await expect(
-    machineHost.setPublicUrl({ account, publicUrl: 'https://mac.example.com' })
-  ).rejects.toThrow('Sign in')
 })
 
 test('a replaced session restarts the running machine with the new token, and never one turned off or another account', async () => {

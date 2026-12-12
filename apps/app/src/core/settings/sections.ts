@@ -264,17 +264,7 @@ export const settingsSections = [
     group: 'App',
     icon: ComputerTerminal01Icon,
     label: 'Machines',
-    keywords: [
-      'This computer',
-      'Your machines',
-      'Add a machine',
-      'Advanced',
-      'Direct address',
-      'Address for your other computers',
-      'Tailscale',
-      'Tunnel',
-      'Tamery CLI',
-    ],
+    keywords: ['This computer', 'Your machines', 'Add a machine', 'Tamery CLI'],
     slug: 'machines',
   },
   {

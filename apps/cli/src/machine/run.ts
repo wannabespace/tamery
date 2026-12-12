@@ -23,7 +23,6 @@ export interface MachineOptions {
   onListening?: (url: string) => void
   onRegistered?: (registerError: string | null) => void
   port: number
-  publicUrl: URL | null
   userId: string
 }
 
@@ -34,7 +33,6 @@ export const startMachine = Effect.fn(function* startMachine({
   onListening,
   onRegistered,
   port,
-  publicUrl,
   userId,
 }: MachineOptions) {
   const api = yield* Api
@@ -43,7 +41,7 @@ export const startMachine = Effect.fn(function* startMachine({
   confineDuckdbFiles()
   confineSqliteFiles()
   const id = machineIdentity.get()
-  // WARN(engine): An unreadable link key turns off only the link; this computer and \`--public-url\` still reach the machine.
+  // WARN(engine): An unreadable link key turns off only the link; this computer still reaches the machine.
   const linkKeys = yield* Effect.result(vault.linkKey)
   const keys = Result.isSuccess(linkKeys) ? linkKeys.success : null
   yield* Effect.addFinalizer(() =>
@@ -53,7 +51,6 @@ export const startMachine = Effect.fn(function* startMachine({
     linkKey: keys?.publicKey ?? null,
     machine: { agents, approver, id, name, userId },
     port,
-    publicUrl,
   })
   const url = `http://127.0.0.1:${server.port}`
   onListening?.(url)
@@ -61,7 +58,7 @@ export const startMachine = Effect.fn(function* startMachine({
     .RegisterMachine({
       id,
       name: name.slice(0, MAX_NAME_LENGTH),
-      urls: publicUrl ? [publicUrl.origin, url] : [url],
+      urls: [url],
     })
     .pipe(
       Effect.result,

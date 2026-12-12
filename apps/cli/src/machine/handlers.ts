@@ -23,7 +23,6 @@ import {
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { SafeURL } from '@tamery/shared/net/safe-url'
-import { httpRequestHeaders } from '@tamery/shared/rpc/server'
 import { Clock, Context, Effect, Option, Result, Stream } from 'effect'
 
 import { Analytics } from '../analytics'
@@ -73,7 +72,7 @@ export class ThisMachine extends Context.Service<
     readonly linkKey: string | null
     readonly name: string
     /** WARN(security): Never built from the Host header's port, which a relay on another loopback port picks. */
-    readonly origin: (host: string | null) => string
+    readonly origin: () => string
     readonly userId: string
   }
 >()('cli/ThisMachine') {}
@@ -384,8 +383,7 @@ export const machineHandlers = MachineRpcs.toLayer(
           const transcript = yield* takeTranscript(input)
           const bind = (nonce: string) =>
             transcript ? machineLink.attestedNonce(transcript, nonce) : nonce
-          const headers = yield* httpRequestHeaders
-          const origin = machine.origin(headers.get('host'))
+          const origin = machine.origin()
           const attested = yield* Effect.result(
             api.rpc.IdentifyMachineAttestation({
               nonce: bind(input.browserNonce),

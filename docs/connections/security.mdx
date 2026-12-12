@@ -27,14 +27,12 @@ The cloud proxy can't reach private addresses, open SQLite, DuckDB or certificat
 
 ### How your devices reach a machine
 
-A device on the same computer, or one that reaches an `https://` address you gave the machine, connects to it directly. Otherwise, and always from the iPhone app, it goes through Tamery over an end-to-end encrypted link:
+When you connect, a browser or the desktop app that reaches the machine at `http://127.0.0.1` on its own computer connects to it directly. Otherwise, as from another computer, Safari or the iPhone app, it goes through Tamery over an end-to-end encrypted link, which needs the latest Tamery on the machine's computer:
 
 - **Tamery can't read it.** Each device's requests and the machine's answers, including queries, results and connection secrets, are encrypted for the machine's key, with a new session key every few minutes. Tamery relays them and sees only who talks to which machine, when, and how much.
 - **The code proves the key.** When you connect, the app and the machine each show a code made from that key, three groups of three characters. Allow on the machine only if both codes match, then confirm in the app that it showed the code: a different code, or none, means someone swapped the key, and the app does not connect.
 - **Nothing runs twice.** A request the link loses is never resent on its own, so after the machine restarts one request fails and you try again.
 - **Signing out resets the key.** The key is kept encrypted with the machine's other secrets and replaced when the machine signs out or another account signs in, so connect your devices again after that.
-
-To reach a machine without Tamery's relay, give it [a direct address](/cli/remote).
 
 ### Cloud proxy IP addresses
 

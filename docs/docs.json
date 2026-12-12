@@ -44,7 +44,7 @@
       },
       {
         "group": "CLI",
-        "pages": ["cli/overview", "cli/commands", "cli/remote"]
+        "pages": ["cli/overview", "cli/commands"]
       },
       {
         "group": "Account and billing",
@@ -57,5 +57,11 @@
         ]
       }
     ]
-  }
+  },
+  "redirects": [
+    {
+      "source": "/cli/remote",
+      "destination": "/connections/security#how-your-devices-reach-a-machine"
+    }
+  ]
 }

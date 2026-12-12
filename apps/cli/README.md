@@ -49,7 +49,7 @@ From then on, the web app sends this browser's queries through the machine for a
 
 | Command | What it does |
 | --- | --- |
-| `tamery machine` | Run the web app's queries on this computer. `--port` changes the port (default `26380`), and `--public-url` serves it through a tunnel or reverse proxy. |
+| `tamery machine` | Run the web app's queries on this computer. `--port` changes the port (default `26380`). |
 | `tamery machine approve` | Allow a browser from another terminal when the machine runs as a service or in a container. |
 | `tamery machine unpair-all` | Disconnect every paired browser. |
 | `tamery connection` | List, create, update and delete your connections (`list`, `create`, `update`, `delete`). |
@@ -73,4 +73,4 @@ From then on, the web app sends this browser's queries through the machine for a
 
 - [Overview and setup](https://docs.tamery.app/cli/overview)
 - [All commands](https://docs.tamery.app/cli/commands)
-- [Reach a machine on another computer](https://docs.tamery.app/cli/remote)
+- [How your other devices reach a machine](https://docs.tamery.app/connections/security#how-your-devices-reach-a-machine)

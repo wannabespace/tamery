@@ -33,7 +33,7 @@ describe('commands', () => {
   })
 
   test("a command's help lists only its own options", () => {
-    expect(tamery('machine', '--help').output).toContain('--public-url')
+    expect(tamery('machine', '--help').output).toContain('--port')
     expect(tamery('machine', '--help').output).toContain('approve')
     expect(tamery('login', '--help').output).not.toContain('--port')
   })
@@ -59,6 +59,16 @@ describe('commands', () => {
     const { exitCode, output } = tamery('machine', '--port', '0')
     expect(exitCode).toBe(1)
     expect(output).toContain('--port must be a number from 1 to 65535.')
+  })
+
+  test.each([
+    [['--public-url', 'https://mac.example.com']],
+    [['--public-url=https://mac.example.com']],
+  ])('the removed --public-url fails naming itself (%p)', (args) => {
+    const { exitCode, output } = tamery('machine', ...args)
+    expect(exitCode).toBe(1)
+    expect(output).toContain('--public-url was removed')
+    expect(tamery('machine', '--help').output).not.toContain('--public-url')
   })
 
   test('a command group without a subcommand prints its help', () => {
