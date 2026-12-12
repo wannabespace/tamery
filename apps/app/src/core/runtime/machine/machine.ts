@@ -1,3 +1,4 @@
+import type { RemoteAgentPrompt } from '@tamery/shared/ai/remote-agent'
 import { challenge } from '@tamery/shared/auth/challenge'
 import { formatBrowserName } from '@tamery/shared/auth/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
@@ -12,7 +13,7 @@ import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineKey } from '@tamery/shared/machine'
 import { machineLink } from '@tamery/shared/machine-link'
 import { omit, silently, toError } from '@tamery/shared/utils'
-import { Effect, Redacted, Result } from 'effect'
+import { Effect, Redacted, Result, Stream } from 'effect'
 import { useEffect } from 'react'
 
 import { posthog } from '~/core/analytics/posthog'
@@ -27,6 +28,7 @@ import {
   machineCalls,
   mapCalls,
   parseMachineUrl,
+  runMachineAgent,
   toMachineAddress,
 } from './client'
 import type { MachineError } from './errors'
@@ -262,6 +264,14 @@ const getThisComputerAccount = async () => {
 
 export const machine = {
   client: getPairedClient,
+  /** WARN(security): After a fresh \`hello\` proof, like every paired call, so the turn goes only to the machine this browser paired with. */
+  runAgent: (pairing: MachinePairing, prompt: RemoteAgentPrompt) =>
+    Stream.unwrap(
+      Effect.as(
+        ensureConnected(pairing),
+        runMachineAgent(toMachineAddress(pairing, pairing.secret), prompt)
+      )
+    ),
   keepFoundPassword: Effect.fn(function* keepFoundPassword(input: {
     connectionId: string
     connectionString: string

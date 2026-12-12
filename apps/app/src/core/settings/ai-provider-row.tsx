@@ -34,6 +34,7 @@ import {
   getProviderDescription,
   getProviderName,
 } from './ai-provider-description'
+import type { AgentReach } from './ai-provider-description'
 import { ProviderIcon } from './ai-provider-icon'
 import { ProviderLimits } from './provider-limits'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
@@ -42,22 +43,23 @@ import { useProviderLimits } from './use-provider-limits'
 export const ProviderRow = ({
   isFirst,
   isLast,
-  isLocal,
   isReordering,
   onDragEnd,
   onMove,
   onEdit,
   provider,
+  reach,
 }: {
   isFirst: boolean
   isLast: boolean
-  isLocal: boolean
   isReordering: boolean
   onDragEnd: () => void
   onMove: (delta: number) => void
   onEdit: (kind: KeyKind) => void
   provider: AiProvider
+  reach: AgentReach
 }) => {
+  const isLocal = reach === 'here'
   const name = getProviderName(provider)
   const label = 'Drag or press ↑ ↓ to reorder'
   const dragControls = useDragControls()
@@ -185,7 +187,7 @@ export const ProviderRow = ({
             title={provider.name ? <span data-mask>{name}</span> : name}
             description={getProviderDescription(
               provider,
-              isLocal,
+              reach,
               limits?.limits ?? null
             )}
           />

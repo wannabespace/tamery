@@ -6,6 +6,7 @@ import { Pinwheel } from '~/ui/logo'
 import { Text } from '~/ui/text'
 import { radius, space, useTheme } from '~/ui/theme'
 
+import { AgentStep } from './agent-step'
 import { Markdown } from './markdown'
 import { ToolPart } from './tool-part'
 import type { useChatSession } from './use-chat-session'
@@ -51,13 +52,16 @@ export const MessageView = ({
 
   return (
     <View style={{ gap: space(3) }}>
-      {parts.map((part, index) =>
-        part.type === 'text' ? (
-          <Markdown key={index} text={part.text} />
+      {parts.map((part, index) => {
+        if (part.type === 'text') {
+          return <Markdown key={index} text={part.text} />
+        }
+        return part.type === 'dynamic-tool' ? (
+          <AgentStep key={index} part={part} />
         ) : (
           <ToolPart decide={decide} isReady={isReady} key={index} part={part} />
         )
-      )}
+      })}
       {isLast && isWorking && parts.length === 0 ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Pinwheel size={20} />

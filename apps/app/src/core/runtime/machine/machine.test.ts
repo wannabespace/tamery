@@ -7,7 +7,7 @@ import {
   createCollection,
   localOnlyCollectionOptions,
 } from '@tanstack/react-db'
-import { Effect } from 'effect'
+import { Effect, Stream } from 'effect'
 
 import type { MachineAddress, MachineClients } from './client'
 
@@ -86,6 +86,7 @@ let directAnswers = true
 let answeringId = '0190a1b2-0000-7000-8000-000000000001'
 const offers: string[] = []
 mock.module('./client', () => ({
+  runMachineAgent: () => Stream.empty,
   machineCalls: (address: MachineAddress) => {
     addresses.push(address)
     return {

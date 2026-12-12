@@ -39,6 +39,8 @@ A database function can still have hidden side effects. For a hard guarantee, co
 
 With **Ask before writing**, Tamery shows the statement and asks **Run this statement?**. Writes can't be undone, so **Decline** has focus and closing the dialog declines. **Run** turns red when the statement changes or removes existing data. On PostgreSQL and MySQL the dialog shows an estimated row count, so read the `WHERE` clause anyway.
 
+A [chat from your other devices](/features/your-own-agent#chat-from-your-other-devices) asks in a system dialog instead, declined after 2 minutes.
+
 When Tamery is in the background, a notification tells you an agent is waiting; click it to open the request. If the agent gives up waiting, the request goes away. With **Read and write**, you get a notification after each change.
 
 ## Available tools

@@ -1,3 +1,4 @@
+import type { AcpEvent } from '@tamery/ai/agent/acp-chunks'
 import { replaceErrorPrefix } from '@tamery/connection/queries'
 import type { McpReply, McpRequest, McpSource } from '@tamery/shared/ai/mcp'
 import type { UpdatesStatus } from '@tamery/shared/desktop/updates'
@@ -6,7 +7,10 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { AcpEvent } from '../main/agents/acp-session'
+import type {
+  AgentAskDecided,
+  AgentHostStatus,
+} from '../main/agents/agent-host'
 import type { ElectronApi } from '../main/ipc/events'
 import type { sendToast } from '../main/main'
 import type { DesktopCapture } from '../main/windows/capture'
@@ -31,6 +35,10 @@ export type ElectronPreload = Promisified<ElectronApi> & {
     onEvent: (
       callback: (params: { chatId: string; event: AcpEvent }) => void
     ) => () => void
+  }
+  agentHost: {
+    onDecided: (callback: (decided: AgentAskDecided) => void) => () => void
+    onStatus: (callback: (status: AgentHostStatus) => void) => () => void
   }
   app: {
     onCapture: (callback: (payload: DesktopCapture) => void) => () => void
@@ -169,6 +177,11 @@ contextBridge.exposeInMainWorld('electron', {
       'remove',
     ]),
     onEvent: (onMessage) => onEvent('acp.event', onMessage),
+  },
+  agentHost: {
+    ...namespaceBridge('agentHost', ['pickFolder', 'setHosting', 'status']),
+    onDecided: (onMessage) => onEvent('agentHost.decided', onMessage),
+    onStatus: (onMessage) => onEvent('agentHost.status', onMessage),
   },
   app: {
     ...namespaceBridge('app', [

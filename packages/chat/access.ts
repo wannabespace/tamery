@@ -8,12 +8,12 @@ export type AiProvider = Rpc.Success<typeof ListAiProviders>[number]
 export const hasOwnAiProvider = (providers: readonly AiProvider[]) =>
   providers.some(({ enabled, kind }) => enabled && kind !== 'tamery')
 
-export type ChatBlock = 'needs-plan' | 'off' | 'spent'
+export type ChatBlock = 'needs-plan' | 'off' | 'offline' | 'spent'
 
 /** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
   providers: readonly AiProvider[],
-  localAgentIds: readonly string[] | null
+  agentIds: readonly string[] | null
 ) =>
   providers.filter((provider) => {
     if (!provider.enabled) {
@@ -23,18 +23,17 @@ export const getChatWriters = (
       return !provider.status
     }
     return (
-      provider.kind !== 'agent' ||
-      !!localAgentIds?.includes(provider.agentId ?? '')
+      provider.kind !== 'agent' || !!agentIds?.includes(provider.agentId ?? '')
     )
   })
 
 export const getProviderChoices = (
   providers: readonly AiProvider[],
   model: { provider: string },
-  localAgentIds: readonly string[] | null,
+  agentIds: readonly string[] | null,
   pinned: AiProvider | undefined
 ) => {
-  const writers = getChatWriters(providers, localAgentIds)
+  const writers = getChatWriters(providers, agentIds)
   const choices = providers.filter(
     (provider) =>
       provider === pinned ||
@@ -43,7 +42,18 @@ export const getProviderChoices = (
   return pinned || choices.length > 1 ? choices : []
 }
 
-export const getChatBlock = (providers: readonly AiProvider[]): ChatBlock => {
+/** WARN(contract): `offline` only when an unreachable agent outranks every enabled provider, so a plan or budget block ranked first still shows. */
+export const getChatBlock = (
+  providers: readonly AiProvider[],
+  agentIds?: readonly string[] | null
+): ChatBlock => {
+  const first = providers.find(
+    ({ agentId, enabled, kind }) =>
+      enabled && (kind !== 'agent' || !agentIds?.includes(agentId ?? ''))
+  )
+  if (agentIds !== undefined && first?.kind === 'agent') {
+    return 'offline'
+  }
   const tamery = providers.find(({ kind }) => kind === 'tamery')
   if (tamery?.status === 'needs-plan') {
     return 'needs-plan'

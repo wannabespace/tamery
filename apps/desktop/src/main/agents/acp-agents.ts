@@ -1,11 +1,12 @@
-import { homedir } from 'node:os'
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
 
 import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
 import { spawn } from 'cross-spawn'
 import { Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
-import { BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 
 import { AcpFailed } from '../errors'
 import { createPrivateStore } from '../keys/private-store'
@@ -20,10 +21,37 @@ export interface AcpAgent {
 }
 
 /** WARN(security): Code execution here: commands stay on this device (Settings → AI gets only id, name and family), added via `confirmNewAgent`'s confirmation or `presetAgent`. */
-const store = createPrivateStore<{ agents: AcpAgent[] }>({
-  defaults: { agents: [] },
+const store = createPrivateStore<{
+  agents: AcpAgent[]
+  folder: string | null
+}>({
+  defaults: { agents: [], folder: null },
   name: 'acp-agents',
 })
+
+const OWNER_ONLY = 0o700
+
+const getFolder = () =>
+  store.get('folder') ?? path.join(app.getPath('userData'), 'Agent')
+
+/** WARN(security): A turn from another device starts in a folder picked in main, else an empty one of Tamery's, never home, so `~/.ssh` is not at hand. */
+export const agentFolder = {
+  get: Effect.suspend(() => {
+    const folder = getFolder()
+    return Effect.try({
+      catch: () =>
+        new AcpFailed({
+          message: `Tamery could not open the agent folder ${folder}. Pick another one in Settings → AI.`,
+        }),
+      try: () => {
+        mkdirSync(folder, { mode: OWNER_ONLY, recursive: true })
+        return folder
+      },
+    })
+  }),
+  path: getFolder,
+  set: (folder: string) => store.set('folder', folder),
+}
 
 export const listAgents = () => store.get('agents').map(toCurrentPreset)
 
@@ -122,9 +150,13 @@ export const removeAgent = (agentId: string) =>
   )
 
 // WARN(engine): cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
-export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
+export const spawnAgent = (
+  agent: AcpAgent,
+  env: NodeJS.ProcessEnv,
+  cwd: string
+) =>
   spawn(agent.command, agent.args, {
-    cwd: homedir(),
+    cwd,
     env,
     stdio: 'pipe',
   })

@@ -7,7 +7,7 @@ import { Effect, Result, Schedule } from 'effect'
 
 import { Api } from '../api'
 import { Vault } from '../vault'
-import type { Approver } from './handlers'
+import type { Approver, MachineAgents } from './handlers'
 import { hostKeys } from './host-keys'
 import { machineIdentity } from './identity'
 import { holdLink } from './link'
@@ -17,6 +17,7 @@ const REGISTER_INTERVAL_MS = 5 * 60 * 1000
 const MAX_NAME_LENGTH = 100
 
 export interface MachineOptions {
+  agents?: MachineAgents | null
   approver: Approver
   name: string
   onListening?: (url: string) => void
@@ -27,6 +28,7 @@ export interface MachineOptions {
 }
 
 export const startMachine = Effect.fn(function* startMachine({
+  agents = null,
   approver,
   name,
   onListening,
@@ -49,7 +51,7 @@ export const startMachine = Effect.fn(function* startMachine({
   )
   const server = yield* serveMachine({
     linkKey: keys?.publicKey ?? null,
-    machine: { approver, id, name, userId },
+    machine: { agents, approver, id, name, userId },
     port,
     publicUrl,
   })

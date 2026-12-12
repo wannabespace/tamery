@@ -24,12 +24,12 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Machine
 
-- A connection runs where its user chose (**Runs on**, per user); no member routes through another's machine. **Turn off** is checked in main, so no renderer call starts it.
+- A connection runs where its user chose (**Runs on**, per user); no member routes through another's machine. **Turn off** is checked in main: no renderer call starts it.
 - **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Pairing refuses another account and needs approval at the machine.
-- Machine and CLI commands are separate processes: state is one file per entry, re-read on every call; a `machine-requests/` answer is created once, so the first stands.
+- Machine and CLI commands are separate processes: state is one file per entry, re-read per call; a `machine-requests/` answer is created once, so the first stands.
 - A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
-- `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
-- Link traps: `WARN(security)` in `machine-link.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`.
+- `apps/cli/src/machine/confinement.ts` binds even a paired browser, by real path, so a symlinked home still matches.
+- Link traps: `WARN(security)` in `machine-link.ts`, CLI `handlers.ts`, app `machine.ts`, API `link.ts`; agents in desktop `agent-host.ts`.
 - A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
@@ -49,13 +49,13 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - **Main is the only owner of machine state**, pushed to every window; no window polls, writes or copies it. This computer's machine never calls itself over HTTP.
 - Main refuses a start, **Turn on** or address save when signed out; only the recorded account changes the address. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL; link calls go sealed to the API.
-- Electron hardening stays: `fuses` off, no remote debugging, no navigation off the app, IPC only from app frames (`isAppUrl`), sandboxed renderers, permissions denied except clipboard and audio-only microphone (`restrictPermissions`).
+- Electron hardening: `fuses` off, no remote debugging, no navigation off the app, IPC only from app frames (`isAppUrl`), sandboxed renderers, permissions denied except clipboard and audio-only microphone (`restrictPermissions`).
 
 ## Device key
 
 - Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. iPhone: Keychain (key, token), this device only. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
 - **A device keeps its starting key** until sign-out; `fullSignOut` resets it only after collections are cleared.
-- Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
+- Async `safeStorage` only (sync blocks main; gone in Electron 46).
 - A refused keychain read fails `KeychainLocked`, never `DeviceKeyUnusable` (that signs out and orphans every string). A decrypted string stays `Redacted` until a promise boundary or parser needs it.
 
 ## MCP server

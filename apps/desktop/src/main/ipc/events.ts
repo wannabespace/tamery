@@ -12,6 +12,7 @@ import { app, ipcMain, nativeTheme } from 'electron'
 
 import { Acp } from '../agents/acp'
 import { AgentActivity } from '../agents/agent-activity'
+import { AgentHost } from '../agents/agent-host'
 import type { CopyDatabaseRequest } from '../copy-database'
 import { pickDatabaseFile } from '../dialogs/database-file'
 import { pickSshKeyFile } from '../dialogs/ssh-key-file'
@@ -56,6 +57,7 @@ const fromRenderer = <A, R>(
 const makeElectron = Effect.gen(function* makeElectron() {
   const queryProcess = yield* QueryProcess
   const acp = yield* Acp
+  const agentHost = yield* AgentHost
   const { runCommand, stopCommand } = yield* Commands
 
   const queryExecutor = (dialect: Dialect) => {
@@ -85,9 +87,14 @@ const makeElectron = Effect.gen(function* makeElectron() {
 
   return {
     acp: {
-      ...acp,
+      ...omit(acp, ['remote']),
       add: fromRenderer(acp.add),
       prompt: fromRenderer(acp.prompt),
+    },
+    agentHost: {
+      pickFolder: agentHost.pickFolder,
+      setHosting: agentHost.setHosting,
+      status: agentHost.status,
     },
     app: {
       checkForUpdates: () => autoUpdater?.checkForUpdates(),

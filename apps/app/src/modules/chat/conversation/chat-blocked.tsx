@@ -29,7 +29,7 @@ import {
 } from '~/core/user/ai-providers'
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 
-import { useLocalAgentIds } from '../agent/agents'
+import { AGENT_REACH_HINT, useReachableAgentIds } from '../agent/agents'
 
 const BLOCKS = {
   'needs-plan': {
@@ -46,6 +46,12 @@ const BLOCKS = {
       'None of your AI providers is on here. Turn Tamery credits back on in Settings → AI, or add your own provider.',
     section: 'ai',
     title: 'No AI provider can answer',
+  },
+  offline: {
+    buy: 'Open Settings → AI',
+    description: `Your coding agent runs in the Tamery desktop app on the computer you added it on. ${AGENT_REACH_HINT} Or turn on another provider.`,
+    section: 'ai',
+    title: 'Your agent isn’t reachable here',
   },
   spent: {
     buy: 'Add credits',
@@ -68,13 +74,13 @@ const RECHECK_FOR = 30_000
 
 export const useChatAccess = () => {
   const { aiProviders, isLoading } = useAiProviders()
-  const localAgentIds = useLocalAgentIds(aiProviders)
-  if (isLoading || localAgentIds === undefined) {
+  const agentIds = useReachableAgentIds(aiProviders)
+  if (isLoading || agentIds === undefined) {
     return { block: null, failing: [] }
   }
-  const writers = getChatWriters(aiProviders, localAgentIds)
+  const writers = getChatWriters(aiProviders, agentIds)
   return {
-    block: writers.length === 0 ? getChatBlock(aiProviders) : null,
+    block: writers.length === 0 ? getChatBlock(aiProviders, agentIds) : null,
     failing: writers.every(({ status }) => status) ? writers : [],
   }
 }
