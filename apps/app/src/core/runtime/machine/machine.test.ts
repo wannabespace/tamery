@@ -137,10 +137,8 @@ mock.module('./status', () => ({
   toStatus: () => null,
 }))
 
-const setPublicUrl = mock((_input: object) => Promise.resolve<object>({}))
-
 Object.assign(globalThis, {
-  window: { electron: { machine: { setPublicUrl, turnOn } } },
+  window: { electron: { machine: { turnOn } } },
 })
 
 const { machine, unpairRemovedMachines } = await import('./machine')
@@ -151,7 +149,6 @@ const runPaired = <A>(effect: Effect.Effect<A, Error, MachineClients>) =>
 
 beforeEach(() => {
   turnOn.mockClear()
-  setPublicUrl.mockClear()
   attest.mockClear()
   identify.mockClear()
   getLink.mockClear()
@@ -237,42 +234,23 @@ test('turn on fails when the worker stopped before it listened', async () => {
   await expect(machine.turnThisComputerOn()).rejects.toThrow('stopped')
 })
 
-test('an address saves only from the session that typed it', async () => {
-  await expect(
-    machine.saveThisComputerAddress({
-      draftToken: 'token-before',
-      publicUrl: 'https://old.example.com',
-    })
-  ).rejects.toThrow('signed in again')
-  expect(setPublicUrl).not.toHaveBeenCalled()
-
-  await machine.saveThisComputerAddress({
-    draftToken: account.token,
-    publicUrl: 'https://mac.example.com',
-  })
-  expect(setPublicUrl).toHaveBeenCalledWith({
-    account,
-    publicUrl: 'https://mac.example.com',
-  })
-})
-
 const pair = () => {
   const codes: string[] = []
   return runPaired(
     machine.pair({
       machineId,
       onCode: (code) => codes.push(code),
-      urls: ['https://mac.example.com'],
+      urls: ['http://127.0.0.1:26380'],
     })
   ).then((paired) => ({ codes, paired }))
 }
 
-test('a machine that answers at its own address pairs there, never over the link', async () => {
+test('a machine that answers on this computer pairs there, never over the link', async () => {
   const { codes, paired } = await pair()
 
   expect(getLink).not.toHaveBeenCalled()
   expect(paired).not.toHaveProperty('linkKey')
-  expect(paired.url).toBe('https://mac.example.com')
+  expect(paired.url).toBe('http://127.0.0.1:26380')
   const [{ nonce }] = attest.mock.calls[0] ?? [{ nonce: '' }]
   expect(codes).toEqual([challenge.getUserCode(nonce)])
   expect(pairInputs[0]).not.toHaveProperty('codeNonce')

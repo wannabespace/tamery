@@ -88,7 +88,6 @@ export const serveMachine = Effect.fn(function* serveMachine({
   linkKey,
   machine,
   port,
-  publicUrl,
 }: {
   linkKey: string | null
   machine: {
@@ -99,7 +98,6 @@ export const serveMachine = Effect.fn(function* serveMachine({
     userId: string
   }
   port: number
-  publicUrl: URL | null
 }) {
   const services = yield* Effect.context<MachineServices>()
   const webOrigin = new URL(env.WEB_URL).origin
@@ -134,11 +132,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
   const direct = yield* makeRpcHandler({
     ...machine,
     linkKey: null,
-    // WARN(security): `host` is the request's own, already checked below to be loopback or the public URL; the loopback origin takes the port this server listens on.
-    origin: (host) =>
-      publicUrl !== null && host === publicUrl.host
-        ? publicUrl.origin
-        : `http://127.0.0.1:${getPort()}`,
+    origin: () => `http://127.0.0.1:${getPort()}`,
   })
   // WARN(security): The link gets its own handler, never the HTTP server's: no Host, path or legacy oRPC request passes as linked.
   const link =
@@ -154,11 +148,10 @@ export const serveMachine = Effect.fn(function* serveMachine({
     bun: { idleTimeout: IDLE_TIMEOUT_S },
     fetch: async (request) => {
       const host = request.headers.get('host') ?? ''
-      const isPublic = publicUrl !== null && host === publicUrl.host
-      if (!isPublic && !LOOPBACK_HOST.test(host)) {
+      if (!LOOPBACK_HOST.test(host)) {
         return refuse(
           421,
-          `Refused a request for ${host}. To reach the machine there, start it with --public-url https://${host}.`
+          `Refused a request for ${host}: other devices reach the machine through Tamery.`
         )
       }
       // WARN(security): A request with no Origin is not a browser's, and the browser secret still gates it.

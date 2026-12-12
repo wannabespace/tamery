@@ -50,13 +50,12 @@ const KEY_BYTES = 32
 const store = createPrivateStore<{
   accountId?: string
   enabled: boolean
-  publicUrl: string | null
   signedOutToken?: string
   /** WARN(contract): Kept across sign-out, as sign-in starts the machine unless the user turned it off. */
   turnedOff: boolean
   wrappedKey?: string
 }>({
-  defaults: { enabled: false, publicUrl: null, turnedOff: false },
+  defaults: { enabled: false, turnedOff: false },
   name: 'machine',
 })
 
@@ -205,7 +204,6 @@ const make = Effect.gen(function* makeMachineHost() {
   const getStatus = () => ({
     enabled: store.get('enabled'),
     id,
-    publicUrl: store.get('publicUrl'),
     turnedOff: store.get('turnedOff'),
     ...state,
   })
@@ -230,7 +228,7 @@ const make = Effect.gen(function* makeMachineHost() {
           ? Effect.succeed(false)
           : Effect.try({
               catch: storeWriteFailed,
-              try: () => store.set({ accountId: account.id, publicUrl: null }),
+              try: () => store.set('accountId', account.id),
             }).pipe(
               Effect.map(() => {
                 publish()
@@ -364,7 +362,6 @@ const make = Effect.gen(function* makeMachineHost() {
           key: Redacted.value(key.value),
           name: `${os.hostname().replace(/\.local$/u, '')} (desktop app)`,
           port: PORTS.DESKTOP_MACHINE,
-          publicUrl: store.get('publicUrl'),
           type: 'start',
         },
         ready
@@ -397,7 +394,7 @@ const make = Effect.gen(function* makeMachineHost() {
           return getStatus()
         })
       ),
-    /** WARN(security): On sign-out, before anything else, as the pairings, secrets, account and address it kept belong to the account leaving. */
+    /** WARN(security): On sign-out, before anything else, as the pairings, secrets and account it kept belong to the account leaving. */
     forget: (token: string | null) =>
       Effect.suspend(() => {
         if (token) {
@@ -407,7 +404,7 @@ const make = Effect.gen(function* makeMachineHost() {
           Effect.andThen(
             stop,
             Effect.sync(() => {
-              store.set({ enabled: false, publicUrl: null })
+              store.set('enabled', false)
               store.delete('accountId')
               store.delete('wrappedKey')
               rmSync(getConfigDir(), { force: true, recursive: true })
@@ -485,41 +482,6 @@ const make = Effect.gen(function* makeMachineHost() {
           : Effect.void
       })
     ),
-    setPublicUrl: Effect.fn(function* setPublicUrl({
-      account,
-      publicUrl,
-    }: {
-      account: VaultAccount
-      publicUrl: string | null
-    }) {
-      const parsed = publicUrl === null ? null : URL.parse(publicUrl)
-      if (
-        publicUrl !== null &&
-        (parsed?.protocol !== 'https:' || parsed.username || parsed.password)
-      ) {
-        return yield* new MachineRefused({
-          message:
-            'The address must be an https:// URL, such as https://my-mac.tail1234.ts.net.',
-        })
-      }
-      return yield* turn.withPermit(
-        Effect.gen(function* changeAddress() {
-          yield* assertSignedIn(account)
-          if (account.id !== store.get('accountId')) {
-            return yield* new MachineRefused({
-              message:
-                'Sign in as the account this computer’s machine runs for to change its address.',
-            })
-          }
-          store.set('publicUrl', parsed?.origin ?? null)
-          publish()
-          if (isRunning()) {
-            yield* restart({ kind: 'keep' })
-          }
-          return getStatus()
-        })
-      )
-    }),
     status: getStatus,
     turnOff: turn.withPermit(
       Effect.suspend(() => {

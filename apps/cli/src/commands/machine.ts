@@ -32,27 +32,12 @@ const stopSignal = Effect.callback<undefined>((resume) => {
   })
 })
 
-export const machine = Effect.fn(function* machine(options: {
-  port: string
-  publicUrl: string | undefined
-}) {
+export const machine = Effect.fn(function* machine(options: { port: string }) {
   const analytics = yield* Analytics
   const port = Number(options.port)
   if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
     return yield* new UsageError({
       message: '--port must be a number from 1 to 65535.',
-    })
-  }
-  const publicUrl = options.publicUrl ? URL.parse(options.publicUrl) : null
-  if (
-    options.publicUrl &&
-    (publicUrl?.protocol !== 'https:' ||
-      publicUrl.username ||
-      publicUrl.password)
-  ) {
-    return yield* new UsageError({
-      message:
-        '--public-url must be an https:// URL, such as https://db-box.tail1234.ts.net.',
     })
   }
   intro(`${paint.brand('◆ Tamery machine')} ${paint.dim(env.VERSION)}`)
@@ -65,7 +50,6 @@ export const machine = Effect.fn(function* machine(options: {
         approver: approvals,
         name,
         port,
-        publicUrl,
         userId: account.id,
       }).pipe(
         Effect.catchTag('ListenFailed', (failure) =>
@@ -98,9 +82,6 @@ export const machine = Effect.fn(function* machine(options: {
           ...(linkError
             ? []
             : [`${paint.dim('Reached through')} Tamery, end-to-end encrypted`]),
-          ...(publicUrl
-            ? [`${paint.dim('Also reached at')} ${publicUrl.origin}`]
-            : []),
         ].join('\n')
       )
       const vault = yield* Vault
@@ -116,7 +97,6 @@ export const machine = Effect.fn(function* machine(options: {
       yield* analytics.capture('machine_started', {
         custom_port: port !== PORTS.MACHINE,
         paired_browsers: paired.length,
-        remote: !!publicUrl,
       })
       if (paired.length === 0) {
         yield* openBrowser(connectUrl)

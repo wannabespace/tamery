@@ -8,7 +8,12 @@ import type { LinkFrame, LinkRequest } from '@tamery/shared/machine-link'
 import { machineLink, makeLinkAnswerer } from '@tamery/shared/machine-link'
 import { Effect, Layer, Stream } from 'effect'
 
-import { machineCalls, MachineClients, toMachineAddress } from './client'
+import {
+  machineCalls,
+  MachineClients,
+  parseMachineUrl,
+  toMachineAddress,
+} from './client'
 import { MachineUnreachable } from './errors'
 
 const mainFetches: string[] = []
@@ -97,13 +102,11 @@ test.each([new MachineOffline(), MachineRefused.of('unreadable')])(
   }
 )
 
-test('a link pairing an older version saved without its key asks to connect again', async () => {
-  const { linkKey: _dropped, ...rewritten } = pairing
-  const error = await greet(
-    () => Stream.fail(new MachineOffline()),
-    toMachineAddress(rewritten, pairing.secret)
+test('only a machine on this computer is reached directly', () => {
+  expect(parseMachineUrl(' http://127.0.0.1:26380/ ')).toBe(
+    'http://127.0.0.1:26380'
   )
-
-  expect(error).toBeInstanceOf(MachineUnreachable)
-  expect(error.message).toContain('connect it again')
+  expect(parseMachineUrl('https://mac.example.com')).toBeNull()
+  expect(parseMachineUrl('http://localhost:26380')).toBeNull()
+  expect(parseMachineUrl('http://user:pass@127.0.0.1:26380')).toBeNull()
 })

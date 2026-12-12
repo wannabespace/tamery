@@ -158,12 +158,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 ) {
   const origins = urls.flatMap((url) => parseMachineUrl(url) ?? [])
   if (origins.length === 0) {
-    return yield* new PairingFailed({
-      message:
-        urls.length === 0
-          ? new MachineOffline().message
-          : 'Tamery pairs only with a machine on this computer or at an https:// address.',
-    })
+    return yield* new PairingFailed({ message: new MachineOffline().message })
   }
   const answers = yield* Effect.forEach(
     origins,
@@ -191,7 +186,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   })
 })
 
-/** WARN(security): An address the machine lists comes first, so a machine on this computer or at its own https:// address never touches the relay. */
+/** WARN(security): A machine on this computer comes first, so it never touches the relay. */
 const findRoute = Effect.fn(function* findRoute(
   urls: readonly string[],
   machineId: MachineId,
@@ -419,24 +414,6 @@ export const machine = {
     if (window.electron && account) {
       await window.electron.machine.enable(account)
     }
-  },
-  saveThisComputerAddress: async ({
-    draftToken,
-    publicUrl,
-  }: {
-    draftToken: string | null
-    publicUrl: string | null
-  }) => {
-    const account = await getThisComputerAccount()
-    if (!window.electron || !account) {
-      throw new Error('Sign in to use this computer from your other devices.')
-    }
-    if (account.token !== draftToken) {
-      throw new Error(
-        'You signed in again since you typed this address. Type it again.'
-      )
-    }
-    await window.electron.machine.setPublicUrl({ account, publicUrl })
   },
   turnThisComputerOn: async () => {
     const account = await getThisComputerAccount()

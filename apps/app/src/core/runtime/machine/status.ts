@@ -97,6 +97,10 @@ export const forget = (pairing: MachinePairing) => {
 }
 
 const check = Effect.fn(function* check(pairing: MachinePairing) {
+  // WARN(security): A pairing saved at a machine's own https:// address is dropped: other computers reach a machine only over the link.
+  if (!pairing.linkKey && !isLoopbackUrl(pairing.url)) {
+    return yield* Effect.fail(forget(pairing))
+  }
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
     machineCalls(toMachineAddress(pairing, null)).GreetMachine({

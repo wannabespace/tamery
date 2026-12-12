@@ -34,10 +34,9 @@ tamery machine
 
 Lets the web app run your connections on this computer until you press **Ctrl+C**. It signs in first if needed, and stops once its account signs out of this computer. It lists the computer under **Settings → Machines** and asks you to allow each browser that clicks **Connect**. See [Run the machine](/cli/overview#run-the-machine).
 
-| Flag | Use |
-| --- | --- |
+| Flag            | Use                                      |
+| --------------- | ---------------------------------------- |
 | `--port <port>` | Listen on another port. Default `26380`. |
-| `--public-url <url>` | The HTTPS address a tunnel or reverse proxy serves the machine at. See [Direct address](/cli/remote). |
 
 If the port is taken, it exits: stop the other machine or pass `--port`.
 

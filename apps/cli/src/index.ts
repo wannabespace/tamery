@@ -79,12 +79,6 @@ const machineArgs = {
     type: 'string',
     valueHint: 'port',
   },
-  'public-url': {
-    description:
-      'Optional: the HTTPS URL a tunnel on this computer serves the machine at, to reach it directly instead of through Tamery',
-    type: 'string',
-    valueHint: 'url',
-  },
 } satisfies ArgsDef
 
 // WARN(engine): citty also runs a parent's `run` after each subcommand's, so plain `tamery machine` is the hidden default `start`.
@@ -107,9 +101,7 @@ const machineCommand = defineCommand({
     start: defineCommand({
       args: machineArgs,
       meta: { hidden: true, name: 'tamery machine' },
-      run: exitingWhenDone(({ args }) =>
-        machine({ port: args.port, publicUrl: args['public-url'] })
-      ),
+      run: exitingWhenDone(({ args }) => machine({ port: args.port })),
     }),
     teammates: defineCommand({
       args: {

@@ -33,7 +33,7 @@ describe('commands', () => {
   })
 
   test("a command's help lists only its own options", () => {
-    expect(tamery('machine', '--help').output).toContain('--public-url')
+    expect(tamery('machine', '--help').output).toContain('--port')
     expect(tamery('machine', '--help').output).toContain('approve')
     expect(tamery('login', '--help').output).not.toContain('--port')
   })
