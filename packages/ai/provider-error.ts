@@ -28,7 +28,7 @@ export const providerCall = <A>(call: () => PromiseLike<A>) =>
 /** WARN(security): Never log the error itself: a provider error's message, stack and fields can carry chat text and database content. */
 export const logProviderError = (operation: string, error: unknown) => {
   const failure = toProviderError(error)
-  return Effect.logError(`${operation} failed`, {
+  return Effect.logWarning(`${operation} failed`, {
     status: failure._tag === 'ProviderRefused' ? failure.status : null,
     type: failure.type,
   })
